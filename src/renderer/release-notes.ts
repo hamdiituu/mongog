@@ -19,6 +19,30 @@ export interface ReleaseNote {
  */
 export const RELEASE_NOTES = [
   {
+    version: '1.2.28',
+    releasedAt: '2026-11-15',
+    title: 'Tabs that keep their state and a faster Documents table',
+    summary: 'Switching tabs no longer resets editors, filters or results, the Documents table stays responsive while you type in filters, and the application starts with a much smaller initial load.',
+    sections: [
+      {
+        kind: 'improved',
+        items: [
+          'Every tab keeps its state while you work in another one: editor text and undo history, filters, results, administration output and unsaved form drafts are all still there when you return.',
+          'Switching a collection between Documents, Query and SQL keeps each view as you left it.',
+          'Typing in a column filter or the Filter editor no longer redraws the whole Documents table, which removes the stutter on large pages and slower machines.',
+          'The loading overlay no longer blurs the page behind it, avoiding choppy rendering on remote desktop sessions and machines without GPU acceleration.',
+          'The application starts faster because the code editor and criteria parser load after the window is shown.',
+        ],
+      },
+      {
+        kind: 'fixed',
+        items: [
+          'Cmd/Ctrl+S now saves only the tab you are looking at instead of every open collection tab.',
+        ],
+      },
+    ],
+  },
+  {
     version: '1.2.27',
     releasedAt: '2026-10-18',
     title: 'Synchronized filters and a smoother workspace',
