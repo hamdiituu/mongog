@@ -31,11 +31,11 @@ test('Documents paging moves, jumps and stays on the page after edits', async ({
     await page.getByLabel('Documents page size').selectOption('25');
     await expect(rows).toHaveCount(25);
     await expect(rows.first()).toContainText('doc-0');
-    await expect(page.getByText('Page 1', { exact: true })).toBeVisible();
+    await expect(page.getByText('Page 1', { exact: true }).filter({ visible: true })).toBeVisible();
     await expect(previous).toBeDisabled();
 
     await next.click();
-    await expect(page.getByText('Page 2', { exact: true })).toBeVisible();
+    await expect(page.getByText('Page 2', { exact: true }).filter({ visible: true })).toBeVisible();
     await expect(rows.first()).toContainText('doc-25');
     await expect(page.getByLabel('Select document row 26')).toBeVisible();
 
@@ -46,7 +46,7 @@ test('Documents paging moves, jumps and stays on the page after edits', async ({
     const goTo = page.getByLabel('Go to page');
     await goTo.fill('3');
     await goTo.press('Enter');
-    await expect(page.getByText('Page 3', { exact: true })).toBeVisible();
+    await expect(page.getByText('Page 3', { exact: true }).filter({ visible: true })).toBeVisible();
     await expect(rows).toHaveCount(10);
     await expect(rows.first()).toContainText('doc-50');
     await expect(next).toBeDisabled();
@@ -54,10 +54,10 @@ test('Documents paging moves, jumps and stays on the page after edits', async ({
     await goTo.fill('9');
     await goTo.press('Enter');
     await expect(page.getByText('Enter a page number between 1 and 3.')).toBeVisible();
-    await expect(page.getByText('Page 3', { exact: true })).toBeVisible();
+    await expect(page.getByText('Page 3', { exact: true }).filter({ visible: true })).toBeVisible();
 
     await previous.click();
-    await expect(page.getByText('Page 2', { exact: true })).toBeVisible();
+    await expect(page.getByText('Page 2', { exact: true }).filter({ visible: true })).toBeVisible();
     await expect(rows.first()).toContainText('doc-25');
 
     // Deleting a document reloads the same page instead of jumping to page 1.
@@ -65,7 +65,7 @@ test('Documents paging moves, jumps and stays on the page after edits', async ({
     page.once('dialog', (dialog) => void dialog.accept());
     await page.getByRole('button', { name: 'Delete selected (1)' }).click();
     await expect.poll(() => collection.countDocuments({ _id: 25 })).toBe(0);
-    await expect(page.getByText('Page 2', { exact: true })).toBeVisible();
+    await expect(page.getByText('Page 2', { exact: true }).filter({ visible: true })).toBeVisible();
     await expect(rows.first()).toContainText('doc-26');
     await expect(rows).toHaveCount(25);
   } finally {

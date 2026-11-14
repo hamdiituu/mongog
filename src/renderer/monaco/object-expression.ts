@@ -9,21 +9,9 @@ import {
   buildCriteriaVirtualSource,
   criteriaConstructorSuggestions,
   criteriaSuggestionInsertText,
-  type CriteriaKind,
 } from './criteria-completions.js';
 
-export type { CriteriaKind } from './criteria-completions.js';
-
-export const OBJECT_EXPRESSION_LANGUAGE = 'mongog-object-expression';
-
-export interface ObjectExpressionContext {
-  connectionId: string;
-  database: string;
-  collection: string;
-  kind: CriteriaKind;
-}
-
-const modelContexts = new Map<string, ObjectExpressionContext>();
+import { OBJECT_EXPRESSION_LANGUAGE, modelContexts } from './object-expression-models.js';
 
 export function registerObjectExpressionLanguage(): monaco.IDisposable {
   monaco.languages.register({ id: OBJECT_EXPRESSION_LANGUAGE });
@@ -160,19 +148,6 @@ export function registerObjectExpressionLanguage(): monaco.IDisposable {
   ];
 
   return { dispose: () => disposables.forEach((disposable) => disposable.dispose()) };
-}
-
-export function registerObjectExpressionModel(
-  model: monaco.editor.ITextModel,
-  context: ObjectExpressionContext,
-): monaco.IDisposable {
-  const key = model.uri.toString();
-  modelContexts.set(key, context);
-  return {
-    dispose: () => {
-      if (modelContexts.get(key) === context) modelContexts.delete(key);
-    },
-  };
 }
 
 function toCriteriaSuggestion(

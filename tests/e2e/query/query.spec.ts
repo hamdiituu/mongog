@@ -24,6 +24,7 @@ import {
   setEditorValueByLabel,
   setMonacoValue,
   setQueryEditorValue,
+  visibleTestId,
 } from '../helpers/ui.js';
 import { inspectUpdateConfiguration, startUpdateFeed } from '../helpers/updates.js';
 
@@ -74,7 +75,7 @@ test('global collection defaults persist and auto-run a new Query collection onc
   await expect(queryTimeout.locator('option', { hasText: 'No limit' })).toHaveAttribute('value', '0');
   await queryTimeout.selectOption({ label: 'No limit' });
   await expect(queryTimeout).toHaveValue('0');
-  await expect(page.getByText('wait until MongoDB answers', { exact: false })).toBeVisible();
+  await expect(page.getByText('wait until MongoDB answers', { exact: false }).filter({ visible: true })).toBeVisible();
   await expect(page.getByText('Preferences are saved automatically.')).toBeVisible();
 
   const idleTimeout = page.getByLabel('Disconnect idle connections after');
@@ -115,9 +116,9 @@ test('global collection defaults persist and auto-run a new Query collection onc
 
   await expect(page.getByRole('button', { name: 'Query', exact: true }))
     .toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByTestId('query-editor-surface').locator('.view-lines'))
+  await expect(visibleTestId(page, 'query-editor-surface').locator('.view-lines'))
     .toContainText('limit(100)');
-  await expect(page.getByTestId('query-results-region')).toBeVisible({ timeout: 30_000 });
+  await expect(visibleTestId(page, 'query-results-region')).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText('Statement 1', { exact: true })).toBeVisible();
 
   await page.getByRole('button', { name: 'Documents', exact: true }).click();
@@ -126,7 +127,7 @@ test('global collection defaults persist and auto-run a new Query collection onc
   await expect(documentsPageSize.locator('option:checked')).toHaveText('Default · 100');
   await documentsPageSize.selectOption('25');
   await expect(documentsPageSize).toHaveValue('25');
-  await expect(page.getByText('Page 1', { exact: true })).toBeVisible();
+  await expect(page.getByText('Page 1', { exact: true }).filter({ visible: true })).toBeVisible();
 
   await page.getByRole('button', { name: 'Query', exact: true }).click();
   await page.getByRole('button', { name: 'Documents', exact: true }).click();
@@ -160,13 +161,13 @@ test('global collection defaults persist and auto-run a new Query collection onc
   await page.getByLabel('Execution mode').selectOption('trusted');
   await setQueryEditorValue(page, 'await db.collection("inventory").findOne({});');
   await page.getByRole('button', { name: /^Run/ }).click();
-  const queryLoading = page.getByTestId('loading-overlay');
+  const queryLoading = visibleTestId(page, 'loading-overlay');
   await expect(queryLoading).toBeVisible();
   await expect(queryLoading).toHaveAttribute('aria-label', /query/i);
   await expectCancelBelowSpinner(queryLoading);
   await queryLoading.getByRole('button', { name: 'Cancel' }).click();
   await expect(queryLoading).toHaveCount(0);
-  await expect(page.getByTestId('query-results-region').getByText('cancelled', { exact: true }).first())
+  await expect(visibleTestId(page, 'query-results-region').getByText('cancelled', { exact: true }).first())
     .toBeVisible();
   await expect.poll(async () => page.evaluate(async (profileId) => {
     const state = await window.mongog.connections.getState(profileId);
@@ -179,7 +180,7 @@ test('global collection defaults persist and auto-run a new Query collection onc
   await queryFailPointClient.close();
   await setQueryEditorValue(page, 'await db.command({ ping: 1 });');
   await page.getByRole('button', { name: /^Run/ }).click();
-  await expect(page.getByTestId('query-results-region').getByText('completed', { exact: true }).first())
+  await expect(visibleTestId(page, 'query-results-region').getByText('completed', { exact: true }).first())
     .toBeVisible({ timeout: 15_000 });
 
   await page.getByRole('button', { name: 'Documents', exact: true }).click();
@@ -192,7 +193,7 @@ test('global collection defaults persist and auto-run a new Query collection onc
       data: { failCommands: ['find'], blockConnection: true, blockTimeMS: 10_000 },
     });
     await page.getByRole('button', { name: 'Refresh', exact: true }).click();
-    const documentsLoading = page.getByTestId('loading-overlay');
+    const documentsLoading = visibleTestId(page, 'loading-overlay');
     await expect(documentsLoading).toHaveAttribute('aria-label', 'Loading documents…');
     await expectCancelBelowSpinner(documentsLoading);
     await documentsLoading.getByRole('button', { name: 'Cancel' }).click();
@@ -328,8 +329,8 @@ test('Automatic await works in Query and Trusted modes with mapped Monaco diagno
     await page.getByLabel('Search databases and collections').fill('inventory');
     await page.getByRole('option', {name:/inventory Auto Await E2E/}).click();
     await page.getByRole('button', {name:'Query',exact:true}).click();
-    const surface = page.getByTestId('query-editor-surface');
-    const results = page.getByTestId('query-results-region');
+    const surface = visibleTestId(page, 'query-editor-surface');
+    const results = visibleTestId(page, 'query-results-region');
     const source = `const items=db.collection<{sku:string, quantity:number}>("inventory");
 const item=items.findOne({sku:"alpha"});
 if(items.countDocuments({})>0) print(item?.sku);

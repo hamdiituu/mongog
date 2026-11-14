@@ -29,13 +29,16 @@ export function SavedActions({ tab, surface, getSelection }: SavedActionsProps) 
   const existing = items.find((item) => item.id === tab.savedItemId);
   const defaultType: SavedItemType = surface === 'documents' ? 'documents' : surface === 'sql' ? 'tab' : 'query';
 
-  const activeSurface = tab.kind !== 'collection' || (
+  // Tabs stay mounted while hidden, so the global save shortcut must only
+  // reach the surface the user is looking at.
+  const tabIsActive = useWorkspaceStore((state) => state.activeTabId === tab.id);
+  const activeSurface = tabIsActive && (tab.kind !== 'collection' || (
     surface === 'documents'
       ? (tab.collectionViewMode ?? 'documents') === 'documents'
       : surface === 'sql'
         ? tab.collectionViewMode === 'sql'
         : tab.collectionViewMode === 'query'
-  );
+  ));
 
   const openCreate = useCallback((
     type: SavedItemType,

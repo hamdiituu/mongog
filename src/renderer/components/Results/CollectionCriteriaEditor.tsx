@@ -8,8 +8,8 @@ import {
   OBJECT_EXPRESSION_LANGUAGE,
   registerObjectExpressionModel,
   type CriteriaKind,
-} from '../../monaco/object-expression.js';
-import { bootMonaco } from '../../monaco/setup.js';
+} from '../../monaco/object-expression-models.js';
+import { bootMonaco } from '../../monaco/boot.js';
 import { getMonacoTheme, theme } from '../../theme.js';
 
 interface CollectionCriteriaEditorProps {
@@ -127,7 +127,8 @@ export function CollectionCriteriaEditor({
       );
       changeRegistration = model.onDidChangeContent(() => {
         const next = model!.getValue();
-        onChangeRef.current(next);
+        // setValue() from the parent echoes back here; only report user edits.
+        if (next !== valueRef.current) onChangeRef.current(next);
         validateModel(monaco, model!, kind, validationRef.current);
       });
       const updateEditorHeight = () => {

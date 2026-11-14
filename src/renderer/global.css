@@ -486,8 +486,9 @@ body {
   z-index: 20;
   display: grid;
   place-items: center;
+  /* No backdrop-filter: blurring the page behind an animated spinner forces a
+     repaint every frame, which stutters on software-rendered or remote sessions. */
   background: color-mix(in srgb, var(--color-app) 68%, transparent);
-  backdrop-filter: blur(1px);
 }
 
 .loading-overlay-card {

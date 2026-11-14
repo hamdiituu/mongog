@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import type * as Monaco from 'monaco-editor';
-import { bootMonaco } from '../../monaco/setup.js';
+import { bootMonaco } from '../../monaco/boot.js';
 import { attachQueryWheelZoom } from '../../monaco/query-wheel-zoom.js';
 import { useWorkspaceStore } from '../../stores/workspace.js';
 import { useConnectionStore } from '../../stores/connections.js';
@@ -43,23 +43,30 @@ const coll = db.collection("mycollection");
 coll.find({}).limit(5);
 `;
 
-export function QueryEditor({ contextLocked = false }: { contextLocked?: boolean }) {
+export function QueryEditor({
+  tabId,
+  active,
+  contextLocked = false,
+}: {
+  tabId: string;
+  active: boolean;
+  contextLocked?: boolean;
+}) {
   const editorHost = useRef<HTMLDivElement>(null);
   const editorRef = useRef<Monaco.editor.IStandaloneCodeEditor | null>(null);
   const runRef = useRef<() => Promise<void>>(async () => undefined);
   const cancelRef = useRef<() => Promise<void>>(async () => undefined);
 
+  // Select only this tab: hidden editors stay mounted and must not re-render
+  // when another tab's content changes.
+  const activeTab = useWorkspaceStore((state) => state.tabs.find((tab) => tab.id === tabId));
   const {
-    activeTabId,
-    tabs,
     updateTab,
     prepareExecution,
     setExecutionId,
     failExecution,
     clearResults,
   } = useWorkspaceStore(useShallow((state) => ({
-    activeTabId: state.activeTabId,
-    tabs: state.tabs,
     updateTab: state.updateTab,
     prepareExecution: state.prepareExecution,
     setExecutionId: state.setExecutionId,
@@ -77,13 +84,12 @@ export function QueryEditor({ contextLocked = false }: { contextLocked?: boolean
   const editorFontSize = useSettingsStore((state) => state.settings.editor.fontSize);
   const databaseOrder = useSettingsStore((state) => state.settings.catalog.databaseOrder);
 
-  const activeTab = tabs.find((tab) => tab.id === activeTabId);
   const selectedConnId = activeTab?.connectionId ?? null;
   const selectedDb = activeTab?.database ?? null;
   const orderedDatabases = selectedConnId
     ? orderCatalogEntries(databases[selectedConnId] ?? [], databaseOrder)
     : [];
-  const execution = useWorkspaceStore((state) => (activeTab ? state.results[activeTab.id] : undefined));
+  const execution = useWorkspaceStore((state) => state.results[tabId]);
   const querySurfaceActive = activeTab?.kind === 'query' || (
     activeTab?.kind === 'collection' && activeTab.collectionViewMode === 'query'
   );
@@ -93,9 +99,17 @@ export function QueryEditor({ contextLocked = false }: { contextLocked?: boolean
   const selectedIsConnected = !!(selectedConnId && connected[selectedConnId]);
 
   useEffect(() => {
+    if (!active) return;
     useEditorContext.getState().setContext(selectedConnId, selectedDb);
     if (selectedConnId) void loadDatabases(selectedConnId);
-  }, [selectedConnId, selectedDb, loadDatabases]);
+  }, [active, selectedConnId, selectedDb, loadDatabases]);
+
+  // Returning to a retained tab: the editor was laid out while hidden.
+  useEffect(() => {
+    if (!active) return;
+    editorRef.current?.layout();
+    editorRef.current?.focus();
+  }, [active]);
 
   const handleRun = useCallback(async () => {
     if (!activeTab || !querySurfaceActive || !selectedConnId || !selectedIsConnected) return;
@@ -184,9 +198,9 @@ export function QueryEditor({ contextLocked = false }: { contextLocked?: boolean
     void bootMonaco().then((monaco) => {
       if (disposed || !editorHost.current) return;
       const tab = useWorkspaceStore.getState().tabs
-        .find((candidate) => candidate.id === activeTabId);
+        .find((candidate) => candidate.id === tabId);
       model = monaco.editor.createModel(tab?.editorContent ?? DEFAULT_CODE, 'typescript',
-        monaco.Uri.parse(`mongog-query://editor/${encodeURIComponent(activeTabId ?? 'new')}.ts`));
+        monaco.Uri.parse(`mongog-query://editor/${encodeURIComponent(tabId)}.ts`));
       editor = monaco.editor.create(editorHost.current, {
         model,
         theme: getMonacoTheme(),
@@ -240,7 +254,7 @@ export function QueryEditor({ contextLocked = false }: { contextLocked?: boolean
       model?.dispose();
       if (editorRef.current === editor) editorRef.current = null;
     };
-  }, [activeTabId, updateTab]);
+  }, [tabId, updateTab]);
 
   useEffect(() => {
     editorRef.current?.updateOptions({ fontSize: editorFontSize });
@@ -277,7 +291,7 @@ export function QueryEditor({ contextLocked = false }: { contextLocked?: boolean
     return () => {
       disposed = true;
     };
-  }, [activeTabId, execution?.statementErrors]);
+  }, [tabId, execution?.statementErrors]);
 
   const handleConnectionChange = (connectionId: string) => {
     if (!activeTab || contextLocked) return;

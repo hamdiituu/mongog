@@ -2,7 +2,7 @@ import { MongoClient } from 'mongodb';
 
 import { expect, test } from '../fixtures/mongog-test.js';
 import { createE2EHarness } from '../helpers/harness.js';
-import { setQueryEditorValue } from '../helpers/ui.js';
+import { setQueryEditorValue, visibleTestId } from '../helpers/ui.js';
 
 test('Query editor writes apply exactly once with Query timeout set to No limit', async ({ mongog }) => {
   const { launch, closeApplication, mongoUri, databaseName } = createE2EHarness(mongog);
@@ -27,7 +27,7 @@ test('Query editor writes apply exactly once with Query timeout set to No limit'
   await page.getByLabel('Search databases and collections').fill('inventory');
   await page.getByRole('option', { name: /inventory Writes E2E/ }).click();
   await page.getByRole('button', { name: 'Query', exact: true }).click();
-  const results = page.getByTestId('query-results-region');
+  const results = visibleTestId(page, 'query-results-region');
 
   // Each run's summary differs from the previous one, so stale output from the
   // prior run can never satisfy the next expectation.

@@ -17,6 +17,7 @@ import {
   queryColumnNames,
   setMonacoValue,
   setQueryEditorValue,
+  visibleTestId,
 } from '../../helpers/ui.js';
 import type {
   LifecycleContext,
@@ -40,30 +41,30 @@ export async function runQueryResultsAndCleanup(
   } = state;
   await page.getByRole('button', { name: 'Query', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Query', exact: true })).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByTestId('query-results-region')).toHaveCount(0);
+  await expect(visibleTestId(page, 'query-results-region')).toHaveCount(0);
   await expectWorkspaceSurfaceFullWidth(page, 'query-editor');
   await expectQueryEditorFullHeight(page);
-  await expect(page.getByLabel('Connection', { exact: true })).toBeDisabled();
-  await expect(page.getByLabel('Database', { exact: true })).toBeDisabled();
+  await expect(page.getByLabel('Connection', { exact: true }).filter({ visible: true })).toBeDisabled();
+  await expect(page.getByLabel('Database', { exact: true }).filter({ visible: true })).toBeDisabled();
   await page.getByRole('button', { name: /^Run/ }).click();
-  await expect(page.getByTestId('query-results-region')).toBeVisible();
+  await expect(visibleTestId(page, 'query-results-region')).toBeVisible();
   await expect(page.getByText('Statement 1', { exact: true })).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText('documents', { exact: true })).toBeVisible();
   await expectQueryColumnsFillWidth(page);
-  const initialResultsHeight = await page.getByTestId('query-results-region').evaluate((element) => element.getBoundingClientRect().height);
-  const resultsResizer = page.getByTestId('query-results-resizer');
+  const initialResultsHeight = await visibleTestId(page, 'query-results-region').evaluate((element) => element.getBoundingClientRect().height);
+  const resultsResizer = visibleTestId(page, 'query-results-resizer');
   await dragVerticalSeparator(page, resultsResizer, -80);
-  await expect.poll(() => page.getByTestId('query-results-region').evaluate((element) => element.getBoundingClientRect().height))
+  await expect.poll(() => visibleTestId(page, 'query-results-region').evaluate((element) => element.getBoundingClientRect().height))
     .toBeGreaterThan(initialResultsHeight + 50);
   const statement = page.getByRole('button', { name: /Statement 1.*documents/ });
   await statement.click();
-  await expect(page.getByTestId('query-documents-table')).toHaveCount(0);
+  await expect(visibleTestId(page, 'query-documents-table')).toHaveCount(0);
   await statement.click();
-  await expect(page.getByTestId('query-documents-table')).toBeVisible();
+  await expect(visibleTestId(page, 'query-documents-table')).toBeVisible();
   await expect.poll(() => queryColumnNames(page))
     .toEqual(['#', '_id', 'sku', 'quantity', 'amenities', 'status']);
-  await expect(page.getByTestId('query-documents-table').locator('[data-bson-syntax]').first()).toBeVisible();
-  await expect(page.getByTestId('query-documents-table').locator('[data-bson-token="string"]').first()).toBeVisible();
+  await expect(visibleTestId(page, 'query-documents-table').locator('[data-bson-syntax]').first()).toBeVisible();
+  await expect(visibleTestId(page, 'query-documents-table').locator('[data-bson-token="string"]').first()).toBeVisible();
   const copyDocumentStatement = page.getByRole('button', {
     name: 'Copy Statement 1 output',
     exact: true,
@@ -123,7 +124,7 @@ export async function runQueryResultsAndCleanup(
     (await queryColumnNames(page)).indexOf('status')
   )).toBeGreaterThan(0);
   const statusColumnIndex = (await queryColumnNames(page)).indexOf('status');
-  const typedResultsTable = page.getByTestId('query-documents-table');
+  const typedResultsTable = visibleTestId(page, 'query-documents-table');
   await expect(typedResultsTable.locator('tbody tr').filter({ hasText: '"alpha"' })
     .locator('td').nth(statusColumnIndex)).toHaveText('null');
   await expect(typedResultsTable.locator('tbody tr').filter({ hasText: '"beta"' })

@@ -9,8 +9,8 @@ import {
   immutableDocumentIdError,
   prepareDocumentMutation,
 } from '../../document-mutation.js';
-import { OBJECT_EXPRESSION_LANGUAGE } from '../../monaco/object-expression.js';
-import { bootMonaco } from '../../monaco/setup.js';
+import { OBJECT_EXPRESSION_LANGUAGE } from '../../monaco/object-expression-models.js';
+import { bootMonaco } from '../../monaco/boot.js';
 import { getMonacoTheme } from '../../theme.js';
 
 interface DocumentBsonEditorProps {

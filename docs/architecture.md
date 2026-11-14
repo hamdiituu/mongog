@@ -44,6 +44,22 @@ v4 stored in SQLite under `updates:device-id`; `update-service.ts` adds it to th
 generic feed as `X-MongoG-Device-Id`. The identifier never crosses preload/IPC or
 renderer state and is not derived from hardware.
 
+## Renderer tab surfaces
+
+`WorkspaceContent` in `src/renderer/App.tsx` gives every tab one surface. A
+surface mounts the first time its tab is shown and is then only hidden
+(`display: none`), so editor text and undo history, filters, results and form
+drafts survive tab switches. Consequences for tab components:
+
+- Take `tabId`/`tab` (and `active` when needed) as props; never read
+  `activeTabId` to find "your" tab — hidden instances would follow the user.
+- Select only your own tab from the workspace store so a hidden tab does not
+  re-render while another one is edited.
+- Global listeners (keyboard shortcuts) must check that the tab is active.
+- Monaco loads lazily through `src/renderer/monaco/boot.ts`; import
+  `bootMonaco` from there and never import `monaco-editor` at module scope
+  outside `src/renderer/monaco/`.
+
 ## Request flow (query execution)
 
 1. Renderer calls `window.mongog.<area>.<method>` (preload typed facade).

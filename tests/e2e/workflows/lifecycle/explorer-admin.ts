@@ -13,6 +13,7 @@ import {
   queryColumnNames,
   setMonacoValue,
   setQueryEditorValue,
+  visibleTestId,
 } from '../../helpers/ui.js';
 import type {
   LifecycleContext,
@@ -37,7 +38,7 @@ export async function runExplorerAndAdministration(
   const savedQuickOpen = page.getByLabel('Search databases and collections');
   await savedQuickOpen.fill('E2E Saved Query');
   await page.getByRole('option', { name: /E2E Saved Query/ }).click();
-  await expect(page.getByTestId('query-editor').getByRole('button', { name: 'Connect', exact: true })).toBeVisible();
+  await expect(visibleTestId(page, 'query-editor').getByRole('button', { name: 'Connect', exact: true })).toBeVisible();
   await expect(page.getByText('Saved · E2E Saved Query')).toBeVisible();
 
   await explorer.getByRole('button', { name: 'Connection settings for E2E Local' }).click();

@@ -11,6 +11,7 @@ import {
   queryColumnNames,
   setMonacoValue,
   setQueryEditorValue,
+  visibleTestId,
 } from '../../helpers/ui.js';
 import type {
   LifecycleContext,
@@ -28,7 +29,7 @@ export async function runWorkspacePersistence(
   await page.locator('[title^="welcome: Welcome"]').click();
   await page.getByRole('button', { name: /E2E Local CONNECTED/ }).click();
   await expect(page.locator(`[title^="query: E2E Local · ${databaseName}"]`)).toBeVisible();
-  await expect(page.getByTestId('query-results-region')).toHaveCount(0);
+  await expect(visibleTestId(page, 'query-results-region')).toHaveCount(0);
   await expectWorkspaceSurfaceFullWidth(page, 'query-editor');
   await expectQueryEditorFullHeight(page);
 

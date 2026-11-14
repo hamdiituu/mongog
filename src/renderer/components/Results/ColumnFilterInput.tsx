@@ -15,7 +15,8 @@ interface ColumnFilterInputProps {
   column: string;
   value: string;
   error?: string;
-  onChange: (value: string) => void;
+  /** Receives the column so one stable callback can serve every header. */
+  onChange: (column: string, value: string) => void;
   onApply: () => void;
 }
 
@@ -146,7 +147,7 @@ export const ColumnFilterInput = memo(function ColumnFilterInput({
     // The payload is plain text; it is never interpreted as markup or executable code.
     const inserted = document.execCommand('insertText', false, suggestion.insertText);
     if (!inserted) input.setRangeText(suggestion.insertText, suggestion.start, suggestion.end, 'end');
-    if (!insertChangedRef.current) onChange(input.value);
+    if (!insertChangedRef.current) onChange(column, input.value);
     const caret = suggestion.start + suggestion.insertText.length;
     input.setSelectionRange(caret, caret);
     insertingRef.current = false;
@@ -206,7 +207,7 @@ export const ColumnFilterInput = memo(function ColumnFilterInput({
         onClick={(event) => { if (open) updateSuggestions(event.currentTarget); }}
         onChange={(event) => {
           insertChangedRef.current = insertingRef.current;
-          onChange(event.target.value);
+          onChange(column, event.target.value);
           if (!insertingRef.current) updateSuggestions(event.currentTarget);
         }}
         onCompositionStart={() => {

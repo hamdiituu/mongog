@@ -119,16 +119,15 @@ interface ActiveResultFetch {
   cancelled: boolean;
 }
 
-export function ResultsPanel() {
-  const activeTabId = useWorkspaceStore((state) => state.activeTabId);
-  const execution = useWorkspaceStore((state) => (state.activeTabId ? state.results[state.activeTabId] : undefined));
+export function ResultsPanel({ tabId }: { tabId: string }) {
+  const execution = useWorkspaceStore((state) => state.results[tabId]);
   const database = useWorkspaceStore((state) => (
-    state.tabs.find((tab) => tab.id === state.activeTabId)?.database ?? 'admin'
+    state.tabs.find((tab) => tab.id === tabId)?.database ?? 'admin'
   ));
   const displayMode = useSettingsStore((state) => state.settings.ejson.defaultMode);
   const tableColumnOrder = useSettingsStore((state) => state.settings.table.columnOrder);
 
-  if (!activeTabId || !execution) {
+  if (!execution) {
     return <div style={s.panel}><div style={s.empty}>Open a query tab to see results</div></div>;
   }
 
@@ -178,7 +177,7 @@ export function ResultsPanel() {
         {execution.statementResults.map((item) => (
           <ResultCard
             key={`${item.index}:${resultIdentity(item.result)}`}
-            tabId={activeTabId}
+            tabId={tabId}
             connectionId={execution.connectionId}
             database={database}
             item={item}
@@ -221,7 +220,7 @@ export function ResultsPanel() {
           <LoadingOverlay
             label={executionLoadingLabel}
             cancelling={execution.status === 'cancelling'}
-            onCancel={() => void cancelQueryExecution(activeTabId)}
+            onCancel={() => void cancelQueryExecution(tabId)}
           />
         )}
       </div>

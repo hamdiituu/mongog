@@ -2,6 +2,7 @@ import type { Locator, Page } from '@playwright/test';
 import { MongoClient } from 'mongodb';
 
 import { expect, test } from '../fixtures/mongog-test.js';
+import { visibleTestId } from '../helpers/ui.js';
 
 const collator = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
 
@@ -74,13 +75,13 @@ test('catalog order settings are independent, immediate, global, and persistent'
       .toEqual(alphabetical(collectionNames));
 
     await page.getByTitle('New query tab').click();
-    const queryEditor = page.getByTestId('query-editor');
+    const queryEditor = visibleTestId(page, 'query-editor');
     await queryEditor.getByLabel('Connection').selectOption({ label: 'Catalog Order E2E' });
     expect(await optionNames(queryEditor.getByLabel('Database'), databaseNames))
       .toEqual(alphabetical(databaseNames));
 
     await page.locator('[title^="New SQL tab"]').click();
-    const sqlWorkspace = page.getByTestId('sql-workspace');
+    const sqlWorkspace = visibleTestId(page, 'sql-workspace');
     await sqlWorkspace.getByLabel('Connection').selectOption({ label: 'Catalog Order E2E' });
     expect(await optionNames(sqlWorkspace.getByLabel('Database'), databaseNames))
       .toEqual(alphabetical(databaseNames));

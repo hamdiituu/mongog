@@ -23,6 +23,7 @@ import {
   setEditorValueByLabel,
   setMonacoValue,
   setQueryEditorValue,
+  visibleTestId,
 } from '../helpers/ui.js';
 import { inspectUpdateConfiguration, startUpdateFeed } from '../helpers/updates.js';
 
@@ -39,9 +40,9 @@ test('Query font zoom and Documents Criteria defaults are scoped and persistent'
   const waitForSave = async () => {
     await expect(page.getByText('Preferences are saved automatically.')).toBeVisible();
   };
-  const queryLines = () => page.getByTestId('query-editor-surface').locator('.view-lines');
+  const queryLines = () => visibleTestId(page, 'query-editor-surface').locator('.view-lines');
   const zoom = async (deltaY: number) => {
-    await page.getByTestId('query-editor-surface').hover();
+    await visibleTestId(page, 'query-editor-surface').hover();
     await page.keyboard.down(modifier);
     await page.mouse.wheel(0, deltaY);
     await page.keyboard.up(modifier);
@@ -67,7 +68,7 @@ test('Query font zoom and Documents Criteria defaults are scoped and persistent'
     const queryTabId = await page.locator('[data-tab-kind="query"][data-tab-active="true"]').getAttribute('data-tab-id');
     await expect(queryLines()).toHaveCSS('font-size', '18px');
     await setQueryEditorValue(page, 'const zoomMarker = 1;');
-    await page.getByTestId('query-editor-surface').locator('.monaco-editor').evaluate((editor) => {
+    await visibleTestId(page, 'query-editor-surface').locator('.monaco-editor').evaluate((editor) => {
       editor.setAttribute('data-zoom-instance', 'original');
     });
     await page.keyboard.press('Home');
@@ -84,7 +85,7 @@ test('Query font zoom and Documents Criteria defaults are scoped and persistent'
     await setQueryEditorValue(page, Array.from({ length: 120 }, (_, index) => `// scroll line ${index}`).join('\n'));
     await page.keyboard.press(process.platform === 'darwin' ? 'Meta+ArrowUp' : 'Control+Home');
     await expect(queryLines()).toContainText('scroll line 0');
-    await page.getByTestId('query-editor-surface').hover();
+    await visibleTestId(page, 'query-editor-surface').hover();
     await page.mouse.wheel(0, 600);
     await expect(queryLines()).not.toContainText('scroll line 0');
     await expect(queryLines()).toHaveCSS('font-size', '19px');

@@ -4,12 +4,21 @@ import { theme } from '../../theme.js';
 import { ResultsPanel } from '../Results/ResultsPanel.js';
 import { QueryEditor } from './QueryEditor.js';
 
-export function QueryWorkspace({ contextLocked = false }: { contextLocked?: boolean }) {
+export function QueryWorkspace({
+  tabId,
+  active,
+  contextLocked = false,
+}: {
+  tabId: string;
+  /** False while the tab (or this collection view) is hidden but kept mounted. */
+  active: boolean;
+  contextLocked?: boolean;
+}) {
   const workspaceRef = useRef<HTMLDivElement>(null);
   const resultsRef = useRef<HTMLDivElement>(null);
   const [resultsHeight, setResultsHeight] = useState<number | null>(null);
   const showResults = useWorkspaceStore((state) => {
-    const execution = state.activeTabId ? state.results[state.activeTabId] : undefined;
+    const execution = state.results[tabId];
     if (!execution) return false;
 
     return execution.status !== 'idle' ||
@@ -54,7 +63,7 @@ export function QueryWorkspace({ contextLocked = false }: { contextLocked?: bool
       }}
     >
       <div style={{ display: 'flex', flex: 1, width: '100%', minWidth: 0, minHeight: 0, overflow: 'hidden' }}>
-        <QueryEditor contextLocked={contextLocked} />
+        <QueryEditor tabId={tabId} active={active} contextLocked={contextLocked} />
       </div>
       {showResults && (
         <>
@@ -79,7 +88,7 @@ export function QueryWorkspace({ contextLocked = false }: { contextLocked?: bool
               overflow: 'hidden', flexShrink: 0,
             }}
           >
-            <ResultsPanel />
+            <ResultsPanel tabId={tabId} />
           </div>
         </>
       )}

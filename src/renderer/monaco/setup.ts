@@ -17,17 +17,8 @@ import { registerSchemaCompletions } from './completions.js';
 import { registerSqlCompletions } from './sql-completions.js';
 import { registerObjectExpressionLanguage } from './object-expression.js';
 
-let bootPromise: Promise<typeof monaco> | null = null;
-
-export function bootMonaco(): Promise<typeof monaco> {
-  bootPromise ??= initializeMonaco().catch((error: unknown) => {
-    bootPromise = null;
-    throw error;
-  });
-  return bootPromise;
-}
-
-async function initializeMonaco(): Promise<typeof monaco> {
+/** Called once through `bootMonaco()` in ./boot.ts. */
+export async function initializeMonaco(): Promise<typeof monaco> {
   self.MonacoEnvironment = {
     getWorker(_workerId: string, label: string) {
       if (label === 'typescript' || label === 'javascript') return new tsWorker();

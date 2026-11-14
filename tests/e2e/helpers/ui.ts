@@ -1,7 +1,15 @@
 import { expect, type ElectronApplication, type Locator, type Page } from '@playwright/test';
 
+/**
+ * Tabs stay mounted while hidden, so a test id can match one element per
+ * opened tab. Resolve the one the user can see.
+ */
+export function visibleTestId(page: Page, testId: string): Locator {
+  return page.getByTestId(testId).filter({ visible: true });
+}
+
 export async function expectQueryErrorOnLine(page: Page, text: string): Promise<void> {
-  await expect.poll(() => page.getByTestId('query-editor-surface').evaluate((surface, text) => {
+  await expect.poll(() => visibleTestId(page, 'query-editor-surface').evaluate((surface, text) => {
     const line = [...surface.querySelectorAll('.view-line')].find(line=>line.textContent?.includes(text));
     if (!line) return false;
     const bounds=line.getBoundingClientRect();
@@ -24,7 +32,7 @@ export async function setMonacoValue(page: Page, label: string, value: string): 
 }
 
 export async function setQueryEditorValue(page: Page, value: string): Promise<void> {
-  await page.getByTestId('query-editor-surface').click();
+  await visibleTestId(page, 'query-editor-surface').click();
   await page.keyboard.press(process.platform === 'darwin' ? 'Meta+A' : 'Control+A');
   await page.keyboard.press('Backspace');
   await page.keyboard.insertText(value);
@@ -56,7 +64,7 @@ export async function collectionColumnNames(page: Page): Promise<string[]> {
 }
 
 export async function queryColumnNames(page: Page): Promise<string[]> {
-  return page.getByTestId('query-documents-table').locator('thead th')
+  return visibleTestId(page, 'query-documents-table').locator('thead th')
     .evaluateAll((elements) => elements.map((element) => element.textContent?.trim() ?? ''));
 }
 
@@ -203,7 +211,7 @@ export async function expectViewportLocked(page: Page): Promise<void> {
 }
 
 export async function expectWorkspaceSurfaceFullWidth(page: Page, testId: string): Promise<void> {
-  await expect.poll(() => page.getByTestId(testId).evaluate((element) => {
+  await expect.poll(() => visibleTestId(page, testId).evaluate((element) => {
     const rect = element.getBoundingClientRect();
     const navigation = document.querySelector('nav[aria-label="Connection explorer"]');
     const surface = element.querySelector('[data-testid="query-editor-surface"]');
@@ -223,13 +231,13 @@ export async function expectWorkspaceSurfaceFullWidth(page: Page, testId: string
 }
 
 export async function expectQueryEditorFullHeight(page: Page): Promise<void> {
-  await expect.poll(() => page.getByTestId('query-editor').evaluate((element) => (
+  await expect.poll(() => visibleTestId(page, 'query-editor').evaluate((element) => (
     Math.round(Math.abs(window.innerHeight - element.getBoundingClientRect().bottom))
   ))).toBeLessThanOrEqual(1);
 }
 
 export async function expectQueryColumnsFillWidth(page: Page): Promise<void> {
-  await expect.poll(() => page.getByTestId('query-documents-table-wrap').evaluate((wrapper) => {
+  await expect.poll(() => visibleTestId(page, 'query-documents-table-wrap').evaluate((wrapper) => {
     const table = wrapper.querySelector('table');
     const headerRow = wrapper.querySelector('thead tr');
     const lastHeader = wrapper.querySelector('th:last-child');

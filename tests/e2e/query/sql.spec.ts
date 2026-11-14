@@ -3,6 +3,7 @@ import { MongoClient } from 'mongodb';
 
 import { expect, test, type MongoGTestContext } from '../fixtures/mongog-test.js';
 import { createE2EHarness } from '../helpers/harness.js';
+import { visibleTestId } from '../helpers/ui.js';
 
 async function createConnection(
   page: Page,
@@ -22,19 +23,19 @@ async function createConnection(
 
 async function openStandaloneSql(page: Page, profileName: string, databaseName: string): Promise<void> {
   await page.locator('[title^="New SQL tab"]').click();
-  await page.getByTestId('sql-workspace').getByLabel('Connection').selectOption({ label: profileName });
-  await expect(page.getByTestId('sql-workspace').getByLabel('Database')).toHaveValue(databaseName);
+  await visibleTestId(page, 'sql-workspace').getByLabel('Connection').selectOption({ label: profileName });
+  await expect(visibleTestId(page, 'sql-workspace').getByLabel('Database')).toHaveValue(databaseName);
 }
 
 async function setSql(page: Page, value: string): Promise<void> {
-  await page.getByTestId('sql-editor-surface').click();
+  await visibleTestId(page, 'sql-editor-surface').click();
   await page.keyboard.press(process.platform === 'darwin' ? 'Meta+A' : 'Control+A');
   await page.keyboard.press('Backspace');
   await page.keyboard.insertText(value);
 }
 
 async function sqlText(page: Page): Promise<string> {
-  return page.getByTestId('sql-editor-surface').evaluate((surface) => (
+  return visibleTestId(page, 'sql-editor-surface').evaluate((surface) => (
     (surface.querySelector('.view-lines')?.textContent ?? '').replace(/\s+/gu, ' ')
   ));
 }
@@ -54,9 +55,9 @@ test('packaged SQL runs, pages, confirms full writes and persists saved SQL tabs
   const selectSource = 'SELECT * FROM inventory ORDER BY quantity ASC LIMIT 60;';
   await setSql(page, selectSource);
   await expect(page.getByText(/find · inventory/)).toBeVisible({ timeout: 15_000 });
-  await expect(page.getByText(/\.find\(/)).toBeVisible();
+  await expect(page.getByText(/\.find\(/).filter({ visible: true })).toBeVisible();
   await page.getByRole('button', { name: /Run SQL/ }).click();
-  const results = page.getByTestId('sql-results-region');
+  const results = visibleTestId(page, 'sql-results-region');
   await expect(results.getByText('Statement 1', { exact: true })).toBeVisible({ timeout: 30_000 });
   await expect(results.getByText('50 document(s)', { exact: true })).toBeVisible();
   await results.getByRole('button', { name: 'Next', exact: true }).click();
@@ -125,7 +126,7 @@ test('packaged SQL read-only profile permits reads and rejects trusted-channel w
   await setSql(page, 'SELECT sku FROM inventory ORDER BY sku LIMIT 2;');
   await expect(page.getByText(/aggregate · inventory/)).toBeVisible({ timeout: 15_000 });
   await page.getByRole('button', { name: /Run SQL/ }).click();
-  await expect(page.getByTestId('sql-results-region').getByText('Statement 1', { exact: true }))
+  await expect(visibleTestId(page, 'sql-results-region').getByText('Statement 1', { exact: true }))
     .toBeVisible({ timeout: 30_000 });
 
   const blockedMessage = await page.evaluate(async ({ database }) => {
@@ -167,7 +168,7 @@ test('collection SQL reports parse ranges, cancels and restores its own source',
   await expect(collectionResult).toBeVisible({ timeout: 15_000 });
   await collectionResult.click();
   await page.getByRole('button', { name: 'SQL', exact: true }).click();
-  const sqlWorkspace = page.getByTestId('sql-workspace');
+  const sqlWorkspace = visibleTestId(page, 'sql-workspace');
   await expect(sqlWorkspace.getByLabel('Connection')).toBeDisabled();
   await expect(sqlWorkspace.getByLabel('Database')).toBeDisabled();
 
@@ -191,10 +192,10 @@ test('collection SQL reports parse ranges, cancels and restores its own source',
       data: { failCommands: ['find'], blockConnection: true, blockTimeMS: 10_000 },
     });
     await sqlWorkspace.getByRole('button', { name: /Run SQL/ }).click();
-    await expect(page.getByTestId('loading-overlay')).toBeVisible();
+    await expect(visibleTestId(page, 'loading-overlay')).toBeVisible();
     await sqlWorkspace.getByRole('button', { name: 'Cancel (Esc)', exact: true }).click();
-    await expect(page.getByTestId('loading-overlay')).toHaveCount(0, { timeout: 15_000 });
-    await expect(page.getByTestId('sql-results-region').getByText('cancelled', { exact: true }).first())
+    await expect(visibleTestId(page, 'loading-overlay')).toHaveCount(0, { timeout: 15_000 });
+    await expect(visibleTestId(page, 'sql-results-region').getByText('cancelled', { exact: true }).first())
       .toBeVisible();
   } finally {
     await failPointClient.db('admin').command({

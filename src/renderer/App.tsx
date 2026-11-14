@@ -1,10 +1,9 @@
-import { useEffect, useRef, useCallback, useState } from 'react';
+import { lazy, memo, Suspense, useEffect, useRef, useCallback, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { Explorer } from './components/Sidebar/Explorer.js';
 import { TabBar } from './components/TabBar/TabBar.js';
 import { QueryWorkspace } from './components/Editor/QueryWorkspace.js';
 import { SqlWorkspace } from './components/Sql/SqlWorkspace.js';
-import { CollectionView } from './components/Results/CollectionView.js';
 import { AdminView } from './components/Admin/AdminView.js';
 import { ChangeStreamView } from './components/Admin/ChangeStreamView.js';
 import { WelcomeView } from './components/Welcome/WelcomeView.js';
@@ -21,10 +20,9 @@ import { useSchemaCache } from './stores/schema-cache.js';
 import { getMonacoTheme, theme } from './theme.js';
 import { useSettingsStore } from './stores/settings.js';
 import { useSavedLibraryStore } from './stores/saved.js';
-import { bootMonaco } from './monaco/setup.js';
+import { bootMonaco } from './monaco/boot.js';
 import { ExportProgressOverlay } from './components/Export/ExportProgressOverlay.js';
 import { useExportJobsStore } from './stores/exports.js';
-import { DataTransferView } from './components/DataTransfer/DataTransferView.js';
 import { DataTransferProgressOverlay } from './components/DataTransfer/DataTransferProgressOverlay.js';
 import { useDataTransferStore } from './stores/data-transfer.js';
 import { useUpdatesStore } from './stores/updates.js';
@@ -33,6 +31,13 @@ import { useDatabaseRenameJobsStore } from './stores/database-renames.js';
 import { MONGOG_RELEASES_URL, type MongoGDesktopApi } from '../shared/ipc/index.js';
 import { createFrameBatcher } from './engine-event-batcher.js';
 import { persistedWorkspaceFingerprint } from './workspace-persistence.js';
+
+// The collection and data-transfer workspaces pull in the TypeScript compiler
+// (criteria parsing), so they load as chunks instead of delaying the first paint.
+const loadCollectionView = () => import('./components/Results/CollectionView.js');
+const DataTransferView = lazy(() => import('./components/DataTransfer/DataTransferView.js')
+  .then((module) => ({ default: module.DataTransferView })));
+const CollectionView = lazy(() => loadCollectionView().then((module) => ({ default: module.CollectionView })));
 
 type EngineEventPayload = Parameters<Parameters<MongoGDesktopApi['events']['onEngineEvent']>[0]>[0];
 
@@ -223,6 +228,17 @@ export default function App() {
     return () => window.removeEventListener('mongog-theme-change', applyEditorTheme);
   }, []);
 
+  // Warm the lazy chunks up once the shell is idle so the first editor or
+  // collection opens instantly.
+  useEffect(() => {
+    if (!startupReady) return;
+    const handle = requestIdleCallback(() => {
+      void loadCollectionView().catch(() => undefined);
+      void bootMonaco().catch(() => undefined);
+    });
+    return () => cancelIdleCallback(handle);
+  }, [startupReady]);
+
   // Persist workspace state on tab changes.
   useEffect(() => {
     if (!workspaceReadyRef.current) return;
@@ -277,9 +293,10 @@ function formatIdleDuration(idleTimeoutMS?: number): string {
 }
 
 /**
- * Change streams keep polling while another tab is active. Collection browsers
- * are mounted lazily and then retained so their page/cursor state survives tab
- * switches without mounting every restored collection at startup.
+ * Every tab owns one surface that is mounted the first time the tab is shown
+ * and then only hidden, so editors, filters, results and form drafts survive
+ * tab switches. Restored tabs stay unmounted until they are first activated;
+ * change streams mount immediately because they keep polling in the background.
  */
 function WorkspaceContent({
   activeTabId,
@@ -288,78 +305,63 @@ function WorkspaceContent({
   activeTabId: string | null;
   tabs: WorkspaceTab[];
 }) {
-  const [activatedCollectionTabIds, setActivatedCollectionTabIds] = useState<Set<string>>(
-    () => new Set(),
-  );
-  const activeTab = tabs.find((tab) => tab.id === activeTabId);
-  const collectionTabs = tabs.filter((tab) => (
-    tab.kind === 'collection' && (
-      tab.id === activeTabId || activatedCollectionTabIds.has(tab.id)
-    )
-  ));
-  const changeStreamTabs = tabs.filter((tab) => tab.kind === 'change-stream');
+  const [activatedTabIds, setActivatedTabIds] = useState<Set<string>>(() => new Set());
 
   useEffect(() => {
-    setActivatedCollectionTabIds((current) => {
-      const openCollectionTabIds = new Set(
-        tabs.filter((tab) => tab.kind === 'collection').map((tab) => tab.id),
-      );
-      const next = new Set(
-        Array.from(current).filter((tabId) => openCollectionTabIds.has(tabId)),
-      );
-      if (activeTab?.kind === 'collection') next.add(activeTab.id);
-      if (setsEqual(current, next)) return current;
-      return next;
+    setActivatedTabIds((current) => {
+      const next = new Set(tabs.filter((tab) => current.has(tab.id)).map((tab) => tab.id));
+      if (activeTabId && tabs.some((tab) => tab.id === activeTabId)) next.add(activeTabId);
+      return setsEqual(current, next) ? current : next;
     });
-  }, [activeTab?.id, activeTab?.kind, tabs]);
+  }, [activeTabId, tabs]);
+
+  const mountedTabs = tabs.filter((tab) => (
+    tab.kind === 'change-stream' || tab.id === activeTabId || activatedTabIds.has(tab.id)
+  ));
+
+  if (!tabs.some((tab) => tab.id === activeTabId)) {
+    return (
+      <>
+        <div style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--color-text-faint)' }}>
+          Select or create a tab to begin
+        </div>
+        {mountedTabs.map((tab) => <TabSurface key={tab.id} tab={tab} active={false} />)}
+      </>
+    );
+  }
 
   return (
     <>
-      {activeTab?.kind !== 'change-stream' && activeTab?.kind !== 'collection' &&
-        renderTabContent(activeTabId, tabs)}
-      {collectionTabs.map((tab) => {
-        const active = tab.id === activeTabId;
-        return (
-          <div
-            key={tab.id}
-            data-collection-surface={tab.id}
-            aria-hidden={!active}
-            style={{
-              flex: 1,
-              minWidth: 0,
-              minHeight: 0,
-              display: active ? 'flex' : 'none',
-              flexDirection: 'column',
-              overflow: 'hidden',
-            }}
-          >
-            <CollectionView tab={tab} active={active} />
-          </div>
-        );
-      })}
-      {changeStreamTabs.map((tab) => {
-        const active = tab.id === activeTabId;
-        return (
-          <div
-            key={tab.id}
-            data-change-stream-surface={tab.id}
-            aria-hidden={!active}
-            style={{
-              flex: 1,
-              minWidth: 0,
-              minHeight: 0,
-              display: active ? 'flex' : 'none',
-              flexDirection: 'column',
-              overflow: 'hidden',
-            }}
-          >
-            <ChangeStreamView tab={tab} />
-          </div>
-        );
-      })}
+      {mountedTabs.map((tab) => (
+        <TabSurface key={tab.id} tab={tab} active={tab.id === activeTabId} />
+      ))}
     </>
   );
 }
+
+/** Memoized: editing one tab replaces only that tab object, so the rest skip rendering. */
+const TabSurface = memo(function TabSurface({ tab, active }: { tab: WorkspaceTab; active: boolean }) {
+  return (
+    <div
+      data-tab-surface={tab.id}
+      {...(tab.kind === 'collection' ? { 'data-collection-surface': tab.id } : {})}
+      {...(tab.kind === 'change-stream' ? { 'data-change-stream-surface': tab.id } : {})}
+      aria-hidden={!active}
+      style={{
+        flex: 1,
+        minWidth: 0,
+        minHeight: 0,
+        display: active ? 'flex' : 'none',
+        flexDirection: 'column',
+        overflow: 'hidden',
+      }}
+    >
+      <Suspense fallback={null}>
+        <TabContent tab={tab} active={active} />
+      </Suspense>
+    </div>
+  );
+});
 
 function setsEqual(left: Set<string>, right: Set<string>): boolean {
   return left.size === right.size && Array.from(left).every((value) => right.has(value));
@@ -382,30 +384,22 @@ function workspaceMetadataFingerprint(tabs: WorkspaceTab[], activeTabId: string 
   });
 }
 
-function renderTabContent(activeTabId: string | null, tabs: WorkspaceTab[]) {
-  const activeTab = tabs.find((t) => t.id === activeTabId);
-
-  if (!activeTab) {
-    return <div style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--color-text-faint)' }}>
-      Select or create a tab to begin
-    </div>;
-  }
-
-  switch (activeTab.kind) {
+function TabContent({ tab, active }: { tab: WorkspaceTab; active: boolean }) {
+  switch (tab.kind) {
     case 'welcome':
       return <WelcomeView />;
     case 'query':
-      return <QueryWorkspace />;
+      return <QueryWorkspace tabId={tab.id} active={active} />;
     case 'sql':
-      return <SqlWorkspace />;
+      return <SqlWorkspace tabId={tab.id} active={active} />;
     case 'collection':
-      return null;
+      return <CollectionView tab={tab} active={active} />;
     case 'admin':
-      return <AdminView tab={activeTab} />;
+      return <AdminView tab={tab} />;
     case 'change-stream':
-      return null;
+      return <ChangeStreamView tab={tab} />;
     case 'connection-settings':
-      return <ConnectionsView tab={activeTab} />;
+      return <ConnectionsView tab={tab} />;
     case 'settings':
       return <SettingsView />;
     case 'release-notes':
@@ -418,7 +412,7 @@ function renderTabContent(activeTabId: string | null, tabs: WorkspaceTab[]) {
       return <DataTransferView />;
     default:
       return <div style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--color-text-faint)' }}>
-        {activeTab.kind} tab
+        {tab.kind} tab
       </div>;
   }
 }

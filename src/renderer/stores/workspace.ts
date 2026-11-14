@@ -143,6 +143,20 @@ const RENAMEABLE_TAB_KINDS = new Set<WorkspaceTab['kind']>([
   'change-stream',
 ]);
 
+const DEFAULT_TAB_TITLES: Partial<Record<WorkspaceTab['kind'], string>> = {
+  welcome: 'Welcome',
+  query: 'Untitled',
+  sql: 'SQL',
+  admin: 'Administration',
+  'change-stream': 'Change Stream',
+  'data-transfer': 'Data Transfer',
+  'connection-settings': 'Connections',
+  settings: 'Settings',
+  'release-notes': 'Release Notes',
+  updates: 'Updates',
+  history: 'Activity Log',
+};
+
 export function isTabRenameable(tab: WorkspaceTab): boolean {
   return RENAMEABLE_TAB_KINDS.has(tab.kind);
 }
@@ -200,7 +214,31 @@ function cleanupTabResources(tab: WorkspaceTab, execution: TabExecutionState | u
   }
 }
 
-export const useWorkspaceStore = create<WorkspaceState>()((set, get) => ({
+export const useWorkspaceStore = create<WorkspaceState>()((set, get) => {
+  /**
+   * Activate the only tab of `kind`, creating it when missing. Duplicates left
+   * by older workspaces are dropped; `resetTitle` restores the default title.
+   */
+  const openSingletonTab = (kind: WorkspaceTab['kind'], resetTitle = true): string => {
+    const current = get();
+    const [keep, ...duplicates] = current.tabs.filter((tab) => tab.kind === kind);
+    if (!keep) return get().createTab(kind, null);
+    const duplicateIds = new Set(duplicates.map((tab) => tab.id));
+    const results = { ...current.results };
+    for (const id of duplicateIds) delete results[id];
+    set({
+      tabs: current.tabs
+        .filter((tab) => !duplicateIds.has(tab.id))
+        .map((tab) => tab.id === keep.id && resetTitle
+          ? { ...tab, title: DEFAULT_TAB_TITLES[kind] ?? kind, customTitle: false }
+          : tab),
+      activeTabId: keep.id,
+      results,
+    });
+    return keep.id;
+  };
+
+  return {
   tabs: [],
   activeTabId: null,
   sidebarWidth: SIDEBAR_DEFAULT_WIDTH,
@@ -211,29 +249,7 @@ export const useWorkspaceStore = create<WorkspaceState>()((set, get) => ({
     const tab: WorkspaceTab = {
       id,
       kind,
-      title: kind === 'welcome'
-        ? 'Welcome'
-        : kind === 'query'
-          ? 'Untitled'
-          : kind === 'sql'
-            ? 'SQL'
-            : kind === 'admin'
-            ? 'Administration'
-            : kind === 'change-stream'
-              ? 'Change Stream'
-            : kind === 'data-transfer'
-              ? 'Data Transfer'
-            : kind === 'connection-settings'
-              ? 'Connections'
-              : kind === 'settings'
-                ? 'Settings'
-                : kind === 'release-notes'
-                  ? 'Release Notes'
-                : kind === 'updates'
-                  ? 'Updates'
-                : kind === 'history'
-                  ? 'Activity Log'
-              : kind,
+      title: DEFAULT_TAB_TITLES[kind] ?? kind,
       connectionId,
       pinned: false,
       customTitle: false,
@@ -414,23 +430,7 @@ export const useWorkspaceStore = create<WorkspaceState>()((set, get) => ({
     return id;
   },
 
-  openWelcome: () => {
-    const current = get();
-    const welcomeTabs = current.tabs.filter((tab) => tab.kind === 'welcome');
-    const keep = welcomeTabs[0];
-    if (keep) {
-      const duplicateIds = new Set(welcomeTabs.slice(1).map((tab) => tab.id));
-      const results = { ...current.results };
-      for (const id of duplicateIds) delete results[id];
-      set({
-        tabs: current.tabs.filter((tab) => !duplicateIds.has(tab.id)),
-        activeTabId: keep.id,
-        results,
-      });
-      return keep.id;
-    }
-    return get().createTab('welcome', null);
-  },
+  openWelcome: () => openSingletonTab('welcome', false),
 
   openConnections: (options = {}) => {
     const current = get();
@@ -463,93 +463,10 @@ export const useWorkspaceStore = create<WorkspaceState>()((set, get) => ({
     return get().createTab('settings', null);
   },
 
-  openReleaseNotes: () => {
-    const current = get();
-    const releaseTabs = current.tabs.filter((tab) => tab.kind === 'release-notes');
-    const keep = releaseTabs[0];
-    if (keep) {
-      const duplicateIds = new Set(releaseTabs.slice(1).map((tab) => tab.id));
-      const results = { ...current.results };
-      for (const id of duplicateIds) delete results[id];
-      set({
-        tabs: current.tabs
-          .filter((tab) => !duplicateIds.has(tab.id))
-          .map((tab) => tab.id === keep.id
-            ? { ...tab, title: 'Release Notes', customTitle: false }
-            : tab),
-        activeTabId: keep.id,
-        results,
-      });
-      return keep.id;
-    }
-    return get().createTab('release-notes', null);
-  },
-
-  openUpdates: () => {
-    const current = get();
-    const updateTabs = current.tabs.filter((tab) => tab.kind === 'updates');
-    const keep = updateTabs[0];
-    if (keep) {
-      const duplicateIds = new Set(updateTabs.slice(1).map((tab) => tab.id));
-      const results = { ...current.results };
-      for (const id of duplicateIds) delete results[id];
-      set({
-        tabs: current.tabs
-          .filter((tab) => !duplicateIds.has(tab.id))
-          .map((tab) => tab.id === keep.id
-            ? { ...tab, title: 'Updates', customTitle: false }
-            : tab),
-        activeTabId: keep.id,
-        results,
-      });
-      return keep.id;
-    }
-    return get().createTab('updates', null);
-  },
-
-  openActivityLog: () => {
-    const current = get();
-    const historyTabs = current.tabs.filter((tab) => tab.kind === 'history');
-    const keep = historyTabs[0];
-    if (keep) {
-      const duplicateIds = new Set(historyTabs.slice(1).map((tab) => tab.id));
-      const results = { ...current.results };
-      for (const id of duplicateIds) delete results[id];
-      set({
-        tabs: current.tabs
-          .filter((tab) => !duplicateIds.has(tab.id))
-          .map((tab) => tab.id === keep.id
-            ? { ...tab, title: 'Activity Log', customTitle: false }
-            : tab),
-        activeTabId: keep.id,
-        results,
-      });
-      return keep.id;
-    }
-    return get().createTab('history', null);
-  },
-
-  openDataTransfer: () => {
-    const current = get();
-    const transferTabs = current.tabs.filter((tab) => tab.kind === 'data-transfer');
-    const keep = transferTabs[0];
-    if (keep) {
-      const duplicateIds = new Set(transferTabs.slice(1).map((tab) => tab.id));
-      const results = { ...current.results };
-      for (const id of duplicateIds) delete results[id];
-      set({
-        tabs: current.tabs
-          .filter((tab) => !duplicateIds.has(tab.id))
-          .map((tab) => tab.id === keep.id
-            ? { ...tab, title: 'Data Transfer', customTitle: false }
-            : tab),
-        activeTabId: keep.id,
-        results,
-      });
-      return keep.id;
-    }
-    return get().createTab('data-transfer', null);
-  },
+  openReleaseNotes: () => openSingletonTab('release-notes'),
+  openUpdates: () => openSingletonTab('updates'),
+  openActivityLog: () => openSingletonTab('history'),
+  openDataTransfer: () => openSingletonTab('data-transfer'),
 
   setCollectionView: (tabId, view) => {
     set((state) => ({
@@ -717,9 +634,8 @@ export const useWorkspaceStore = create<WorkspaceState>()((set, get) => ({
       const updated = { ...current, pinned, ...(current.savedItemId ? { dirty: true } : {}) };
       const tabs = state.tabs.filter((tab) => tab.id !== tabId);
       const firstUnpinnedIndex = tabs.findIndex((tab) => !tab.pinned);
-      const insertIndex = pinned
-        ? (firstUnpinnedIndex < 0 ? tabs.length : firstUnpinnedIndex)
-        : (firstUnpinnedIndex < 0 ? tabs.length : firstUnpinnedIndex);
+      // Pinning appends to the pinned group; unpinning leads the unpinned group.
+      const insertIndex = firstUnpinnedIndex < 0 ? tabs.length : firstUnpinnedIndex;
       tabs.splice(insertIndex, 0, updated);
       return { tabs };
     });
@@ -1068,4 +984,5 @@ export const useWorkspaceStore = create<WorkspaceState>()((set, get) => ({
       results,
     });
   },
-}));
+};
+});

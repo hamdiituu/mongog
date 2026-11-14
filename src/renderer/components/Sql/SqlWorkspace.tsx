@@ -3,7 +3,7 @@ import { useShallow } from 'zustand/react/shallow';
 import type * as Monaco from 'monaco-editor';
 import type { SqlTranslation } from '../../../features/sql-translator/index.js';
 import type { WorkspaceTab } from '../../../shared/domain/index.js';
-import { bootMonaco } from '../../monaco/setup.js';
+import { bootMonaco } from '../../monaco/boot.js';
 import { attachQueryWheelZoom } from '../../monaco/query-wheel-zoom.js';
 import { useWorkspaceStore } from '../../stores/workspace.js';
 import { useConnectionStore } from '../../stores/connections.js';
@@ -91,7 +91,16 @@ type TranslationWorkerResponse =
       range?: { startLine: number; startCol: number; endLine: number; endCol: number };
     };
 
-export function SqlWorkspace({ contextLocked = false }: { contextLocked?: boolean }) {
+export function SqlWorkspace({
+  tabId,
+  active,
+  contextLocked = false,
+}: {
+  tabId: string;
+  /** False while the tab (or this collection view) is hidden but kept mounted. */
+  active: boolean;
+  contextLocked?: boolean;
+}) {
   const editorHost = useRef<HTMLDivElement>(null);
   const editorRef = useRef<Monaco.editor.IStandaloneCodeEditor | null>(null);
   const runRef = useRef<() => Promise<void>>(async () => undefined);
@@ -103,17 +112,16 @@ export function SqlWorkspace({ contextLocked = false }: { contextLocked?: boolea
   const [localError, setLocalError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
+  // Select only this tab: hidden workspaces stay mounted and must not re-render
+  // when another tab's content changes.
+  const activeTab = useWorkspaceStore((state) => state.tabs.find((tab) => tab.id === tabId));
   const {
-    activeTabId,
-    tabs,
     updateTab,
     prepareExecution,
     setExecutionId,
     failExecution,
     clearResults,
   } = useWorkspaceStore(useShallow((state) => ({
-    activeTabId: state.activeTabId,
-    tabs: state.tabs,
     updateTab: state.updateTab,
     prepareExecution: state.prepareExecution,
     setExecutionId: state.setExecutionId,
@@ -131,7 +139,6 @@ export function SqlWorkspace({ contextLocked = false }: { contextLocked?: boolea
   const editorFontSize = useSettingsStore((state) => state.settings.editor.fontSize);
   const databaseOrder = useSettingsStore((state) => state.settings.catalog.databaseOrder);
 
-  const activeTab = tabs.find((tab) => tab.id === activeTabId);
   const sqlTab = contextLocked
     ? (activeTab?.kind === 'collection' ? activeTab : undefined)
     : (activeTab?.kind === 'sql' ? activeTab : undefined);
@@ -192,8 +199,15 @@ export function SqlWorkspace({ contextLocked = false }: { contextLocked?: boolea
   }, [sqlSource]);
 
   useEffect(() => {
-    if (selectedConnId) void loadDatabases(selectedConnId);
-  }, [selectedConnId, loadDatabases]);
+    if (active && selectedConnId) void loadDatabases(selectedConnId);
+  }, [active, selectedConnId, loadDatabases]);
+
+  // Returning to a retained tab: the editor was laid out while hidden.
+  useEffect(() => {
+    if (!active) return;
+    editorRef.current?.layout();
+    editorRef.current?.focus();
+  }, [active]);
 
   const handleRun = useCallback(async () => {
     if (!sqlTab || !selectedConnId || !selectedIsConnected) return;
@@ -305,11 +319,11 @@ export function SqlWorkspace({ contextLocked = false }: { contextLocked?: boolea
     let disposeWheelZoom: (() => void) | null = null;
     void bootMonaco().then((monaco) => {
       if (disposed || !editorHost.current) return;
-      const tab = useWorkspaceStore.getState().tabs.find((candidate) => candidate.id === activeTabId);
+      const tab = useWorkspaceStore.getState().tabs.find((candidate) => candidate.id === tabId);
       model = monaco.editor.createModel(
         tab?.[contentKey] ?? fallbackSql,
         'sql',
-        monaco.Uri.parse(`mongog-sql://editor/${encodeURIComponent(activeTabId ?? 'new')}.sql`),
+        monaco.Uri.parse(`mongog-sql://editor/${encodeURIComponent(tabId)}.sql`),
       );
       editor = monaco.editor.create(editorHost.current, {
         model,
@@ -352,7 +366,7 @@ export function SqlWorkspace({ contextLocked = false }: { contextLocked?: boolea
       model?.dispose();
       if (editorRef.current === editor) editorRef.current = null;
     };
-  }, [activeTabId, contentKey, fallbackSql, updateTab]);
+  }, [tabId, contentKey, fallbackSql, updateTab]);
 
   useEffect(() => {
     editorRef.current?.updateOptions({ fontSize: editorFontSize });
@@ -387,7 +401,7 @@ export function SqlWorkspace({ contextLocked = false }: { contextLocked?: boolea
     return () => {
       disposed = true;
     };
-  }, [activeTabId, translation]);
+  }, [tabId, translation]);
 
   const handleConnectionChange = (connectionId: string) => {
     if (!sqlTab || contextLocked) return;
@@ -574,7 +588,7 @@ export function SqlWorkspace({ contextLocked = false }: { contextLocked?: boolea
           data-testid="sql-results-region"
           style={{ width: '100%', minWidth: 0, height: '40%', minHeight: 100, overflow: 'hidden', flexShrink: 0 }}
         >
-          <ResultsPanel />
+          <ResultsPanel tabId={tabId} />
         </div>
       )}
     </div>
