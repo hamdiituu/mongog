@@ -7,7 +7,7 @@ const ENVELOPES: [&[u8]; 2] = [b"mongog:v1:async\0", b"mongog:v1:sync\0"];
 /// Marks a secret that Electron kept in the macOS Keychain itself.
 #[cfg(target_os = "macos")]
 const KEYCHAIN_ENVELOPE: &[u8] = b"mongog:v1:mac-keychain\0";
-/// Name of the entry that holds Chromium's key; the account is `MongoG`.
+/// Name of the entry that holds Chromium's key.
 #[cfg(target_os = "macos")]
 const KEY_SERVICE: &str = "MongoG Safe Storage";
 
@@ -43,9 +43,10 @@ fn open(_: &Path, sealed: &[u8]) -> Result<Vec<u8>, String> {
     use security_framework::passwords::{PasswordOptions, generic_password};
 
     let sealed = sealed.strip_prefix(b"v10").ok_or("its format is unknown")?;
-    // Chromium searches all keychains of the user, not only the default one.
-    let password = generic_password(PasswordOptions::new_generic_password(KEY_SERVICE, "MongoG"))
-        .map_err(|error| error.to_string())?;
+    // Electron 43 renames the account `MongoG` of earlier versions. Like
+    // Chromium, this searches all keychains of the user.
+    let read = |account| generic_password(PasswordOptions::new_generic_password(KEY_SERVICE, account));
+    let password = read("MongoG Key").or_else(|_| read("MongoG")).map_err(|error| error.to_string())?;
     open_cbc(&password, 1003, sealed)
 }
 
