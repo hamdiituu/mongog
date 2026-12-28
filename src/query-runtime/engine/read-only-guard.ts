@@ -1,3 +1,4 @@
+import { BSON } from 'bson';
 import * as mongodb from 'mongodb';
 import { appError } from '../../shared/errors/index.js';
 
@@ -25,54 +26,35 @@ export const READ_ONLY_WRITE_METHODS = new Set<string>([
   'findOneAndUpdate',
   'initializeOrderedBulkOp',
   'initializeUnorderedBulkOp',
+  'insert',
   'insertMany',
   'insertOne',
   'mapReduce',
   'openUploadStream',
   'openUploadStreamWithId',
+  'out',
+  'remove',
   'rename',
   'renameCollection',
   'removeUser',
   'replaceOne',
+  'save',
   'setProfilingLevel',
+  'update',
   'updateMany',
   'updateOne',
   'updateSearchIndex',
 ]);
 
-export const READ_ONLY_WRITE_COMMAND_KEYS = new Set<string>([
-  '_configsvrAddShard',
-  'applyOps',
-  'collMod',
-  'convertToCapped',
-  'create',
-  'createIndexes',
-  'createRole',
-  'createUser',
-  'delete',
-  'drop',
-  'dropAllRolesFromDatabase',
-  'dropAllUsersFromDatabase',
-  'dropDatabase',
-  'dropIndexes',
-  'dropRole',
-  'dropUser',
-  'findAndModify',
-  'grantPrivilegesToRole',
-  'grantRolesToRole',
-  'grantRolesToUser',
-  'insert',
-  'mapReduce',
-  'profile',
-  'renameCollection',
-  'reIndex',
-  'revokePrivilegesFromRole',
-  'revokeRolesFromRole',
-  'revokeRolesFromUser',
-  'setFeatureCompatibilityVersion',
-  'update',
-  'updateRole',
-  'updateUser',
+// Commands are open-ended (including admin and future server commands).
+// Only dispatch known reads on a read-only connection.
+export const READ_ONLY_COMMANDS = new Set([
+  'aggregate', 'buildInfo', 'buildinfo', 'collStats', 'collstats', 'connectionStatus',
+  'count', 'currentOp', 'dataSize', 'dbStats', 'dbstats', 'distinct', 'explain',
+  'find', 'getCmdLineOpts', 'getLog', 'getMore', 'getParameter', 'hello', 'hostInfo',
+  'isMaster', 'ismaster', 'listCollections', 'listCommands', 'listDatabases', 'listIndexes',
+  'listShards', 'ping', 'replSetGetConfig', 'replSetGetStatus', 'rolesInfo', 'serverStatus',
+  'usersInfo', 'whatsmyuri',
 ]);
 
 export interface ReadOnlyDriverGuard {
@@ -89,6 +71,7 @@ export function createReadOnlyDriverGuard(client: mongodb.MongoClient): ReadOnly
   const cache = new WeakMap<object, object>();
 
   const wrapKnown = (value: unknown): unknown => {
+    if (Array.isArray(value) && value[0] instanceof mongodb.Collection) return value.map(wrapKnown);
     if (!isGuardedDriverObject(value)) return value;
     const cached = cache.get(value);
     if (cached) return cached;
@@ -98,19 +81,38 @@ export function createReadOnlyDriverGuard(client: mongodb.MongoClient): ReadOnly
         if (typeof property === 'string' && READ_ONLY_WRITE_METHODS.has(property)) {
           return blockedMethod(property);
         }
+        if (target instanceof mongodb.AggregationCursor && property === 'pipeline') {
+          // Don't expose the live array to push/splice or nested mutations.
+          return new Proxy(snapshot(target.pipeline) as mongodb.Document[], { set: blockedMethod('pipeline') });
+        }
         const member = Reflect.get(target, property, target) as unknown;
         if (typeof member !== 'function') return wrapKnown(member);
 
         if (property === 'command' || property === 'runCursorCommand') {
           return (command: unknown, ...args: unknown[]) => {
-            assertReadOnlyCommand(command);
-            return wrapResult(Reflect.apply(member, target, [command, ...args]));
+            const checked = snapshot(command);
+            assertReadOnlyCommand(checked);
+            return wrapResult(Reflect.apply(member, target, [checked, ...args]));
           };
         }
         if (property === 'aggregate') {
-          return (pipeline: unknown, ...args: unknown[]) => {
-            assertReadOnlyPipeline(pipeline);
-            return wrapResult(Reflect.apply(member, target, [pipeline, ...args]));
+          return (pipeline = [], options: mongodb.AggregateOptions = {}) => {
+            const settings = { ...options };
+            if (settings.out !== undefined) return blockedMethod('out')();
+            const checked = snapshot(pipeline);
+            assertReadOnlyPipeline(checked);
+            return wrapResult(Reflect.apply(member, target, [checked, settings]));
+          };
+        }
+        if (target instanceof mongodb.AggregationCursor) {
+          // Pipelines are mutable until first use, including via fluent calls.
+          return (...args: unknown[]) => {
+            if (property === 'addStage') {
+              args[0] = snapshot(args[0]);
+              assertReadOnlyPipeline(args);
+            }
+            if (target.id === undefined && property !== 'close') assertReadOnlyPipeline(target.pipeline);
+            return wrapResult(Reflect.apply(member, target, args));
           };
         }
         return (...args: unknown[]) => wrapResult(Reflect.apply(member, target, args));
@@ -159,6 +161,7 @@ function isGuardedDriverObject(value: unknown): value is object {
     value instanceof mongodb.Db ||
     value instanceof mongodb.Collection ||
     value instanceof mongodb.Admin ||
+    value instanceof mongodb.AbstractCursor ||
     value instanceof mongodb.GridFSBucket;
 }
 
@@ -170,10 +173,20 @@ function blockedMethod(method: string): (...args: unknown[]) => never {
   };
 }
 
+// Inspect the same BSON the driver will send, even with getters, toBSON,
+// Maps or mutations between cursor construction and its first page. Like the
+// driver, send undefined as null: dropping it would widen a filter.
+function snapshot(value: unknown): unknown {
+  return BSON.deserialize(BSON.serialize({ value }, { ignoreUndefined: false }), { promoteValues: false, bsonRegExp: true }).value;
+}
+
 function assertReadOnlyCommand(command: unknown): void {
-  if (!command || typeof command !== 'object' || Array.isArray(command)) return;
-  const key = Object.keys(command).find((candidate) => READ_ONLY_WRITE_COMMAND_KEYS.has(candidate));
-  if (!key) return;
+  const key = command && typeof command === 'object' ? Object.keys(command)[0] : undefined;
+  if (key && READ_ONLY_COMMANDS.has(key)) {
+    if (key === 'aggregate') assertReadOnlyPipeline((command as mongodb.Document).pipeline);
+    if (key === 'explain') assertReadOnlyCommand((command as mongodb.Document).explain);
+    return;
+  }
   throw appError('ReadOnlyProtection', `Read-only connection: command "${key}" is blocked.`, {
     hint: 'Use a MongoDB user with the read role for authoritative server-side protection.',
   });

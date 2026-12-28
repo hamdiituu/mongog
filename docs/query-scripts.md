@@ -31,6 +31,76 @@ synchronous value. Array `map`, `forEach`, `filter`, `reduce`, `find`, `some`,
 this script's VM; host application array prototypes and driver objects are not
 modified.
 
+## Running one statement
+
+`Cmd/Ctrl+Enter` runs the selection or the whole editor.
+`Cmd/Ctrl+Shift+Enter`, or **Statement** in the toolbar, runs only the
+top-level statement at the cursor. Variables declared in other statements are
+not available to it.
+
+## Pasting mongosh queries
+
+Both desktop engines accept the following forms in Query and Trusted Script
+mode. The SQL view’s **Copy mongosh** output can be pasted directly.
+
+```js
+db.ai_uses.find({ active: true }, { owner: 1, _id: 0 }).limit(20).pretty();
+db.getCollection("ai_uses").findOne({}, { owner: 1 }, { sort: { createdAt: -1 } });
+db["name with-dots"].find();
+db.app.logs.find(); // collection "app.logs"
+db.getSiblingDB("archive").getCollection("logs").find();
+```
+
+A driver member or shell helper wins over a collection with the same name.
+Use `db.getCollection("stats")` for a collision, including a method name in
+a dotted path. Symbols, `then` and names beginning with `_` never trigger
+collection lookup. Use `getCollection` for those string names too. After
+`db.` the editor offers collections and inserts a quoted `getCollection`
+call when needed.
+
+The second argument of shell [find](https://www.mongodb.com/docs/manual/reference/method/db.collection.find/)
+and [findOne](https://www.mongodb.com/docs/manual/reference/method/db.collection.findOne/)
+is always the projection. Pass `null` to skip it and put options third.
+`db.collection(name)` keeps the Node driver signatures, including its options
+object in the second position.
+
+```js
+db.users.find({}, { name: 1 }, { limit: 5 });
+db.collection("users").find({}, { projection: { name: 1 }, limit: 5 });
+```
+
+- Return a cursor to open the paged table. `pretty()` leaves that cursor
+  intact. On a find cursor, `projection(fields)` sets the projection.
+  [count()](https://www.mongodb.com/docs/manual/reference/method/cursor.count/)
+  and `size()` include skip and limit. As in current mongosh, the old boolean
+  argument to `count()` has no effect. `itcount()` consumes the remaining rows.
+- `aggregate([stage, ...], options)` also accepts separate stages as
+  `aggregate(stage1, stage2)`. Use the array form to supply options.
+- `insert` accepts one document or an array. `update` accepts operators,
+  an update pipeline or a single replacement. Use `{ multi: true }` for
+  multiple matches and `{ upsert: true }` for upsert. `remove(filter)`
+  deletes all matches. Pass `true` or `{ justOne: true }` to delete one.
+  Legacy `save` inserts a document without an `_id` and replaces or upserts
+  by `_id` otherwise. These operations return driver write results for
+  the results panel and audit log.
+- `findAndModify({ query, update, new: true })` returns the changed document.
+  Omit `new` for the original or use `remove: true` instead of an update.
+  Other helpers include `count`, `distinct`, `getIndexes()`, `stats(scale)`
+  (the server’s `collStats` command), `renameCollection(name, dropTarget)`
+  and `drop()`.
+- `db.getName()`, `db.getCollectionNames()` and
+  `db.getCollectionInfos(filter, options)` inspect the current database.
+  `db.runCommand(command, options)` runs there and `db.adminCommand(command)`
+  runs on `admin`. Both accept a document or a command name such as `"ping"`.
+  Read-only connections allow only recognized read commands and reject
+  writing pipelines, including `$out` and `$merge`.
+
+The editor parses JavaScript and TypeScript. For standalone shell statements
+use `use("archive")`, `db.admin().listDatabases()` and
+`db.getCollectionNames()` in place of `use archive`, `show dbs` and
+`show collections`. These helpers do not emulate shell display formatting,
+legacy write-result classes or positional boolean update flags.
+
 ## Parallel work
 
 Use an explicit Promise combinator to start independent jobs together:

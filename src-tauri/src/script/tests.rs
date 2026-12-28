@@ -169,6 +169,19 @@ total;
     assert_eq!(page["documents"].as_array().unwrap().len(), 20);
     assert!(results[2]["value"]["ejson"].as_str().unwrap().contains("120"));
     assert!(results[3]["value"]["ejson"].as_str().unwrap().contains("7140"));
+    let (status, results, errors) = fixture
+        .run(
+            r#"
+const first = db.getCollection("users").findOne({ _id: 0 }, { name: 1 });
+db.users.find({ name: first.name }, { name: 1, _id: 0 }).pretty();
+"#,
+            "query",
+        )
+        .await;
+    assert_eq!(status, "completed", "{errors:?}");
+    assert_eq!(results[0]["kind"], "documents");
+    let row: Value = serde_json::from_str(results[0]["documents"][0]["ejson"].as_str().unwrap()).unwrap();
+    assert_eq!(row, json!({ "name": "user0" }));
     let (_, _, errors) = fixture.run("db.collection('users').insertOne({ _id: 1 });", "query").await;
     assert_eq!(errors[0]["category"], "DuplicateKey");
     let users = fixture.client.database(&fixture.database).collection::<Document>("users");

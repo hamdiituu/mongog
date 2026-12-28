@@ -1,14 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import {
-  flexRender,
-  getCoreRowModel,
-  useReactTable,
-  type CellContext,
-  type ColumnDef,
-} from '@tanstack/react-table';
-import { useVirtualizer } from '@tanstack/react-virtual';
-import {
   parseEjson,
   type BsonDisplayMode,
   type EjsonEnvelope,
@@ -25,10 +17,6 @@ import {
   type StatementResultState,
 } from '../../stores/workspace.js';
 import { useSettingsStore } from '../../stores/settings.js';
-import {
-  BsonTableCell,
-  resolveBsonTableField,
-} from '../Common/BsonTableCell.js';
 import { ExportDialog } from '../Export/ExportDialog.js';
 import { useExportJobsStore } from '../../stores/exports.js';
 import { extractCollectionColumns } from '../../collection-workspace.js';
@@ -42,6 +30,9 @@ import {
   renderQueryEnvelope,
 } from '../../query-output.js';
 import { useToastStore } from '../../stores/toasts.js';
+import { createDocumentRow, isDocumentValue, type DocumentRow } from './document-rows.js';
+import { DocumentsTable } from './DocumentsTable.js';
+import type { PageView } from './PageInspector.js';
 
 const s: Record<string, React.CSSProperties> = {
   panel: {
@@ -81,22 +72,6 @@ const s: Record<string, React.CSSProperties> = {
     padding: 8, marginBottom: 6, color: 'var(--color-warning-text)',
   },
   consoleCode: { userSelect: 'text', cursor: 'text' },
-  tableWrap: {
-    width: '100%', maxWidth: '100%', minWidth: 0, overflow: 'auto',
-    maxHeight: 300, border: '1px solid var(--color-border)',
-  },
-  table: { display: 'block', borderCollapse: 'collapse', fontSize: 12 },
-  th: {
-    position: 'sticky', top: 0, textAlign: 'left', padding: '4px 7px',
-    background: 'var(--color-panel-raised)', color: 'var(--color-text-muted)', borderBottom: '1px solid var(--color-border)',
-    boxSizing: 'border-box', whiteSpace: 'nowrap', zIndex: 1,
-  },
-  td: {
-    padding: '3px 7px', borderBottom: '1px solid var(--color-border)',
-    maxWidth: 320, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-    boxSizing: 'border-box', fontFamily: 'var(--font-mono)',
-  },
-  selectedRow: { background: 'var(--color-selected)' },
   controls: { display: 'flex', alignItems: 'center', gap: 6, marginTop: 6, color: 'var(--color-text-muted)', fontSize: 12 },
   empty: { padding: 18, color: 'var(--color-text-faint)', fontSize: 12, textAlign: 'center' },
   status: {
@@ -412,54 +387,17 @@ function DocumentsResult({
   const [fullValues, setFullValues] = useState<Record<string, EjsonEnvelope>>({});
   const [error, setError] = useState<string | null>(null);
   const [selectedRow, setSelectedRow] = useState<number | null>(null);
-  const scrollRef = useRef<HTMLDivElement>(null);
+  const [selectedRowKeys, setSelectedRowKeys] = useState(new Set<string>());
+  const [view, setView] = useState<PageView>('Table');
 
   const rows = useMemo(
-    () => result.documents.map((envelope) => envelopeToRow(envelope)),
+    () => result.documents.map((envelope, index) => queryDocumentRow(envelope, index)),
     [result.documents],
   );
   const columns = useMemo(
-    () => extractCollectionColumns(rows.map((row) => row.value), tableColumnOrder),
+    () => extractCollectionColumns(rows.map((row) => row.value).filter(isDocumentValue), tableColumnOrder),
     [rows, tableColumnOrder],
   );
-  const columnDefinitions = useMemo<Array<ColumnDef<QueryTableRow>>>(
-    () => [
-      {
-        id: '$row',
-        header: '#',
-        size: 48,
-        cell: ({ row }) => row.index + 1,
-      },
-      ...columns.map((column) => ({
-        id: column,
-        header: column,
-        size: column === '_id' ? 220 : 180,
-        cell: ({ row }: CellContext<QueryTableRow, unknown>) => (
-          <BsonTableCell
-            field={resolveBsonTableField(
-              row.original.value,
-              column,
-              row.original.fieldsKnown,
-            )}
-            mode={displayMode}
-          />
-        ),
-      })),
-    ],
-    [columns, displayMode],
-  );
-  const table = useReactTable({
-    data: rows,
-    columns: columnDefinitions,
-    getCoreRowModel: getCoreRowModel(),
-  });
-  const tableRows = table.getRowModel().rows;
-  const rowVirtualizer = useVirtualizer({
-    count: tableRows.length,
-    getScrollElement: () => scrollRef.current,
-    estimateSize: () => 25,
-    overscan: 8,
-  });
 
   const fetchPage = async (direction: 'next' | 'prev') => {
     if (!connectionId || item.cursorClosed) return;
@@ -487,6 +425,7 @@ function DocumentsResult({
       }
       updateDocumentPage(tabId, result.cursorId, page);
       setSelectedRow(null);
+      setSelectedRowKeys(new Set());
       setFullValues({});
     } catch (err) {
       if (!operation.cancelled && !isCancellationError(err)) setError(errorMessage(err));
@@ -531,16 +470,21 @@ function DocumentsResult({
     }
   };
 
+  const loadFullValue = async (envelope: EjsonEnvelope) => {
+    const known = envelope.fullValueId ? fullValues[envelope.fullValueId] : undefined;
+    if (known) return known;
+    if (!connectionId || !envelope.fullValueId || item.cursorClosed) {
+      throw new Error('The full document is no longer available. Run the query again.');
+    }
+    return window.mongog.query.cursorFetchFull(connectionId, result.cursorId, envelope.fullValueId);
+  };
+
   const fetchFullValue = async (envelope: EjsonEnvelope) => {
-    if (!connectionId || !envelope.fullValueId || item.cursorClosed) return;
+    if (!envelope.fullValueId) return;
     setLoadingFullValueId(envelope.fullValueId);
     setError(null);
     try {
-      const full = await window.mongog.query.cursorFetchFull(
-        connectionId,
-        result.cursorId,
-        envelope.fullValueId,
-      );
+      const full = await loadFullValue(envelope);
       setFullValues((current) => ({ ...current, [envelope.fullValueId!]: full }));
     } catch (err) {
       setError(errorMessage(err));
@@ -561,81 +505,27 @@ function DocumentsResult({
       {rows.length === 0 ? (
         <div style={s.empty}>No documents on this page</div>
       ) : (
-        <div data-testid="query-documents-table-wrap" ref={scrollRef} style={s.tableWrap}>
-          <table
-            data-testid="query-documents-table"
-            style={{
-              ...s.table,
-              width: `max(100%, ${table.getTotalSize()}px)`,
-            }}
-          >
-            <thead style={{ display: 'block', width: '100%', position: 'sticky', top: 0, zIndex: 2 }}>
-              {table.getHeaderGroups().map((headerGroup) => (
-                <tr key={headerGroup.id} style={{ display: 'flex', width: '100%' }}>
-                  {headerGroup.headers.map((header) => (
-                    <th
-                      key={header.id}
-                      style={{
-                        ...s.th,
-                        display: 'block',
-                        width: header.getSize(),
-                        flex: header.id === '$row'
-                          ? `0 0 ${header.getSize()}px`
-                          : `1 0 ${header.getSize()}px`,
-                      }}
-                    >
-                      {flexRender(header.column.columnDef.header, header.getContext())}
-                    </th>
-                  ))}
-                </tr>
-              ))}
-            </thead>
-            <tbody
-              style={{
-                display: 'block',
-                width: '100%',
-                height: rowVirtualizer.getTotalSize(),
-                position: 'relative',
-              }}
-            >
-              {rowVirtualizer.getVirtualItems().map((virtualRow) => {
-                const row = tableRows[virtualRow.index]!;
-                return (
-                  <tr
-                    key={row.id}
-                    style={{
-                      ...(selectedRow === virtualRow.index ? s.selectedRow : {}),
-                      display: 'flex',
-                      position: 'absolute',
-                      transform: `translateY(${virtualRow.start}px)`,
-                      width: '100%',
-                      height: virtualRow.size,
-                    }}
-                    onClick={() => setSelectedRow(
-                      selectedRow === virtualRow.index ? null : virtualRow.index,
-                    )}
-                  >
-                    {row.getVisibleCells().map((cell) => (
-                      <td
-                        key={cell.id}
-                        style={{
-                          ...s.td,
-                          display: 'block',
-                          width: cell.column.getSize(),
-                          flex: cell.column.id === '$row'
-                            ? `0 0 ${cell.column.getSize()}px`
-                            : `1 0 ${cell.column.getSize()}px`,
-                        }}
-                      >
-                        {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                      </td>
-                    ))}
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+        <DocumentsTable
+          columns={columns}
+          rows={rows}
+          loading={false}
+          displayMode={displayMode}
+          openRowKey={selectedRow === null ? null : rows[selectedRow]?.key ?? null}
+          selectedRowKeys={selectedRowKeys}
+          selectionDisabled={false}
+          onOpenRow={({ absoluteIndex }) => setSelectedRow(selectedRow === absoluteIndex ? null : absoluteIndex)}
+          onToggleRow={({ key }) => setSelectedRowKeys((current) => {
+            const next = new Set(current);
+            if (!next.delete(key)) next.add(key);
+            return next;
+          })}
+          onToggleAllRows={() => setSelectedRowKeys((current) => (
+            current.size === rows.length ? new Set() : new Set(rows.map(({ key }) => key))
+          ))}
+          fetchFull={loadFullValue}
+          view={view}
+          onView={setView}
+        />
       )}
 
       {selectedEnvelope && (
@@ -773,33 +663,14 @@ function ErrorCard({ item }: { item: StatementErrorState }) {
   );
 }
 
-interface QueryTableRow {
-  value: Record<string, unknown>;
-  fieldsKnown: boolean;
-}
-
-function envelopeToRow(envelope: EjsonEnvelope): QueryTableRow {
-  if (envelope.truncated) {
-    return {
-      value: {
-        $preview: envelope.ejson,
-        $truncated: true,
-        $originalBytes: envelope.byteSize,
-      },
-      fieldsKnown: false,
-    };
-  }
+/** A mapped cursor can return values that are not documents; show those in one column. */
+function queryDocumentRow(envelope: EjsonEnvelope, index: number): DocumentRow {
+  const row = createDocumentRow(envelope, index);
+  if (row.value || envelope.truncated) return row;
   try {
-    const value = parseEjson(envelope);
-    if (value && typeof value === 'object' && !Array.isArray(value)) {
-      return { value: value as Record<string, unknown>, fieldsKnown: true };
-    }
-    return { value: { $value: value }, fieldsKnown: true };
+    return { ...row, value: { $value: parseEjson(envelope) } };
   } catch {
-    return {
-      value: { $preview: envelope.ejson, $parseError: true },
-      fieldsKnown: false,
-    };
+    return row;
   }
 }
 

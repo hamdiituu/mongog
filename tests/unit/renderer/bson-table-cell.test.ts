@@ -6,13 +6,13 @@ import { describe, expect, it } from 'vitest';
 import {
   BsonTableCell,
   formatBsonTableField,
-  resolveBsonTableField,
 } from '../../../src/renderer/components/Common/BsonTableCell.js';
+import { tableField } from '../../../src/renderer/components/Results/result-columns.js';
 
 describe('BSON table cells', () => {
   it('distinguishes an absent field from an explicitly null field', () => {
-    const missing = resolveBsonTableField({ other: true }, 'value');
-    const explicitNull = resolveBsonTableField({ value: null }, 'value');
+    const missing = tableField({ other: true }, ['value']);
+    const explicitNull = tableField({ value: null }, ['value']);
 
     expect(formatBsonTableField(missing, 'mongosh')).toMatchObject({
       fullText: 'Not Set',
@@ -32,7 +32,7 @@ describe('BSON table cells', () => {
     [{ value: '' }, '""'],
   ] as const)('preserves set falsy values in %j', (document, expected) => {
     expect(formatBsonTableField(
-      resolveBsonTableField(document, 'value'),
+      tableField(document, ['value']),
       'mongosh',
     ).fullText).toBe(expected);
   });
@@ -40,7 +40,7 @@ describe('BSON table cells', () => {
   it('uses own-property presence rather than inherited values', () => {
     const document = Object.create({ inherited: 'value' }) as Record<string, unknown>;
 
-    expect(resolveBsonTableField(document, 'inherited')).toEqual({
+    expect(tableField(document, ['inherited'])).toEqual({
       kind: 'not-set',
       value: undefined,
     });
@@ -49,11 +49,11 @@ describe('BSON table cells', () => {
   it('keeps BSON rendering and bounded cell previews', () => {
     const objectId = new ObjectId('507f1f77bcf86cd799439011');
     const bson = formatBsonTableField(
-      resolveBsonTableField({ value: objectId }, 'value'),
+      tableField({ value: objectId }, ['value']),
       'mongosh',
     );
     const longValue = formatBsonTableField(
-      resolveBsonTableField({ value: 'x'.repeat(120) }, 'value'),
+      tableField({ value: 'x'.repeat(120) }, ['value']),
       'mongosh',
     );
 
@@ -63,26 +63,19 @@ describe('BSON table cells', () => {
   });
 
   it('does not label unavailable or invalid previews as missing fields', () => {
-    const unavailableDocument = resolveBsonTableField(null, 'value');
-    const unavailablePreview = resolveBsonTableField(
-      { $preview: 'partial' },
-      'value',
-      false,
-    );
+    const unavailable = tableField(null, ['value']);
 
-    expect(unavailableDocument.kind).toBe('unavailable');
-    expect(formatBsonTableField(unavailableDocument, 'mongosh').fullText).toBe('null');
-    expect(unavailablePreview.kind).toBe('unavailable');
-    expect(formatBsonTableField(unavailablePreview, 'mongosh').fullText).toBe('undefined');
+    expect(unavailable.kind).toBe('unavailable');
+    expect(formatBsonTableField(unavailable, 'mongosh').notSet).toBe(false);
   });
 
   it('renders Not Set as muted text and set values as BSON syntax', () => {
     const missingMarkup = renderToStaticMarkup(createElement(BsonTableCell, {
-      field: resolveBsonTableField({}, 'value'),
+      field: tableField({}, ['value']),
       mode: 'mongosh',
     }));
     const valueMarkup = renderToStaticMarkup(createElement(BsonTableCell, {
-      field: resolveBsonTableField({ value: null }, 'value'),
+      field: tableField({ value: null }, ['value']),
       mode: 'mongosh',
     }));
 
