@@ -4,9 +4,12 @@ import { listen } from '@tauri-apps/api/event';
 import { createDesktopApi } from '../shared/ipc/desktop-api.js';
 import type { IpcResult } from '../shared/ipc/index.js';
 
+let lastRequest: Promise<unknown> = Promise.resolve();
 const api = createDesktopApi(
   async <T,>(channel: string, payload?: unknown): Promise<T> => {
-    const result = await invoke<IpcResult<T>>('ipc', { channel, payload: payload ?? {} });
+    const request = invoke<IpcResult<T>>('ipc', { channel, payload: payload ?? {} });
+    lastRequest = request;
+    const result = await request;
     if (result.ok) return result.value;
     throw result.error;
   },
@@ -22,5 +25,12 @@ window.open = (url) => {
   void invoke('open_link', { url: String(url) });
   return null;
 };
+
+// A Tauri window closes without unloading its page, where the renderer saves.
+void listen('window:closing', async () => {
+  window.dispatchEvent(new Event('beforeunload'));
+  await lastRequest.catch(() => undefined);
+  await invoke('close_window');
+});
 
 void import('../renderer/main.js');

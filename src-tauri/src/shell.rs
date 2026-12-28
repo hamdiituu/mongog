@@ -20,13 +20,15 @@ use crate::vault::{OsKeyStore, SecretVault};
 const WINDOW: &str = "main";
 const WINDOW_STATE: &str = "window:state";
 const WINDOW_SAVE_DELAY: Duration = Duration::from_millis(500);
+/// Asks the page to save its last changes; it answers with `close_window`.
+const CLOSING: &str = "window:closing";
 const CLOSE_LIMIT: Duration = Duration::from_secs(5);
 
 type SetupResult<T> = Result<T, Box<dyn std::error::Error>>;
 
 pub fn run(context: Context) {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![ipc, confirm, open_link])
+        .invoke_handler(tauri::generate_handler![ipc, confirm, open_link, close_window])
         .setup(|app| setup(app.handle()))
         .build(context)
         .expect("MongoG could not start")
@@ -92,7 +94,21 @@ fn open_window(app: &AppHandle, db: Arc<Database>) -> SetupResult<()> {
     if let Some([x, y, width, height]) = visible_bounds(app, &state["bounds"]) {
         builder = builder.position(x, y).inner_size(width, height);
     }
-    save_window_state(builder.build()?, db);
+    let window = builder.build()?;
+    let closing = window.clone();
+    window.on_window_event(move |event| {
+        if let WindowEvent::CloseRequested { api, .. } = event {
+            api.prevent_close();
+            let window = closing.clone();
+            let _ = window.emit_to(WINDOW, CLOSING, ());
+            // A page that hangs must not keep the window open.
+            async_runtime::spawn(async move {
+                tokio::time::sleep(CLOSE_LIMIT).await;
+                let _ = window.destroy();
+            });
+        }
+    });
+    save_window_state(window, db);
     Ok(())
 }
 
@@ -190,6 +206,12 @@ fn open_link(window: WebviewWindow, url: String) -> Result<(), String> {
     assert_own_page(&window)?;
     open_in_browser(&url);
     Ok(())
+}
+
+#[tauri::command]
+fn close_window(window: WebviewWindow) -> Result<(), String> {
+    assert_own_page(&window)?;
+    window.destroy().map_err(|error| error.to_string())
 }
 
 /// Dialogs must be created on the main thread; their answer is awaited here.

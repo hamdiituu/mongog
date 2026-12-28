@@ -42,6 +42,7 @@ function installBridge(): void {
   type Handler = (event: unknown) => void;
   const page = window as unknown as Record<string, unknown> & {
     backendCall(channel: string, payload: unknown): Promise<unknown>;
+    closeWindow(): Promise<void>;
   };
   const callbacks = new Map<number, Handler>();
   const listeners = new Map<number, { event: string; handler: number }>();
@@ -60,6 +61,7 @@ function installBridge(): void {
     async invoke(command: string, args: Record<string, unknown>) {
       switch (command) {
         case 'ipc': return page.backendCall(args.channel as string, args.payload);
+        case 'close_window': return page.closeWindow();
         case 'confirm': return window.confirm(args.message as string);
         case 'plugin:event|listen':
           listeners.set(next, { event: args.event as string, handler: args.handler as number });
@@ -93,7 +95,10 @@ export async function launchTauri(env: Record<string, string>): Promise<{ applic
   const pageWindow = {
     setSize: (width: number, height: number) => page.setViewportSize({ width, height }),
     getBounds: () => ({ x: 0, y: 0, ...page.viewportSize()! }),
-    setBounds: ({ width, height }: { width: number; height: number }) => page.setViewportSize({ width, height }),
+    setBounds: ({ width, height }: { width: number; height: number }) => {
+      // As in Electron, nobody waits for it, even if the page closes meanwhile.
+      page.setViewportSize({ width, height }).catch(() => undefined);
+    },
     webContents: { getZoomFactor: () => 1 },
   };
   const modules = {
@@ -129,6 +134,7 @@ export async function launchTauri(env: Record<string, string>): Promise<{ applic
     pending.set(id, done);
     send({ id, channel, payload });
   }));
+  const closed = new Promise<void>((done) => { void page.exposeFunction('closeWindow', () => done()); });
   await page.addInitScript(installBridge);
   await page.goto(url);
 
@@ -136,6 +142,10 @@ export async function launchTauri(env: Record<string, string>): Promise<{ applic
     evaluate: async (run: (electron: typeof modules, argument: unknown) => unknown, argument?: unknown) =>
       run(modules, argument),
     close: async () => {
+      const ask = () => (window as unknown as { deliverEvent(event: string, payload: null): void })
+        .deliverEvent('window:closing', null);
+      await Promise.race([page.evaluate(ask).then(() => closed), new Promise((done) => { setTimeout(done, 5_000); })])
+        .catch(() => undefined);
       await browser.close();
       server.close();
       backend.stdin.end();

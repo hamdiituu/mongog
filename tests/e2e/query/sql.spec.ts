@@ -72,11 +72,12 @@ test('packaged SQL runs, pages, confirms full writes and persists saved SQL tabs
   const fullUpdate = 'UPDATE inventory SET reviewed = true;';
   await setSql(page, fullUpdate);
   await expect(page.getByText(/updateMany · inventory · write/)).toBeVisible({ timeout: 15_000 });
-  page.once('dialog', async (dialog) => {
+  const dismissed = page.waitForEvent('dialog').then(async (dialog) => {
     expect(dialog.message()).toContain('atomic per document');
     await dialog.dismiss();
   });
   await page.getByRole('button', { name: /Run SQL/ }).click();
+  await dismissed;
   await expect.poll(() => client.db(mongog.databaseName).collection('inventory')
     .countDocuments({ reviewed: true })).toBe(0);
 

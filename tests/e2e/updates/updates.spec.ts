@@ -27,13 +27,14 @@ import {
   setMonacoValue,
   setQueryEditorValue,
 } from '../helpers/ui.js';
+import { usesTauri } from '../helpers/tauri-app.js';
 import { inspectUpdateConfiguration, startUpdateFeed } from '../helpers/updates.js';
 
 test('update available is surfaced in the sidebar after consent is declined', async ({ mongog }) => {
   const harness = createE2EHarness(mongog);
   const { launch, closeApplication, mongoUri, userDataPath, databaseName } = harness;
   const page = await launch({ MONGOG_UPDATE_E2E_VERSION: '9.9.9' });
-  const websiteDelivery = process.platform === 'win32';
+  const websiteDelivery = usesTauri || process.platform === 'win32';
   // Decline the startup action; the update stays 'available' and the sidebar
   // badge + Updates tab remain reachable.
   page.once('dialog', (dialog) => dialog.dismiss());
@@ -68,7 +69,7 @@ test('update available exposes the platform delivery action', async ({ mongog })
   const harness = createE2EHarness(mongog);
   const { launch, closeApplication, mongoUri, userDataPath, databaseName } = harness;
   const page = await launch({ MONGOG_UPDATE_E2E_VERSION: '9.9.9' });
-  const websiteDelivery = process.platform === 'win32';
+  const websiteDelivery = usesTauri || process.platform === 'win32';
   // If the startup consent prompt appears before we attach this handler,
   // Playwright auto-dismisses it (declare intent explicitly for clarity): that
   // keeps the phase 'available' so we can inspect the platform action below.
@@ -102,7 +103,7 @@ test('packaged updater follows the platform download policy with a real generic 
   const { launch, closeApplication, mongoUri, userDataPath, databaseName } = harness;
   const cachePath = await mkdtemp(join(tmpdir(), 'mongog-update-cache-e2e-'));
   const feed = await startUpdateFeed('9.9.9');
-  const websiteDelivery = process.platform === 'win32';
+  const websiteDelivery = usesTauri || process.platform === 'win32';
   try {
     const page = await launch({
       MONGOG_UPDATE_FEED_URL: feed.url,
@@ -110,7 +111,7 @@ test('packaged updater follows the platform download policy with a real generic 
       MONGOG_UPDATE_E2E_CACHE_PATH: cachePath,
     });
     page.once('dialog', (dialog) => dialog.dismiss());
-    await inspectUpdateConfiguration(harness.application!, cachePath);
+    if (!usesTauri) await inspectUpdateConfiguration(harness.application!, cachePath);
 
     await expect.poll(() => feed.requests).toContain(`/update/${feed.manifest}`);
     const manifestObservation = feed.observations.find((item) => item.path === `/update/${feed.manifest}`);
@@ -163,7 +164,7 @@ test('packaged updater follows the platform download policy with a real generic 
 
 for (const failure of ['checksum', 'http'] as const) {
   test(`packaged updater rejects a real ${failure} download failure`, async ({ mongog }) => {
-    test.skip(process.platform === 'win32', 'Windows never downloads update artifacts in-app.');
+    test.skip(usesTauri || process.platform === 'win32', 'Windows and the Tauri app never download update artifacts in-app.');
     const harness = createE2EHarness(mongog);
     const { launch, closeApplication } = harness;
     const cachePath = await mkdtemp(join(tmpdir(), 'mongog-update-failure-e2e-'));

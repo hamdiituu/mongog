@@ -308,6 +308,10 @@ fn driver_options(options: &ConnectionOptions) -> Document {
     if options.auth_mechanism.as_deref() == Some("SCRAM") {
         out.remove("authMechanism");
     }
+    // The Rust driver has no socket timeout; a limit per operation comes closest.
+    if let Some(limit) = out.remove("socketTimeoutMS").filter(|_| options.socket_timeout_ms != Some(0)) {
+        out.entry("timeoutMS".into()).or_insert(limit);
+    }
     if let Some(tls) = &options.tls {
         out.insert("tls", tls.enabled);
         if let Some(allow) = tls.allow_invalid_certificates.filter(|_| tls.enabled) {
@@ -349,5 +353,13 @@ mod tests {
         assert_eq!(options.get("tls"), Some(&true.into()));
         assert_eq!(options.get("tlsAllowInvalidCertificates"), Some(&true.into()));
         assert!(options.contains_key("maxPoolSize") && options.contains_key("timeoutMS"));
+        let limits = |socket, operation| {
+            let options =
+                ConnectionOptions { socket_timeout_ms: Some(socket), timeout_ms: operation, ..Default::default() };
+            let options = driver_options(&options);
+            assert!(!options.contains_key("socketTimeoutMS"));
+            options.get("timeoutMS").and_then(mongodb::bson::Bson::as_i64)
+        };
+        assert_eq!((limits(0, None), limits(7, None), limits(7, Some(9))), (None, Some(7), Some(9)));
     }
 }
