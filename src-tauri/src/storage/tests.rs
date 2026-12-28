@@ -73,9 +73,8 @@ fn creates_schema_with_expected_pragmas() {
     assert_eq!((pragma("user_version"), pragma("synchronous"), pragma("foreign_keys")), (3, 1, 1));
     let mode: String = db.pragma_query_value(None, "journal_mode", |row| row.get(0)).unwrap();
     assert_eq!(mode, "wal");
-    let legacy: i64 = db
-        .query_row("SELECT COUNT(*) FROM sqlite_master WHERE name = 'saved_scripts'", [], |row| row.get(0))
-        .unwrap();
+    let legacy: i64 =
+        db.query_row("SELECT COUNT(*) FROM sqlite_master WHERE name = 'saved_scripts'", [], |row| row.get(0)).unwrap();
     assert_eq!(legacy, 0);
 }
 
@@ -220,7 +219,9 @@ fn moves_and_deletes_nested_folders() {
             .contains("already exists")
     );
     let error = f
-        .update_saved_folder(&json!({ "id": root["id"], "name": "Queries", "connectionId": "c1", "parentId": leaf["id"] }))
+        .update_saved_folder(
+            &json!({ "id": root["id"], "name": "Queries", "connectionId": "c1", "parentId": leaf["id"] }),
+        )
         .unwrap_err();
     assert!(error.message.contains("descendant"));
     f.update_saved_folder(&json!({ "id": root["id"], "name": "Moved", "connectionId": "c2", "parentId": null }))

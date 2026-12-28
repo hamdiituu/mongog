@@ -116,20 +116,15 @@ impl Database {
 
     pub fn profile(&self, id: &str) -> Result<Option<ConnectionProfile>> {
         self.lock()
-            .query_row(
-                &format!("SELECT {PROFILE_COLUMNS} FROM connection_profiles WHERE id = ?"),
-                [id],
-                profile,
-            )
+            .query_row(&format!("SELECT {PROFILE_COLUMNS} FROM connection_profiles WHERE id = ?"), [id], profile)
             .optional()
             .persist("read profile")
     }
 
     /// Insert the profile, or replace everything but `created_at` when it exists.
     pub fn save_profile(&self, p: &ConnectionProfile) -> Result<()> {
-        let options = serde_json::to_string(&p.options).map_err(|e| {
-            crate::error::AppError::persistence("save profile", e)
-        })?;
+        let options =
+            serde_json::to_string(&p.options).map_err(|e| crate::error::AppError::persistence("save profile", e))?;
         self.lock()
             .execute(
                 &format!(

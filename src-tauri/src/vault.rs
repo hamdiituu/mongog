@@ -89,8 +89,7 @@ impl SecretVault {
         let encrypt = || -> Result<Vec<u8>, String> {
             let nonce = random::<NONCE_BYTES>()?;
             let payload = Payload { msg: plaintext.as_bytes(), aad: key.as_bytes() };
-            let sealed =
-                self.cipher(true)?.encrypt(&Nonce::from(nonce), payload).map_err(|error| error.to_string())?;
+            let sealed = self.cipher(true)?.encrypt(&Nonce::from(nonce), payload).map_err(|error| error.to_string())?;
             Ok([ENVELOPE, &nonce, &sealed].concat())
         };
         self.db.save_secret_blob(key, &encrypt().map_err(|reason| failure("encrypt", reason))?)
@@ -98,11 +97,11 @@ impl SecretVault {
 
     pub fn get(&self, key: &str) -> Result<Option<String>> {
         let Some(blob) = self.db.secret_blob(key)? else { return Ok(None) };
-        let Some((nonce, sealed)) = blob.strip_prefix(ENVELOPE).and_then(|rest| rest.split_first_chunk::<NONCE_BYTES>())
+        let Some((nonce, sealed)) =
+            blob.strip_prefix(ENVELOPE).and_then(|rest| rest.split_first_chunk::<NONCE_BYTES>())
         else {
-            return Err(failure("decrypt", "it was saved by the Electron version of MongoG").with_hint(
-                "Open the connection settings and enter the password again to store it for this version.",
-            ));
+            return Err(failure("decrypt", "it was saved by the Electron version of MongoG")
+                .with_hint("Open the connection settings and enter the password again to store it for this version."));
         };
         let decrypt = || -> Result<String, String> {
             let payload = Payload { msg: sealed, aad: key.as_bytes() };

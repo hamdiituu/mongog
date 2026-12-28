@@ -10,11 +10,8 @@ use crate::util::{new_id, now_ms, truncate_utf8};
 
 type Migration = fn(&Transaction) -> Result<()>;
 
-const MIGRATIONS: [(i64, Migration); 3] = [
-    (1, |tx| tx.execute_batch(include_str!("v1.sql"))),
-    (2, saved_library),
-    (3, operation_audit),
-];
+const MIGRATIONS: [(i64, Migration); 3] =
+    [(1, |tx| tx.execute_batch(include_str!("v1.sql"))), (2, saved_library), (3, operation_audit)];
 
 pub fn migrate_up(db: &mut Connection) -> Result<()> {
     db.execute_batch(
@@ -122,8 +119,8 @@ fn operation_audit(tx: &Transaction) -> Result<()> {
     while let Some(row) = rows.next()? {
         let script: String = row.get(1)?;
         let selection: Option<String> = row.get(2)?;
-        let secret = contains_known_secret_material(&script)
-            || selection.as_deref().is_some_and(contains_known_secret_material);
+        let secret =
+            contains_known_secret_material(&script) || selection.as_deref().is_some_and(contains_known_secret_material);
         let clean = |text: &str| redact_text(truncate_utf8(text, MAX_SOURCE_BYTES));
         let mut detail = json!({
             "source": if secret { "[redacted: credential material detected]".into() } else { clean(&script) },

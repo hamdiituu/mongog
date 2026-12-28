@@ -48,10 +48,8 @@ fn item(row: &Row) -> rusqlite::Result<(Value, String, String)> {
 }
 
 fn complete_item((mut base, tags, payload): (Value, String, String)) -> Result<Value> {
-    let invalid = |_| AppError::new(
-        crate::error::Category::LocalPersistence,
-        "A saved item contains invalid local data.",
-    );
+    let invalid =
+        |_| AppError::new(crate::error::Category::LocalPersistence, "A saved item contains invalid local data.");
     let payload: Value = serde_json::from_str(&payload).map_err(invalid)?;
     if payload["type"] != base["type"] {
         return Err(AppError::new(
@@ -99,7 +97,13 @@ fn assert_parent(db: &Connection, parent: &Value, connection: &Value, what: &str
     Ok(())
 }
 
-fn assert_name(db: &Connection, name: &Value, connection: &Value, parent: &Value, excluded: Option<&str>) -> Result<()> {
+fn assert_name(
+    db: &Connection,
+    name: &Value,
+    connection: &Value,
+    parent: &Value,
+    excluded: Option<&str>,
+) -> Result<()> {
     let wanted = name.as_str().unwrap_or_default().to_lowercase();
     let siblings: Vec<(String, String)> = db
         .prepare(
@@ -124,8 +128,7 @@ fn assert_depth(db: &Connection, parent: &Value, subtree_height: i64) -> Result<
         if !visited.insert(id.clone()) {
             return Err(AppError::validation("Saved folder hierarchy contains a cycle."));
         }
-        let folder =
-            folder_by_id(db, &id)?.ok_or_else(|| AppError::not_found("Parent saved folder not found."))?;
+        let folder = folder_by_id(db, &id)?.ok_or_else(|| AppError::not_found("Parent saved folder not found."))?;
         current = folder["parentId"].as_str().map(str::to_owned);
     }
     if 1 + visited.len() as i64 + subtree_height > MAX_FOLDER_DEPTH {

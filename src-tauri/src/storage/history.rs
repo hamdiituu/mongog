@@ -72,8 +72,7 @@ impl Database {
             filter.and("favourite = ?", 1);
         }
         let sql = format!("SELECT * FROM query_history {} ORDER BY executed_at DESC LIMIT ? OFFSET ?", filter.sql());
-        let (limit, offset) =
-            (query["limit"].as_i64().unwrap_or(100).min(1000), query["offset"].as_i64().unwrap_or(0));
+        let (limit, offset) = (query["limit"].as_i64().unwrap_or(100).min(1000), query["offset"].as_i64().unwrap_or(0));
         let mut params = filter.params();
         params.extend([&limit as &dyn rusqlite::ToSql, &offset]);
         self.lock()
@@ -95,8 +94,6 @@ impl Database {
     }
 
     pub fn prune_history(&self, before_ts: f64) -> Result<usize> {
-        self.lock()
-            .execute("DELETE FROM query_history WHERE executed_at < ?", [before_ts])
-            .persist("prune history")
+        self.lock().execute("DELETE FROM query_history WHERE executed_at < ?", [before_ts]).persist("prune history")
     }
 }

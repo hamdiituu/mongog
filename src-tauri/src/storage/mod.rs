@@ -75,11 +75,7 @@ impl Database {
 
     /// Stored application settings, or null when absent or unreadable.
     pub fn app_settings(&self) -> Value {
-        self.setting("app")
-            .ok()
-            .flatten()
-            .and_then(|text| serde_json::from_str(&text).ok())
-            .unwrap_or(Value::Null)
+        self.setting("app").ok().flatten().and_then(|text| serde_json::from_str(&text).ok()).unwrap_or(Value::Null)
     }
 
     // Workspace --------------------------------------------------------------

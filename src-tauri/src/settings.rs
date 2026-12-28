@@ -5,15 +5,14 @@ use serde_json::{Value, json};
 pub const MAX_QUERY_TIMEOUT_MS: i64 = 600_000;
 const DEFAULT_IDLE_TIMEOUT_MS: i64 = 3_600_000;
 const MINUTE: i64 = 60_000;
-const IDLE_TIMEOUTS: [i64; 7] =
-    [15 * MINUTE, 30 * MINUTE, 60 * MINUTE, 120 * MINUTE, 240 * MINUTE, 480 * MINUTE, 0];
+const IDLE_TIMEOUTS: [i64; 7] = [15 * MINUTE, 30 * MINUTE, 60 * MINUTE, 120 * MINUTE, 240 * MINUTE, 480 * MINUTE, 0];
 const MAX_SAFE_INTEGER: i64 = 9_007_199_254_740_991;
 
 /// JSON numbers from the renderer may be written as `5` or `5.0`.
 pub fn as_integer(value: &Value) -> Option<i64> {
-    value.as_i64().or_else(|| {
-        value.as_f64().filter(|n| n.fract() == 0.0 && n.abs() <= MAX_SAFE_INTEGER as f64).map(|n| n as i64)
-    })
+    value
+        .as_i64()
+        .or_else(|| value.as_f64().filter(|n| n.fract() == 0.0 && n.abs() <= MAX_SAFE_INTEGER as f64).map(|n| n as i64))
 }
 
 fn int(value: &Value, min: i64, max: i64, fallback: i64) -> i64 {
@@ -96,8 +95,7 @@ pub fn normalize_settings(source: &Value) -> Value {
     });
     let bounds = &source["window"]["bounds"];
     let number = |key: &str| bounds[key].as_f64();
-    if let (Some(_), Some(_), Some(width), Some(height)) =
-        (number("x"), number("y"), number("width"), number("height"))
+    if let (Some(_), Some(_), Some(width), Some(height)) = (number("x"), number("y"), number("width"), number("height"))
         && width > 0.0
         && height > 0.0
     {

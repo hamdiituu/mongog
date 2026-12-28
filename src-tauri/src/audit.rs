@@ -6,7 +6,9 @@ use std::sync::{Arc, Mutex};
 use serde_json::{Map, Value, json};
 
 use crate::error::{AppError, Category, Result};
-use crate::redaction::{contains_known_secret_material, redact_text, redact_value, value_contains_known_secret_material};
+use crate::redaction::{
+    contains_known_secret_material, redact_text, redact_value, value_contains_known_secret_material,
+};
 use crate::settings::normalize_settings;
 use crate::storage::{Database, FinishAudit};
 use crate::util::{new_id, now_ms, truncate_utf8};
@@ -393,7 +395,8 @@ mod tests {
             "run-1",
             &json!({ "type": "result", "result": { "kind": "write", "op": "update", "modifiedCount": 3 } }),
         );
-        service.engine_event("run-1", &json!({ "type": "execution-finished", "status": "completed", "durationMs": 7.5 }));
+        service
+            .engine_event("run-1", &json!({ "type": "execution-finished", "status": "completed", "durationMs": 7.5 }));
         let entry = &db.list_audit(&Value::Null, 10, 0).unwrap()["entries"][0];
         assert_eq!(entry["status"], "success");
         assert_eq!(entry["operationClass"], "write");

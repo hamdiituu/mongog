@@ -18,10 +18,7 @@ pattern!(USERINFO, r"(?i)^(mongodb(?:\+srv)?://)[^/?#]*@");
 pattern!(KEY_VALUE, r"(?i)(password|passwd|pwd|secret|token|aws_session_token)=([^\s&;]+)");
 pattern!(ANY_USERINFO, r"//[^/\s:]+:[^@\s]+@");
 pattern!(EMBEDDED_URI, r#"(?i)mongodb(?:\+srv)?://[^\s"'`]+"#);
-pattern!(
-    ASSIGNMENT,
-    r"(?i)\b(?:password|passwd|pwd|secret|token|aws_session_token)\s*=\s*([^\s,;]+)"
-);
+pattern!(ASSIGNMENT, r"(?i)\b(?:password|passwd|pwd|secret|token|aws_session_token)\s*=\s*([^\s,;]+)");
 pattern!(SECRET_KEY, r"(?i)password|secret|token|credential|passphrase");
 
 fn redact_patterns(input: &str) -> String {
@@ -102,7 +99,10 @@ mod tests {
             ),
             ("mongodb://user:pw@host?appName=a@b", "mongodb://<redacted>@host?appName=a@b"),
             ("mongodb://host/db?appName=a@b", "mongodb://host/db?appName=a@b"),
-            ("mongodb://localhost:27017/mydb?directConnection=true", "mongodb://localhost:27017/mydb?directConnection=true"),
+            (
+                "mongodb://localhost:27017/mydb?directConnection=true",
+                "mongodb://localhost:27017/mydb?directConnection=true",
+            ),
             ("connect password=hunter2 now", "connect password=<redacted> now"),
         ] {
             assert_eq!(redact_text(input), expected);
