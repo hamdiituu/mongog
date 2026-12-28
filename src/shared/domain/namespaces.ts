@@ -2,6 +2,37 @@ import type { AppError } from '../errors/index.js';
 
 export const PROTECTED_DATABASE_NAMES = ['admin', 'config', 'local'] as const;
 
+export interface CollectionStats {
+  documents: number;
+  dataSize: number;
+  avgDocumentSize: number;
+  storageSize: number;
+  indexes: number;
+  totalIndexSize: number;
+}
+
+export interface CollectionProperties {
+  type: string;
+  optionsEjson: string;
+  stats?: CollectionStats;
+}
+
+export interface DatabaseStats {
+  collections: number;
+  views: number;
+  objects: number;
+  dataSize: number;
+  storageSize: number;
+  indexes: number;
+  indexSize: number;
+}
+
+export interface EmptyDatabaseResult {
+  deletedCount: number;
+  failedCount: number;
+  results: Array<{ collection: string; deletedCount: number; error?: AppError }>;
+}
+
 export interface CreateDatabaseInput {
   connectionId: string;
   database: string;

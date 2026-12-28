@@ -8,6 +8,7 @@ pub mod error;
 pub mod export;
 pub mod expression;
 pub mod ipc;
+pub mod maintenance;
 pub mod mongo;
 pub mod names;
 pub mod pages;

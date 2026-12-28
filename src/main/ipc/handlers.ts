@@ -1,3 +1,4 @@
+import type { CollectionProperties, DatabaseStats, EmptyDatabaseResult } from '../../shared/domain/namespaces.js';
 import { z } from 'zod';
 import { randomUUID } from 'node:crypto';
 import { basename } from 'node:path';
@@ -40,6 +41,15 @@ import {
   connDatabaseRenameStartSchema,
   connDatabaseDropSchema,
   sampleSchemaSchema,
+  connCollectionCreateSchema,
+  connCollectionEmptySchema,
+  connDatabaseEmptySchema,
+  connCollectionDuplicateSchema,
+  connCollectionPropertiesSchema,
+  connDatabaseStatsSchema,
+  connCollectionValidationSchema,
+  connViewUpdateSchema,
+  connIndexHiddenSchema,
   connIndexListSchema,
   connIndexCreateSchema,
   connIndexDropSchema,
@@ -790,6 +800,66 @@ export function registerIpcHandlers(ctx: HandlerContext, validateSender: SenderV
   }, validateSender);
 
   // ── Phase 5: Administration ──
+  function adminRequest<T>(
+    input: { connectionId: string; database: string; collection?: string },
+    action: string, summary: string, operationClass: 'admin' | 'write',
+    summarize?: (result: T) => { affectedCount: number; status?: 'error'; errorCategory?: string; errorMessage?: string },
+  ) {
+    const { connectionId, database, collection } = input;
+    return ctx.audit.run(auditContext(connectionId, {
+      database, collection, category: 'administration', action, summary, origin: 'user', operationClass,
+    }), async () => {
+      if (operationClass === 'write') {
+        requireWritableConnection(connectionId);
+        ctx.databaseRenames.assertConnectionAvailable(connectionId);
+      }
+      const client = supervisor.get(connectionId);
+      if (!client) throw appError('UtilityProcessCrash', 'Query runtime is not running.');
+      const long = action === 'collection.empty' || action === 'database.empty' || action === 'collection.duplicate';
+      return client.request<T>(action, { input }, long ? { timeoutMS: 0 } : {});
+    }, summarize);
+  }
+
+  registerChannel(IpcChannels.connCollectionCreate, connCollectionCreateSchema, (input) =>
+    adminRequest<{ collection: string }>(input, 'collection.create', 'Create collection', 'write',
+      () => ({ affectedCount: 1 })), validateSender);
+
+  registerChannel(IpcChannels.connCollectionEmpty, connCollectionEmptySchema, (input) =>
+    adminRequest<{ deletedCount: number }>(input, 'collection.empty', 'Empty collection', 'write',
+      (result) => ({ affectedCount: result.deletedCount })), validateSender);
+
+  registerChannel(IpcChannels.connDatabaseEmpty, connDatabaseEmptySchema, (input) =>
+    adminRequest<EmptyDatabaseResult>(input, 'database.empty', 'Empty database', 'write',
+      (result) => ({
+        affectedCount: result.deletedCount,
+        ...(result.failedCount ? {
+          status: 'error' as const, errorCategory: 'BulkPartialFailure',
+          errorMessage: `${result.failedCount} collections failed to empty.`,
+        } : {}),
+      })), validateSender);
+
+  registerChannel(IpcChannels.connCollectionDuplicate, connCollectionDuplicateSchema, (input) =>
+    adminRequest<{ collection: string }>(input, 'collection.duplicate', `Duplicate collection to "${input.newName}"`, 'write',
+      () => ({ affectedCount: 1 })), validateSender);
+
+  registerChannel(IpcChannels.connCollectionProperties, connCollectionPropertiesSchema, (input) =>
+    adminRequest<CollectionProperties>(input, 'collection.properties', 'Read collection properties', 'admin'), validateSender);
+
+  registerChannel(IpcChannels.connDatabaseStats, connDatabaseStatsSchema, (input) =>
+    adminRequest<DatabaseStats>(input, 'database.stats', 'Read database statistics', 'admin'), validateSender);
+
+  registerChannel(IpcChannels.connCollectionValidation, connCollectionValidationSchema, (input) =>
+    adminRequest<{ updated: true }>(input, 'collection.validation', 'Update collection validation', 'write',
+      () => ({ affectedCount: 1 })), validateSender);
+
+  registerChannel(IpcChannels.connViewUpdate, connViewUpdateSchema, (input) =>
+    adminRequest<{ updated: true }>(input, 'view.update', 'Update view', 'write',
+      () => ({ affectedCount: 1 })), validateSender);
+
+  registerChannel(IpcChannels.connIndexHidden, connIndexHiddenSchema, (input) =>
+    adminRequest<{ updated: true }>(input, 'index.hidden', `${input.hidden ? 'Hide' : 'Unhide'} index "${input.name}"`, 'write',
+      () => ({ affectedCount: 1 })), validateSender);
+
   registerChannel(IpcChannels.connIndexList, connIndexListSchema, async ({ connectionId, database, collection }) => {
     return ctx.audit.run(auditContext(connectionId, {
       database, collection,

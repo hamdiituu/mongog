@@ -39,7 +39,13 @@ Shared rules first, per-path contracts after. Code:
 | Global search | caller-supplied `maxCollections` / `maxDocumentsPerCollection` / `maxResults` | skips `system.*`, substring-matches canonical EJSON, returns `{ matches, scannedCollections, scannedDocuments, truncated, sampled: true }` — always render the `sampled/truncated` flags, it's a sample not a census |
 | Change streams | `maxAwaitTimeMS: 1000`, bounded `pollStream(streamId, maxEvents)` | non-blocking poll; registry-owned stream handle with the same idle-TTL rules as cursors (`docs/runtime-lifecycle.md`) |
 | GridFS | explicit `limit` on list (uploadDate desc), ids must be ObjectId EJSON | metadata parsed via strict-EJSON doc parser; invalid id → `Validation`, never a cast-and-crash |
+| Empty collection / database | One `deleteMany({})` at a time | Database empty skips views, time-series and `system.*`, reports each outcome and audits partial failure as an error. The UI reloads affected Documents tabs. |
+| Duplicate collection | Same database, server-side | Create a uniquely named copy with source options, optionally `$merge` documents with validation bypass, build secondary indexes, then publish with `renameCollection` and `dropTarget: false`. Requires rename permission. On failure, only the temporary copy is dropped. |
 | Database rename | dedicated coordinator (`database-rename/coordinator.ts`, 178 lines) + progress events | same dialog/progress/cancel shape as data jobs; renderer mirrors in `stores/database-renames.ts` (transient) |
+
+Empty and duplicate stay pending until MongoDB replies. Electron disables
+both the request watchdog and driver timeout. Rust uses `Runtime::work`
+without the short operation budget. Neither backend retries the mutation.
 
 When adding a data path: add the zod schema + channel (`docs/ipc-howto.md`),
 keep the byte/document caps next to the code as exported consts (like the

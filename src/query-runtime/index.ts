@@ -72,6 +72,8 @@ import {
   preflightDatabaseRename,
 } from './database/operations.js';
 
+import * as maintenance from './admin/maintenance.js';
+
 interface RuntimeRequest {
   id: number;
   type: string;
@@ -423,6 +425,49 @@ async function handle(req: RuntimeRequest): Promise<void> {
     case 'database-drop': {
       assertNoDataTransferLock();
       reply(req.id, await dropDatabase(requireClient(), req.database as string));
+      return;
+    }
+    case 'collection.create': {
+      assertNoDataTransferLock();
+      reply(req.id, await maintenance.createCollection(requireClient(), req.input as Parameters<typeof maintenance.createCollection>[1]));
+      return;
+    }
+    case 'collection.empty': {
+      assertNoDataTransferLock();
+      reply(req.id, await maintenance.emptyCollection(requireClient(), req.input as Parameters<typeof maintenance.emptyCollection>[1]));
+      return;
+    }
+    case 'database.empty': {
+      assertNoDataTransferLock();
+      reply(req.id, await maintenance.emptyDatabase(requireClient(), req.input as Parameters<typeof maintenance.emptyDatabase>[1]));
+      return;
+    }
+    case 'collection.duplicate': {
+      assertNoDataTransferLock();
+      reply(req.id, await maintenance.duplicateCollection(requireClient(), req.input as Parameters<typeof maintenance.duplicateCollection>[1]));
+      return;
+    }
+    case 'collection.properties': {
+      reply(req.id, await maintenance.collectionProperties(requireClient(), req.input as Parameters<typeof maintenance.collectionProperties>[1]));
+      return;
+    }
+    case 'database.stats': {
+      reply(req.id, await maintenance.databaseStats(requireClient(), req.input as Parameters<typeof maintenance.databaseStats>[1]));
+      return;
+    }
+    case 'collection.validation': {
+      assertNoDataTransferLock();
+      reply(req.id, await maintenance.setValidation(requireClient(), req.input as Parameters<typeof maintenance.setValidation>[1]));
+      return;
+    }
+    case 'view.update': {
+      assertNoDataTransferLock();
+      reply(req.id, await maintenance.updateView(requireClient(), req.input as Parameters<typeof maintenance.updateView>[1]));
+      return;
+    }
+    case 'index.hidden': {
+      assertNoDataTransferLock();
+      reply(req.id, await maintenance.setIndexHidden(requireClient(), req.input as Parameters<typeof maintenance.setIndexHidden>[1]));
       return;
     }
     case 'index-list': {
