@@ -37,4 +37,15 @@ void listen('window:closing', async () => {
   await invoke('close_window');
 });
 
-void import('../renderer/main.js');
+// The window stays hidden until the interface has its theme, so that it never
+// opens white. A hidden page gets no animation frames, hence the timer.
+void import('../renderer/main.js').then(async () => {
+  const { useSettingsStore } = await import('../renderer/stores/settings.js');
+  const show = () => window.setTimeout(() => void invoke('show_window'), 0);
+  if (useSettingsStore.getState().loaded) return show();
+  const stop = useSettingsStore.subscribe(({ loaded }) => {
+    if (!loaded) return;
+    stop();
+    show();
+  });
+});

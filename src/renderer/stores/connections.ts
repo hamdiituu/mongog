@@ -10,6 +10,7 @@ import type { ConnectionState as RuntimeConnectionState, DatabaseRenameProgressE
 import { useSchemaCache } from './schema-cache.js';
 import { useWorkspaceStore } from './workspace.js';
 import { useSavedLibraryStore } from './saved.js';
+import { isUnreadableSecret, UNREADABLE_SECRET } from '../components/Connections/connection-draft.js';
 
 interface ConnectedInfo {
   pid?: number;
@@ -36,6 +37,8 @@ interface ConnectionState {
   connected: Record<string, ConnectedInfo>;
   runtimeEpochs: Record<string, number>;
   errors: Record<string, string>;
+  /** Profiles whose saved password could not be read and has to be entered again. */
+  unreadableSecrets: Record<string, true>;
   idleDisconnects: Record<string, IdleDisconnectInfo>;
   selectedGroupId: string | null;
   selectedProfileId: string | null;
@@ -90,6 +93,7 @@ export const useConnectionStore = create<ConnectionState>()((set, get) => ({
   connected: {},
   runtimeEpochs: {},
   errors: {},
+  unreadableSecrets: {},
   idleDisconnects: {},
   selectedGroupId: null,
   selectedProfileId: null,
@@ -473,6 +477,8 @@ export const useConnectionStore = create<ConnectionState>()((set, get) => ({
     const result = await window.mongog.connections.saveAndConnect(input);
     if (!result.profile) return result;
     const profile = result.profile;
+    const unreadableSecrets = { ...get().unreadableSecrets };
+    delete unreadableSecrets[profile.id];
     const exists = get().profiles.some((candidate) => candidate.id === profile.id);
     const profiles = exists
       ? get().profiles.map((candidate) => (candidate.id === profile.id ? profile : candidate))
@@ -506,6 +512,7 @@ export const useConnectionStore = create<ConnectionState>()((set, get) => ({
       profiles,
       connected,
       errors,
+      unreadableSecrets,
       idleDisconnects,
       databases,
       collections,
@@ -518,7 +525,14 @@ export const useConnectionStore = create<ConnectionState>()((set, get) => ({
   },
 
   connect: async (profileId) => {
-    await window.mongog.connections.connect(profileId);
+    try {
+      await window.mongog.connections.connect(profileId);
+    } catch (error) {
+      if (!isUnreadableSecret(error)) throw error;
+      set((current) => ({ unreadableSecrets: { ...current.unreadableSecrets, [profileId]: true } }));
+      useWorkspaceStore.getState().openConnections({ mode: 'edit', profileId });
+      throw { ...error, message: UNREADABLE_SECRET };
+    }
     const state = await window.mongog.connections.getState(profileId);
     const connected = { ...get().connected };
     const idleDisconnects = { ...get().idleDisconnects };

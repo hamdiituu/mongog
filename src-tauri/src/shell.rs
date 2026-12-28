@@ -8,14 +8,15 @@ use rfd::{AsyncFileDialog, AsyncMessageDialog, MessageButtons, MessageDialogResu
 use serde_json::{Value, json};
 use tauri::utils::config::BundleType;
 use tauri::utils::platform::bundle_type;
-use tauri::webview::NewWindowResponse;
+use tauri::webview::{Color, NewWindowResponse};
 use tauri::{
-    AppHandle, Context, Emitter, LogicalPosition, LogicalSize, Manager, RunEvent, State, Url, WebviewUrl,
+    AppHandle, Context, Emitter, LogicalPosition, LogicalSize, Manager, RunEvent, State, Theme, Url, WebviewUrl,
     WebviewWindow, WebviewWindowBuilder, WindowEvent, async_runtime,
 };
 use tokio::sync::{Notify, oneshot};
 
 use crate::ipc::{Config, DialogAnswer, Dialogs, Ipc, OpenDialog, SaveDialog};
+use crate::settings::normalize_settings;
 use crate::storage::Database;
 use crate::update::{self, DEFAULT_FEED, Feed, Source};
 use crate::vault::{OsKeyStore, SecretVault};
@@ -25,6 +26,8 @@ const WINDOW_STATE: &str = "window:state";
 const WINDOW_SAVE_DELAY: Duration = Duration::from_millis(500);
 /// Asks the page to save its last changes; it answers with `close_window`.
 const CLOSING: &str = "window:closing";
+/// A page that does not start must not keep the window hidden.
+const SHOW_LIMIT: Duration = Duration::from_secs(3);
 const CLOSE_LIMIT: Duration = Duration::from_secs(5);
 
 /// Whether to start again after closing.
@@ -35,7 +38,7 @@ type SetupResult<T> = Result<T, Box<dyn std::error::Error>>;
 
 pub fn run(context: Context) {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![ipc, confirm, open_link, close_window])
+        .invoke_handler(tauri::generate_handler![ipc, confirm, open_link, show_window, close_window])
         .setup(|app| setup(app.handle()))
         .build(context)
         .expect("MongoG could not start")
@@ -77,7 +80,7 @@ fn setup(app: &AppHandle) -> SetupResult<()> {
     let updated = app.clone();
     let sender = app.clone();
     let config = Config {
-        vault: SecretVault::new(db.clone(), Box::new(OsKeyStore)),
+        vault: SecretVault::new(db.clone(), Box::new(OsKeyStore { directory })),
         db: db.clone(),
         emit: Arc::new(move |name, payload| {
             let _ = sender.emit_to(WINDOW, name, payload);
@@ -107,6 +110,8 @@ fn open_window(app: &AppHandle, db: Arc<Database>) -> SetupResult<()> {
         .min_inner_size(900.0, 600.0)
         .zoom_hotkeys_enabled(true)
         .maximized(state["maximized"] == true)
+        .visible(false)
+        .background_color(background(&normalize_settings(&db.app_settings())["theme"], None))
         .on_navigation(is_own_page)
         .on_new_window(|url, _| {
             open_in_browser(url.as_str());
@@ -116,6 +121,13 @@ fn open_window(app: &AppHandle, db: Arc<Database>) -> SetupResult<()> {
         builder = builder.position(x, y).inner_size(width, height);
     }
     let window = builder.build()?;
+    let theme = &normalize_settings(&db.app_settings())["theme"];
+    let _ = window.set_background_color(Some(background(theme, window.theme().ok())));
+    let hidden = window.clone();
+    async_runtime::spawn(async move {
+        tokio::time::sleep(SHOW_LIMIT).await;
+        let _ = hidden.show();
+    });
     let closing = window.clone();
     window.on_window_event(move |event| {
         if let WindowEvent::CloseRequested { api, .. } = event {
@@ -131,6 +143,12 @@ fn open_window(app: &AppHandle, db: Arc<Database>) -> SetupResult<()> {
     });
     save_window_state(window, db);
     Ok(())
+}
+
+/// `--color-app` of the interface, which shows until the page has painted.
+fn background(theme: &Value, system: Option<Theme>) -> Color {
+    let light = theme == "light" || theme == "system" && system == Some(Theme::Light);
+    if light { Color(0xf7, 0xf8, 0xfa, 0xff) } else { Color(0x17, 0x19, 0x1a, 0xff) }
 }
 
 /// The saved place of the window, if a connected screen still shows it whole.
@@ -227,6 +245,12 @@ fn open_link(window: WebviewWindow, url: String) -> Result<(), String> {
     assert_own_page(&window)?;
     open_in_browser(&url);
     Ok(())
+}
+
+#[tauri::command]
+fn show_window(window: WebviewWindow) -> Result<(), String> {
+    assert_own_page(&window)?;
+    window.show().map_err(|error| error.to_string())
 }
 
 #[tauri::command]

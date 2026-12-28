@@ -3044,23 +3044,29 @@ dependencies = [
 name = "mongog"
 version = "1.2.28"
 dependencies = [
+ "aes 0.9.4",
  "aes-gcm",
  "base64 0.23.1",
  "calamine",
+ "cbc 0.2.1",
  "chrono",
  "csv",
+ "dbus-secret-service",
  "futures-util",
  "getrandom 0.4.4",
  "keyring",
  "mongodb",
  "open",
+ "pbkdf2",
  "regex",
  "rfd",
  "rusqlite",
  "rust_xlsxwriter",
+ "security-framework 3.7.0",
  "semver",
  "serde",
  "serde_json",
+ "sha1 0.11.0",
  "sha2 0.11.3",
  "tauri",
  "tauri-build",
@@ -3069,6 +3075,7 @@ dependencies = [
  "ureq",
  "uuid",
  "v8",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

@@ -19,10 +19,43 @@ export interface ReleaseNote {
  */
 export const RELEASE_NOTES = [
   {
+    version: '1.4.0',
+    releasedAt: '2026-12-28',
+    title: 'Paste mongosh commands and explore results as table, tree or JSON',
+    summary: 'Scripts accept the collection syntax of mongosh, results have three views with tools to copy, filter and arrange them, and passwords saved by the versions before 1.3.0 carry over.',
+    sections: [
+      {
+        kind: 'added',
+        items: [
+          'Scripts accept db.getCollection("name"), db.name and common mongosh helpers, and suggest collection names after "db.".',
+          'Cmd/Ctrl+Shift+Enter runs only the statement at the cursor.',
+          'Results have Table, Tree and JSON views. Tree and JSON can be searched.',
+          'Copy a cell, field, path or document, or copy selected rows as JSON, CSV or tab separated text.',
+          'Columns can be hidden, fitted, reordered and reset, and embedded objects expand into columns.',
+          'Documents can be filtered by the value of a cell, and the applied criteria open as a query.',
+        ],
+      },
+      {
+        kind: 'improved',
+        items: [
+          'Read-only connections accept only commands known to read. A command that is not on the list is refused even if it only reads.',
+        ],
+      },
+      {
+        kind: 'fixed',
+        items: [
+          'Passwords saved by earlier versions work again without entering them. Your computer may ask once for permission to read them.',
+          'If a saved password cannot be read, its connection opens and asks for the password instead of showing a technical error.',
+          'The window opens in the colour of your theme instead of white.',
+        ],
+      },
+    ],
+  },
+  {
     version: '1.3.0',
     releasedAt: '2026-12-28',
     title: 'Rebuilt in Rust with a new interface',
-    summary: 'MongoG now runs on Tauri and a Rust backend instead of Electron, which makes the downloads several times smaller, and the interface has a new, consistent look. Saved connections, history and settings stay; saved passwords must be entered once more.',
+    summary: 'MongoG now runs on Tauri and a Rust backend instead of Electron, which makes the downloads several times smaller, and the interface has a new, consistent look. Saved connections, history and settings stay.',
     sections: [
       {
         kind: 'added',
@@ -42,7 +75,7 @@ export const RELEASE_NOTES = [
           'A failed connection explains in plain language what to check, with the details of the driver below.',
           'The welcome page opens example queries with one click.',
           'Cancelling a stuck script stops only that script and keeps the connection open.',
-          'Saved passwords use a new encrypted store. Enter each password once after the update.',
+          'Saved passwords use a new encrypted store.',
         ],
       },
       {
