@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom';
 import { useConnectionStore } from '../../stores/connections.js';
 import { useWorkspaceStore } from '../../stores/workspace.js';
 import { useCommandPaletteStore } from '../../stores/command-palette.js';
+import { Icon } from '../Common/Icon.js';
 import { theme } from '../../theme.js';
 import { useSavedLibraryStore } from '../../stores/saved.js';
 import { savedFolderPath } from '../../saved-item-utils.js';
@@ -87,19 +88,19 @@ export function CommandPalette() {
     };
     const result: PaletteItem[] = [
       {
-        id: 'command:new-query', icon: '>_', label: 'New Query', detail: 'Command', keywords: 'new query script',
+        id: 'command:new-query', icon: <Icon name="query" />, label: 'New Query', detail: 'Command', keywords: 'new query script',
         action: closeAfter(() => openQuery()),
       },
       {
-        id: 'command:new-sql', icon: 'SQL', label: 'New SQL Query', detail: 'Command', keywords: 'new sql query mongo translate',
+        id: 'command:new-sql', icon: <Icon name="sql" />, label: 'New SQL Query', detail: 'Command', keywords: 'new sql query mongo translate',
         action: closeAfter(() => openSql()),
       },
       {
-        id: 'command:connections', icon: 'C', label: 'Open Connections', detail: 'Command', keywords: 'connections settings',
+        id: 'command:connections', icon: <Icon name="connection" />, label: 'Open Connections', detail: 'Command', keywords: 'connections settings',
         action: closeAfter(() => openConnections()),
       },
       {
-        id: 'command:welcome', icon: '⌂', label: 'Open Welcome', detail: 'Command', keywords: 'home welcome',
+        id: 'command:welcome', icon: <Icon name="home" />, label: 'Open Welcome', detail: 'Command', keywords: 'home welcome',
         action: closeAfter(() => openWelcome()),
       },
     ];
@@ -109,7 +110,7 @@ export function CommandPalette() {
       if (!profile) continue;
       result.push({
         id: `connection:${connectionId}`,
-        icon: '●',
+        icon: <Icon name="connection" />,
         label: profile.name,
         detail: 'Connected profile · open query',
         keywords: `${profile.name} connection`,
@@ -122,7 +123,7 @@ export function CommandPalette() {
       for (const database of orderCatalogEntries(databases[connectionId] ?? [], databaseOrder)) {
         result.push({
           id: `database:${connectionId}:${database.name}`,
-          icon: '▣',
+          icon: <Icon name="database" />,
           label: database.name,
           detail: `${profile.name} · database · new query`,
           keywords: `${profile.name} ${database.name} database db query`,
@@ -134,7 +135,7 @@ export function CommandPalette() {
         });
         result.push({
           id: `database-search:${connectionId}:${database.name}`,
-          icon: '⌕',
+          icon: <Icon name="search" />,
           label: `Search in ${database.name}`,
           detail: `${profile.name} · database document search`,
           keywords: `${profile.name} ${database.name} global search data documents`,
@@ -146,7 +147,7 @@ export function CommandPalette() {
         )) {
           result.push({
             id: `collection:${connectionId}:${database.name}:${collection.name}`,
-            icon: collection.type === 'view' ? 'V' : '{ }',
+            icon: <Icon name={collection.type === 'view' ? 'view' : 'collection'} />,
             label: collection.name,
             detail: `${profile.name} · ${database.name} · ${collection.type === 'view' ? 'view' : 'collection'}`,
             keywords: `${profile.name} ${database.name} ${collection.name} collection documents`,
@@ -197,7 +198,7 @@ export function CommandPalette() {
       role="presentation"
       style={{
         position: 'fixed', inset: 0, zIndex: 15_000, display: 'flex', justifyContent: 'center',
-        alignItems: 'flex-start', paddingTop: '12vh', background: 'rgba(0,0,0,.42)',
+        alignItems: 'flex-start', paddingTop: '12vh', background: 'var(--color-backdrop)',
       }}
       onPointerDown={(event) => { if (event.target === event.currentTarget) close(); }}
     >
@@ -208,7 +209,7 @@ export function CommandPalette() {
         style={{
           width: 'min(680px, calc(100vw - 40px))', maxHeight: '68vh', display: 'flex', flexDirection: 'column',
           background: theme.colors.panel, border: `1px solid ${theme.colors.borderStrong}`,
-          borderRadius: 6, boxShadow: '0 20px 60px rgba(0,0,0,.58)', overflow: 'hidden',
+          borderRadius: 6, boxShadow: 'var(--shadow-overlay)', overflow: 'hidden',
           color: theme.colors.text, fontFamily: 'system-ui',
         }}
       >
@@ -250,16 +251,16 @@ export function CommandPalette() {
                 color: theme.colors.text, cursor: 'pointer', textAlign: 'left',
               }}
             >
-              <span style={{ width: 24, color: theme.colors.success, fontFamily: 'monospace', fontSize: 11 }}>{item.icon}</span>
+              <span style={{ width: 24, color: theme.colors.textMuted, fontFamily: 'var(--font-mono)', fontSize: 12 }}>{item.icon}</span>
               <span style={{ flex: 1, minWidth: 0 }}>
                 <span style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: 12 }}>{item.label}</span>
-                <span style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: theme.colors.textMuted, fontSize: 10, marginTop: 2 }}>{item.detail}</span>
+                <span style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: theme.colors.textMuted, fontSize: 11, marginTop: 2 }}>{item.detail}</span>
               </span>
             </button>
           ))}
           {visibleItems.length === 0 && <div style={{ padding: 20, textAlign: 'center', color: theme.colors.textMuted, fontSize: 12 }}>No matching command or namespace.</div>}
         </div>
-        <div style={{ padding: '5px 11px', borderTop: `1px solid ${theme.colors.border}`, color: theme.colors.textFaint, fontSize: 10 }}>
+        <div style={{ padding: '5px 11px', borderTop: `1px solid ${theme.colors.border}`, color: theme.colors.textFaint, fontSize: 11 }}>
           ↑↓ navigate · Enter open · Esc close · Cmd/Ctrl+K toggle
         </div>
       </div>

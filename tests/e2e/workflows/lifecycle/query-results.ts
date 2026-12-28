@@ -208,7 +208,7 @@ export async function runQueryResultsAndCleanup(
 
   page.once('dialog', (dialog) => dialog.accept());
   await page.getByRole('button', { name: 'Delete' }).click();
-  await expect(page.getByText('No matching connections.')).toBeVisible();
+  await expect(page.getByText('No saved connections yet.')).toBeVisible();
   const unassignedSaved = explorer.getByRole('treeitem', { name: 'Unassigned Saved for Unassigned' });
   await expect(unassignedSaved).toBeVisible();
   await unassignedSaved.click();

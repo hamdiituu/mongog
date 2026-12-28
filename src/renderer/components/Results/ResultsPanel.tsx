@@ -32,6 +32,7 @@ import {
 import { ExportDialog } from '../Export/ExportDialog.js';
 import { useExportJobsStore } from '../../stores/exports.js';
 import { extractCollectionColumns } from '../../collection-workspace.js';
+import { Chevron } from '../Common/Icon.js';
 import { LoadingOverlay } from '../Common/LoadingOverlay.js';
 import { cancelQueryExecution } from '../../query-cancellation.js';
 import { formatConsoleEntry, formatConsoleOutput } from '../../console-output.js';
@@ -49,26 +50,26 @@ const s: Record<string, React.CSSProperties> = {
     background: 'var(--color-app)', borderTop: '1px solid var(--color-border)', overflow: 'hidden',
   },
   header: {
-    minHeight: 28, padding: '2px 8px', fontSize: 11, color: 'var(--color-text-muted)', background: 'var(--color-panel)',
+    minHeight: 28, padding: '2px 10px', fontSize: 12, color: 'var(--color-text-muted)', background: 'var(--color-panel)',
     borderBottom: '1px solid var(--color-border)', flexShrink: 0, display: 'flex', alignItems: 'center', gap: 8,
   },
   headerSpacer: { flex: 1 },
   select: {
     background: 'var(--color-input-soft)', color: 'var(--color-text)', border: '1px solid var(--color-border-strong)',
-    padding: '1px 5px', borderRadius: 2, fontSize: 11,
+    padding: '1px 5px', borderRadius: 2, fontSize: 12,
   },
   content: { position: 'relative', flex: 1, minWidth: 0, overflow: 'auto', padding: 6, fontSize: 12 },
   card: {
-    border: '1px solid #353535', borderRadius: 3, marginBottom: 6,
+    border: '1px solid var(--color-border)', borderRadius: 3, marginBottom: 6,
     background: 'var(--color-app)', overflow: 'hidden',
   },
   cardHeader: {
     padding: '4px 8px', background: 'var(--color-panel-raised)', color: 'var(--color-text-muted)',
-    fontSize: 11, display: 'flex', alignItems: 'center', gap: 8,
+    fontSize: 12, display: 'flex', alignItems: 'center', gap: 8,
   },
   cardBody: { position: 'relative', padding: 8 },
   code: {
-    margin: 0, fontFamily: 'monospace', fontSize: 12, lineHeight: 1.45,
+    margin: 0, fontFamily: 'var(--font-mono)', fontSize: 12, lineHeight: 1.45,
     whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', color: 'var(--color-text)',
   },
   errorCard: {
@@ -84,32 +85,27 @@ const s: Record<string, React.CSSProperties> = {
     width: '100%', maxWidth: '100%', minWidth: 0, overflow: 'auto',
     maxHeight: 300, border: '1px solid var(--color-border)',
   },
-  table: { display: 'block', borderCollapse: 'collapse', fontSize: 11 },
+  table: { display: 'block', borderCollapse: 'collapse', fontSize: 12 },
   th: {
     position: 'sticky', top: 0, textAlign: 'left', padding: '4px 7px',
     background: 'var(--color-panel-raised)', color: 'var(--color-text-muted)', borderBottom: '1px solid var(--color-border)',
     boxSizing: 'border-box', whiteSpace: 'nowrap', zIndex: 1,
   },
   td: {
-    padding: '3px 7px', borderBottom: '1px solid #303030',
+    padding: '3px 7px', borderBottom: '1px solid var(--color-border)',
     maxWidth: 320, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-    boxSizing: 'border-box', fontFamily: 'monospace',
+    boxSizing: 'border-box', fontFamily: 'var(--font-mono)',
   },
   selectedRow: { background: 'var(--color-selected)' },
-  controls: { display: 'flex', alignItems: 'center', gap: 6, marginTop: 6, color: 'var(--color-text-muted)', fontSize: 11 },
-  btn: {
-    background: 'var(--color-input-soft)', color: 'var(--color-text)', border: '1px solid var(--color-border-strong)',
-    padding: '2px 7px', borderRadius: 2, fontSize: 11, cursor: 'pointer',
-  },
-  btnDisabled: { opacity: 0.4, cursor: 'default' },
+  controls: { display: 'flex', alignItems: 'center', gap: 6, marginTop: 6, color: 'var(--color-text-muted)', fontSize: 12 },
   empty: { padding: 18, color: 'var(--color-text-faint)', fontSize: 12, textAlign: 'center' },
   status: {
-    padding: '2px 8px', fontSize: 11, color: 'var(--color-text-muted)', flexShrink: 0,
+    padding: '2px 8px', fontSize: 12, color: 'var(--color-text-muted)', flexShrink: 0,
     borderTop: '1px solid var(--color-border)', background: 'var(--color-panel)',
   },
   badge: {
     padding: '1px 5px', borderRadius: 8, background: 'var(--color-border)', color: 'var(--color-text-muted)',
-    fontSize: 10,
+    fontSize: 11,
   },
 };
 
@@ -158,7 +154,6 @@ export function ResultsPanel({ tabId }: { tabId: string }) {
     <div style={s.panel}>
       <div style={s.header}>
         <span>Results</span>
-        {execution.executionId && <span style={s.badge}>{execution.executionId.slice(0, 8)}</span>}
         <span style={s.badge}>{execution.status}</span>
         <span style={s.headerSpacer} />
         <span title="Change in Settings">{displayMode === 'mongosh' ? 'MongoDB Shell' : displayMode === 'relaxed' ? 'Relaxed EJSON' : 'Canonical EJSON'}</span>
@@ -192,12 +187,12 @@ export function ResultsPanel({ tabId }: { tabId: string }) {
 
         {execution.consoleEntries.length > 0 && (
           <div style={s.console}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 5, fontSize: 11 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 5, fontSize: 12 }}>
               <span>Console</span>
               <button
                 type="button"
                 aria-label="Copy console output"
-                style={s.btn}
+                className="btn"
                 onClick={() => void copyConsoleOutput()}
               >
                 Copy
@@ -265,7 +260,7 @@ function ResultCard({
           }
         }}
       >
-        <span style={{ width: 12, color: 'var(--color-text-muted)' }}>{collapsed ? '▶' : '▼'}</span>
+        <Chevron open={!collapsed} />
         <span>Statement {item.index + 1}</span>
         <span style={s.badge}>{item.result.kind}</span>
         <ExportResultAction
@@ -316,7 +311,7 @@ function CopyResultAction({
     <button
       type="button"
       aria-label={`Copy Statement ${item.index + 1} output`}
-      style={s.btn}
+      className="btn"
       onClick={(event) => {
         event.stopPropagation();
         void copy();
@@ -372,7 +367,7 @@ function ExportResultAction({
       onClick={(event) => event.stopPropagation()}
       onKeyDown={(event) => event.stopPropagation()}
     >
-      <button style={s.btn} onClick={() => setOpen(true)}>Export…</button>
+      <button className="btn" onClick={() => setOpen(true)}>Export…</button>
       {open && (
         <ExportDialog
           title={`Export Statement ${item.index + 1}`}
@@ -652,10 +647,7 @@ function DocumentsResult({
             <div style={s.controls}>
               {selectedEnvelope.fullValueId ? (
                 <button
-                  style={{
-                    ...s.btn,
-                    ...((loadingFullValueId !== null || item.cursorClosed) ? s.btnDisabled : {}),
-                  }}
+                  className="btn"
                   disabled={loadingFullValueId !== null || item.cursorClosed}
                   onClick={() => void fetchFullValue(selectedEnvelope)}
                 >
@@ -671,7 +663,7 @@ function DocumentsResult({
 
       <div style={s.controls}>
         <button
-          style={{ ...s.btn, ...((item.pageIndex <= 0 || pageFetchState !== null || closing || item.cursorClosed) ? s.btnDisabled : {}) }}
+          className="btn"
           disabled={item.pageIndex <= 0 || pageFetchState !== null || closing || item.cursorClosed}
           onClick={() => void fetchPage('prev')}
         >
@@ -679,14 +671,14 @@ function DocumentsResult({
         </button>
         <span>Page {item.pageIndex + 1}</span>
         <button
-          style={{ ...s.btn, ...((!result.hasMore || pageFetchState !== null || closing || item.cursorClosed) ? s.btnDisabled : {}) }}
+          className="btn"
           disabled={!result.hasMore || pageFetchState !== null || closing || item.cursorClosed}
           onClick={() => void fetchPage('next')}
         >
           Next
         </button>
         <button
-          style={{ ...s.btn, ...((pageFetchState !== null || closing || item.cursorClosed) ? s.btnDisabled : {}) }}
+          className="btn"
           disabled={pageFetchState !== null || closing || item.cursorClosed}
           onClick={() => void close()}
         >
@@ -766,14 +758,14 @@ function ErrorCard({ item }: { item: StatementErrorState }) {
           aria-label={item.index < 0
             ? 'Copy validation error output'
             : `Copy Statement ${item.index + 1} output`}
-          style={s.btn}
+          className="btn"
           onClick={() => void copy()}
         >
           Copy
         </button>
       </div>
       <div>{item.error.message}</div>
-      {item.error.hint && <div style={{ color: '#d7ba7d', marginTop: 4 }}>{item.error.hint}</div>}
+      {item.error.hint && <div style={{ color: 'var(--color-warning-text)', marginTop: 4 }}>{item.error.hint}</div>}
       <div style={{ opacity: 0.65, marginTop: 4 }}>
         line {item.range.startLine}, column {item.range.startCol} · {item.durationMs.toFixed(1)} ms
       </div>

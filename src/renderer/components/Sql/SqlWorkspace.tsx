@@ -10,6 +10,8 @@ import { useConnectionStore } from '../../stores/connections.js';
 import { useSettingsStore } from '../../stores/settings.js';
 import { orderCatalogEntries } from '../../catalog-order.js';
 import { sqlQueryTemplate } from '../../collection-workspace.js';
+import { RUN_SHORTCUT } from '../../keyboard-shortcut.js';
+import { Chevron } from '../Common/Icon.js';
 import { getMonacoTheme } from '../../theme.js';
 import { ResultsPanel } from '../Results/ResultsPanel.js';
 import { cancelQueryExecution } from '../../query-cancellation.js';
@@ -22,46 +24,35 @@ const s: Record<string, React.CSSProperties> = {
     minWidth: 0, minHeight: 0, overflow: 'hidden',
   },
   toolbar: {
-    display: 'flex', gap: 6, padding: '4px 8px', background: 'var(--color-panel-raised)',
+    display: 'flex', gap: 6, padding: '5px 10px', background: 'var(--color-panel)',
     borderBottom: '1px solid var(--color-border)', alignItems: 'center', flexShrink: 0,
   },
   select: {
     background: 'var(--color-input-soft)', color: 'var(--color-text)', border: '1px solid var(--color-border-strong)',
-    padding: '2px 6px', borderRadius: 2, fontSize: 12,
+    height: 26, padding: '2px 6px', borderRadius: 4, fontSize: 12, maxWidth: 200,
   },
-  btn: {
-    background: 'var(--color-accent)', color: '#fff', border: 'none', padding: '3px 10px',
-    borderRadius: 2, fontSize: 12, cursor: 'pointer',
-  },
-  btnDisabled: { opacity: 0.45, cursor: 'default' },
-  btnDanger: { background: '#6b3030' },
-  ghostBtn: {
-    background: 'var(--color-input-soft)', color: 'var(--color-text)', border: '1px solid var(--color-border-strong)',
-    padding: '3px 10px', borderRadius: 2, fontSize: 12, cursor: 'pointer',
-  },
-  status: { fontSize: 11, color: 'var(--color-text-muted)', marginLeft: 'auto' },
-  error: { fontSize: 11, color: 'var(--color-danger)', maxWidth: 360, overflow: 'hidden', textOverflow: 'ellipsis' },
+  error: { fontSize: 12, color: 'var(--color-danger)', maxWidth: 360, overflow: 'hidden', textOverflow: 'ellipsis' },
   editor: { flex: 1, width: '100%', minWidth: 0, minHeight: 120, overflow: 'hidden' },
   preview: {
     flexShrink: 0, borderTop: '1px solid var(--color-border)', background: 'var(--color-panel)',
     display: 'flex', flexDirection: 'column', minHeight: 0,
   },
   previewHeader: {
-    display: 'flex', alignItems: 'center', gap: 8, padding: '4px 8px', fontSize: 11,
+    display: 'flex', alignItems: 'center', gap: 8, padding: '4px 8px', fontSize: 12,
     color: 'var(--color-text-muted)', cursor: 'pointer', userSelect: 'none',
   },
   previewBody: {
     margin: 0, padding: '6px 10px', overflow: 'auto', maxHeight: 220,
-    fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', fontSize: 11,
+    fontFamily: 'var(--font-mono)', fontSize: 12,
     color: 'var(--color-warning-text)', whiteSpace: 'pre', borderTop: '1px solid var(--color-border)',
   },
   previewError: {
-    padding: '6px 10px', fontSize: 11, color: '#f7b3b3',
-    background: 'var(--color-danger-surface)', borderTop: '1px solid #6f2929',
+    padding: '6px 10px', fontSize: 12, color: 'var(--color-danger)',
+    background: 'var(--color-danger-surface)', borderTop: '1px solid var(--color-danger-border)',
   },
   previewHint: { display: 'block', marginTop: 4, color: 'var(--color-text-muted)' },
   warning: {
-    padding: '4px 10px', fontSize: 11, color: 'var(--color-warning-text)',
+    padding: '4px 10px', fontSize: 12, color: 'var(--color-warning-text)',
     background: 'var(--color-panel)', borderTop: '1px solid var(--color-border)',
   },
 };
@@ -462,7 +453,7 @@ export function SqlWorkspace({
           disabled={contextLocked || isBusy}
           title={contextLocked ? 'Connection is locked to this collection' : undefined}
         >
-          <option value="">-- connection --</option>
+          <option value="">Choose a connection</option>
           {profiles.map((item) => (
             <option key={item.id} value={item.id}>
               {item.name}{connected[item.id] ? '' : ' (offline)'}
@@ -496,34 +487,29 @@ export function SqlWorkspace({
           </select>
         )}
 
+        <SavedActions tab={sqlTab} surface="sql" />
+
         {selectedConnId && !selectedIsConnected && (
-          <button style={s.btn} onClick={() => void connect(selectedConnId)} disabled={isBusy}>
+          <button className="btn" onClick={() => void connect(selectedConnId)} disabled={isBusy}>
             Connect
           </button>
         )}
 
         <button
-          style={{ ...s.btn, ...(runDisabled ? s.btnDisabled : {}) }}
+          className="btn btn-primary"
           onClick={() => void handleRun()}
           disabled={runDisabled}
           title="Translate the SQL to MongoDB and run it (Cmd/Ctrl+Enter)"
         >
-          Run SQL (⌘⏎)
+          {'Run SQL '}<kbd>{RUN_SHORTCUT}</kbd>
         </button>
-        <button
-          style={{ ...s.btn, ...s.btnDanger, ...(!isBusy ? s.btnDisabled : {}) }}
-          onClick={() => void handleCancel()}
-          disabled={!isBusy}
-        >
-          Cancel (Esc)
-        </button>
-
-        <SavedActions tab={sqlTab} surface="sql" />
+        {isBusy && (
+          <button className="btn" onClick={() => void handleCancel()}>Cancel (Esc)</button>
+        )}
 
         {(execution?.error || localError) && (
           <span style={s.error} title={execution?.error ?? localError ?? ''}>{execution?.error ?? localError}</span>
         )}
-        <span style={s.status}>{execution?.status ?? 'idle'}</span>
       </div>
 
       <div data-testid="sql-editor-surface" ref={editorHost} style={s.editor} />
@@ -542,7 +528,7 @@ export function SqlWorkspace({
             }
           }}
         >
-          <span aria-hidden="true">{previewOpen ? '▾' : '▸'}</span>
+          <Chevron open={previewOpen} />
           <strong>MongoDB translation</strong>
           {translation.status === 'ok' && (
             <span>
@@ -554,7 +540,7 @@ export function SqlWorkspace({
           {translation.status === 'ok' && (
             <button
               type="button"
-              style={s.ghostBtn}
+              className="btn btn-quiet"
               onClick={(event) => {
                 event.stopPropagation();
                 void copyMongosh();

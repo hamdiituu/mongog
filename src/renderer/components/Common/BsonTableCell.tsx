@@ -66,7 +66,7 @@ export function BsonTableCell({
         title="Field is not set on this document"
         style={{
           color: 'var(--color-text-muted)',
-          fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+          fontFamily: 'var(--font-mono)',
         }}
       >
         {formatted.visibleText}

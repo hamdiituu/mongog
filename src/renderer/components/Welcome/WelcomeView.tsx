@@ -9,22 +9,7 @@ import { useSettingsStore } from '../../stores/settings.js';
 import { orderCatalogEntries } from '../../catalog-order.js';
 
 const c = theme.colors;
-const card: React.CSSProperties = {
-  background: c.panel,
-  border: `1px solid ${c.border}`,
-  borderRadius: 8,
-  padding: 16,
-};
-const button: React.CSSProperties = {
-  border: 0,
-  borderRadius: theme.radius,
-  background: c.accent,
-  color: '#fff',
-  padding: '9px 14px',
-  fontSize: 12,
-  fontWeight: 600,
-  cursor: 'pointer',
-};
+const heading: React.CSSProperties = { fontSize: 13, fontWeight: 600, margin: '0 0 8px', color: c.textMuted };
 
 const examples = [
   { title: 'Find documents', code: 'db.collection("orders").find({ status: "open" }).limit(20);' },
@@ -38,12 +23,16 @@ export function WelcomeView() {
   const connect = useConnectionStore((state) => state.connect);
   const openConnections = useWorkspaceStore((state) => state.openConnections);
   const openReleaseNotes = useWorkspaceStore((state) => state.openReleaseNotes);
+  const openQuery = useWorkspaceStore((state) => state.openQuery);
   const createTab = useWorkspaceStore((state) => state.createTab);
   const updateTab = useWorkspaceStore((state) => state.updateTab);
   const databaseOrder = useSettingsStore((state) => state.settings.catalog.databaseOrder);
   const [openingId, setOpeningId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const recent = [...profiles].sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 6);
+
+  // An example opens on a live connection when there is one; otherwise the tab asks for it.
+  const exampleProfile = recent.find((profile) => connected[profile.id]);
 
   const openProfile = async (profile: ConnectionProfile) => {
     setOpeningId(profile.id);
@@ -72,64 +61,80 @@ export function WelcomeView() {
 
   return (
     <div style={{ flex: 1, overflow: 'auto', background: c.app }}>
-      <main style={{ width: 'min(1040px, calc(100% - 48px))', margin: '0 auto', padding: '54px 0 48px' }}>
-        <section style={{ marginBottom: 34 }}>
-          <MongoGBrand size="hero" testId="welcome-mongog-brand" />
-          <div style={{ marginTop: 23 }}>
-            <h1 style={{ fontSize: 34, lineHeight: 1.15, margin: '0 0 10px', color: c.text }}>Welcome back</h1>
-            <p style={{ maxWidth: 580, color: c.textMuted, fontSize: 14, lineHeight: 1.65, margin: 0 }}>
-              Connect to MongoDB, explore collections, run typed scripts, and manage your data from one secure desktop workspace.
-            </p>
-          </div>
-        </section>
-
-        <section style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginBottom: 34 }}>
-          <button style={button} onClick={() => openConnections({ mode: 'create' })}>New Connection</button>
-          <button style={{ ...button, background: c.panelRaised, border: `1px solid ${c.borderStrong}`, color: c.text }} onClick={() => openConnections({ mode: 'list' })}>Open Connections</button>
-          <button
-            style={{ ...button, background: 'transparent', border: `1px solid ${c.borderStrong}`, color: c.text }}
-            onClick={openReleaseNotes}
-          >
+      <main style={{ width: 'min(920px, calc(100% - 56px))', margin: '0 auto', padding: '36px 0 40px' }}>
+        <MongoGBrand size="hero" testId="welcome-mongog-brand" />
+        <h1 style={{ fontSize: 20, lineHeight: 1.3, margin: '26px 0 14px', color: c.text }}>
+          {recent.length === 0 ? 'Connect to your first MongoDB server' : 'Welcome back'}
+        </h1>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 32 }}>
+          <button type="button" className="btn btn-primary btn-large" onClick={() => openConnections({ mode: 'create' })}>New Connection</button>
+          {recent.length > 0 && (
+            <button type="button" className="btn btn-large" onClick={() => openConnections({ mode: 'list' })}>Open Connections</button>
+          )}
+          <button type="button" className="btn btn-quiet btn-large" onClick={openReleaseNotes}>
             What’s New in {LATEST_RELEASE.version}
           </button>
-        </section>
+        </div>
 
-        {error && <div style={{ ...card, borderColor: '#7a3535', color: c.danger, marginBottom: 18 }}>{error}</div>}
-
-        <section style={{ marginBottom: 34 }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
-            <h2 style={{ fontSize: 15, margin: 0, color: c.text }}>Recent connections</h2>
-            <span style={{ fontSize: 11, color: c.textFaint }}>{profiles.length} saved</span>
+        {error && (
+          <div role="alert" style={{ padding: '10px 12px', border: '1px solid var(--color-danger-border)', borderRadius: theme.radius, background: c.dangerSurface, color: c.danger, fontSize: 12, lineHeight: 1.5, overflowWrap: 'anywhere', marginBottom: 20 }}>
+            {error}
           </div>
-          {recent.length === 0 ? (
-            <div style={{ ...card, color: c.textMuted, textAlign: 'center', padding: 28 }}>
-              No connections yet. Create one to start exploring MongoDB.
-            </div>
-          ) : (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(245px, 1fr))', gap: 10 }}>
+        )}
+
+        {recent.length > 0 && (
+          <section style={{ marginBottom: 32 }}>
+            <h2 style={heading}>Recent connections</h2>
+            <div style={{ borderTop: `1px solid ${c.border}` }}>
               {recent.map((profile) => {
                 const isConnected = Boolean(connected[profile.id]);
-                return <button key={profile.id} onClick={() => void openProfile(profile)} disabled={openingId !== null} style={{ ...card, textAlign: 'left', color: c.text, cursor: 'pointer' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
-                    <span style={{ width: 10, height: 10, borderRadius: '50%', background: isConnected ? c.success : (profile.color ?? c.textFaint), boxShadow: isConnected ? `0 0 10px ${c.success}` : undefined }} />
-                    <strong style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis' }}>{profile.name}</strong>
-                    <span style={{ color: isConnected ? c.success : c.textFaint, fontSize: 10 }}>{isConnected ? 'CONNECTED' : 'OPEN'}</span>
-                  </div>
-                  <div style={{ color: c.textMuted, fontSize: 11, marginTop: 10, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{profile.uriRedacted}</div>
-                  <div style={{ color: c.textFaint, fontSize: 11, marginTop: 5 }}>{profile.defaultDatabase ?? 'Choose database automatically'}</div>
-                </button>;
+                return (
+                  <button
+                    type="button"
+                    key={profile.id}
+                    className="row-button"
+                    onClick={() => void openProfile(profile)}
+                    disabled={openingId !== null}
+                    title={isConnected ? 'Open a query on this connection' : 'Connect and open a query'}
+                    style={{ borderBottom: `1px solid ${c.border}`, borderRadius: 0, padding: '11px 8px' }}
+                  >
+                    <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                      <span style={{ boxSizing: 'border-box', width: 10, height: 10, flexShrink: 0, borderRadius: '50%', border: `2px solid ${profile.color ?? c.success}`, background: isConnected ? profile.color ?? c.success : 'transparent' }} />
+                      <strong style={{ fontSize: 13, maxWidth: '40%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{profile.name}</strong>
+                      <span style={{ color: isConnected ? c.success : c.textMuted, fontSize: 12, flexShrink: 0 }}>
+                        {openingId === profile.id ? 'Opening…' : isConnected ? 'Connected' : 'Not connected'}
+                      </span>
+                      <span style={{ flex: 1, color: c.textMuted, fontSize: 12, textAlign: 'right', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontFamily: 'var(--font-mono)' }}>
+                        {profile.uriRedacted}{profile.defaultDatabase ? ` · ${profile.defaultDatabase}` : ''}
+                      </span>
+                    </span>
+                  </button>
+                );
               })}
             </div>
-          )}
-        </section>
+          </section>
+        )}
 
         <section>
-          <h2 style={{ fontSize: 15, margin: '0 0 10px', color: c.text }}>Quick examples</h2>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 10 }}>
-            {examples.map((example) => <div key={example.title} style={card}>
-              <div style={{ color: c.text, fontSize: 12, fontWeight: 650, marginBottom: 9 }}>{example.title}</div>
-              <code style={{ color: '#b5cea8', fontSize: 11, lineHeight: 1.55, overflowWrap: 'anywhere' }}>{example.code}</code>
-            </div>)}
+          <h2 style={heading}>Open an example query</h2>
+          <div style={{ borderTop: `1px solid ${c.border}` }}>
+            {examples.map((example) => (
+              <button
+                type="button"
+                key={example.title}
+                className="row-button"
+                onClick={() => openQuery({
+                  connectionId: exampleProfile?.id,
+                  database: exampleProfile?.defaultDatabase ?? undefined,
+                  title: example.title,
+                  editorContent: `${example.code}\n`,
+                })}
+                style={{ display: 'flex', alignItems: 'baseline', gap: 16, borderBottom: `1px solid ${c.border}`, borderRadius: 0, padding: '10px 8px' }}
+              >
+                <span style={{ width: 120, flexShrink: 0, fontSize: 12 }}>{example.title}</span>
+                <code style={{ minWidth: 0, color: 'var(--color-code-text)', fontFamily: 'var(--font-mono)', fontSize: 12, lineHeight: 1.5, overflowWrap: 'anywhere' }}>{example.code}</code>
+              </button>
+            ))}
           </div>
         </section>
       </main>

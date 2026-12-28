@@ -27,7 +27,7 @@ export async function runWorkspacePersistence(
   const { launch, closeApplication, databaseName } = context;
   let { page, explorer } = state;
   await page.locator('[title^="welcome: Welcome"]').click();
-  await page.getByRole('button', { name: /E2E Local CONNECTED/ }).click();
+  await page.getByRole('button', { name: /E2E Local Connected/ }).click();
   await expect(page.locator(`[title^="query: E2E Local · ${databaseName}"]`)).toBeVisible();
   await expect(visibleTestId(page, 'query-results-region')).toHaveCount(0);
   await expectWorkspaceSurfaceFullWidth(page, 'query-editor');

@@ -5,7 +5,7 @@ import { MongoGBrand } from '../Brand/MongoGBrand.js';
 
 const sectionAppearance: Record<ReleaseNoteSectionKind, { label: string; color: string; background: string }> = {
   added: { label: 'Added', color: theme.colors.success, background: 'var(--color-success-surface)' },
-  improved: { label: 'Improved', color: theme.colors.accentHover, background: theme.colors.selected },
+  improved: { label: 'Improved', color: theme.colors.accentText, background: theme.colors.selected },
   fixed: { label: 'Fixed', color: theme.colors.warning, background: 'var(--color-warning-surface)' },
 };
 
@@ -34,12 +34,12 @@ export function ReleaseNotesView() {
         <header style={{ display: 'grid', gap: 20, marginBottom: 30 }}>
           <MongoGBrand size="compact" testId="release-notes-mongog-brand" />
           <div>
-            <div style={{ color: theme.colors.brand, fontSize: 11, fontWeight: 750, letterSpacing: 1.2, textTransform: 'uppercase' }}>
+            <div style={{ color: theme.colors.brand, fontSize: 12, fontWeight: 750, letterSpacing: 1.2, textTransform: 'uppercase' }}>
               Product updates
             </div>
             <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px 12px', marginTop: 7 }}>
               <h1 style={{ margin: 0, fontSize: 29, lineHeight: 1.2 }}>Release Notes</h1>
-              <span style={{ border: `1px solid ${theme.colors.borderStrong}`, borderRadius: 999, background: theme.colors.panel, color: theme.colors.textMuted, padding: '4px 9px', fontSize: 10 }}>
+              <span style={{ border: `1px solid ${theme.colors.borderStrong}`, borderRadius: 999, background: theme.colors.panel, color: theme.colors.textMuted, padding: '4px 9px', fontSize: 11 }}>
                 Installed v{installedVersion}
               </span>
             </div>
@@ -67,15 +67,15 @@ export function ReleaseNotesView() {
                   <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
                     <h2 style={{ margin: 0, fontSize: 17 }}>MongoG {release.version}</h2>
                     {index === 0 && (
-                      <span style={{ borderRadius: 999, background: theme.colors.brand, color: '#10220e', padding: '3px 8px', fontSize: 9, fontWeight: 800, letterSpacing: 0.5, textTransform: 'uppercase' }}>
+                      <span style={{ borderRadius: 999, background: theme.colors.brand, color: '#10220e', padding: '3px 8px', fontSize: 11, fontWeight: 800, letterSpacing: 0.5, textTransform: 'uppercase' }}>
                         Latest
                       </span>
                     )}
                   </div>
                   <strong style={{ display: 'block', marginTop: 6, color: theme.colors.text, fontSize: 12 }}>{release.title}</strong>
-                  <p style={{ margin: '6px 0 0', color: theme.colors.textMuted, fontSize: 11, lineHeight: 1.55 }}>{release.summary}</p>
+                  <p style={{ margin: '6px 0 0', color: theme.colors.textMuted, fontSize: 12, lineHeight: 1.55 }}>{release.summary}</p>
                 </div>
-                <time dateTime={release.releasedAt} style={{ flexShrink: 0, color: theme.colors.textFaint, fontSize: 10 }}>
+                <time dateTime={release.releasedAt} style={{ flexShrink: 0, color: theme.colors.textFaint, fontSize: 11 }}>
                   {formatReleaseDate(release.releasedAt)}
                 </time>
               </div>
@@ -85,10 +85,10 @@ export function ReleaseNotesView() {
                   const appearance = sectionAppearance[section.kind];
                   return (
                     <section key={section.kind} aria-label={`${appearance.label} in ${release.version}`}>
-                      <span style={{ display: 'inline-flex', borderRadius: 4, background: appearance.background, color: appearance.color, padding: '3px 7px', fontSize: 9, fontWeight: 750, letterSpacing: 0.55, textTransform: 'uppercase' }}>
+                      <span style={{ display: 'inline-flex', borderRadius: 4, background: appearance.background, color: appearance.color, padding: '3px 7px', fontSize: 11, fontWeight: 750, letterSpacing: 0.55, textTransform: 'uppercase' }}>
                         {appearance.label}
                       </span>
-                      <ul style={{ display: 'grid', gap: 7, margin: '9px 0 0', paddingLeft: 19, color: theme.colors.textMuted, fontSize: 11, lineHeight: 1.55 }}>
+                      <ul style={{ display: 'grid', gap: 7, margin: '9px 0 0', paddingLeft: 19, color: theme.colors.textMuted, fontSize: 12, lineHeight: 1.55 }}>
                         {section.items.map((item) => <li key={item}>{item}</li>)}
                       </ul>
                     </section>

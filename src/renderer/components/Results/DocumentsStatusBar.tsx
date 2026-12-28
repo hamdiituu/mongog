@@ -56,7 +56,7 @@ export function DocumentsStatusBar({
 
   return (
     <div style={s.status}>
-      <span>{working ? 'Working…' : `${rowCount} document(s) · ${selectedCount} selected`}</span>
+      <span>{working ? 'Working…' : `${rowCount} ${rowCount === 1 ? 'document' : 'documents'}${selectedCount > 0 ? ` · ${selectedCount} selected` : ''}`}</span>
       <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
         <span>Page {pageNumber.toLocaleString()}</span>
         {totalPages !== null && <span>of {totalPages.toLocaleString()}</span>}
@@ -80,11 +80,8 @@ export function DocumentsStatusBar({
           type="button"
           aria-label="Calculate total document count"
           aria-busy={countLoading}
-          style={{
-            ...s.secondaryButton,
-            ...(countDisabled || countLoading ? s.disabled : {}),
-            color: countError ? theme.colors.danger : totalCount === null ? 'var(--color-text)' : theme.colors.success,
-          }}
+          className="btn btn-quiet"
+          style={countError ? { color: theme.colors.danger } : undefined}
           disabled={countDisabled || countLoading}
           onClick={onCalculateTotalCount}
         >

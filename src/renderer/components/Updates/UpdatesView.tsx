@@ -62,12 +62,12 @@ export function UpdatesView() {
         <header style={{ display: 'grid', gap: 20, marginBottom: 30 }}>
           <MongoGBrand size="compact" testId="updates-mongog-brand" />
           <div>
-            <div style={{ color: theme.colors.brand, fontSize: 11, fontWeight: 750, letterSpacing: 1.2, textTransform: 'uppercase' }}>
+            <div style={{ color: theme.colors.brand, fontSize: 12, fontWeight: 750, letterSpacing: 1.2, textTransform: 'uppercase' }}>
               Application software
             </div>
             <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px 12px', marginTop: 7 }}>
               <h1 style={{ margin: 0, fontSize: 29, lineHeight: 1.2 }}>Updates</h1>
-              <span style={{ border: `1px solid ${theme.colors.borderStrong}`, borderRadius: 999, background: theme.colors.panel, color: theme.colors.textMuted, padding: '4px 9px', fontSize: 10 }}>
+              <span style={{ border: `1px solid ${theme.colors.borderStrong}`, borderRadius: 999, background: theme.colors.panel, color: theme.colors.textMuted, padding: '4px 9px', fontSize: 11 }}>
                 Installed v{installedVersion}
               </span>
             </div>
@@ -94,7 +94,7 @@ export function UpdatesView() {
             <StatusLine phase={phase} delivery={delivery} availableVersion={availableVersion} error={error} />
             {delivery === 'in-app' && phase === 'downloading' && progress != null && (
               <div style={{ marginTop: 14 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', color: theme.colors.textMuted, fontSize: 10, marginBottom: 5 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', color: theme.colors.textMuted, fontSize: 11, marginBottom: 5 }}>
                   <span>Downloading update…</span>
                   <span>{Math.round(progress)}%</span>
                 </div>
@@ -154,7 +154,7 @@ export function UpdatesView() {
             </div>
 
             {lastCheckedAt != null && (
-              <div style={{ marginTop: 14, color: theme.colors.textFaint, fontSize: 10 }}>
+              <div style={{ marginTop: 14, color: theme.colors.textFaint, fontSize: 11 }}>
                 Last checked {formatRelative(lastCheckedAt)}
               </div>
             )}
@@ -167,7 +167,7 @@ export function UpdatesView() {
               <h2 style={{ margin: 0, fontSize: 14 }}>What's new in v{availableVersion}</h2>
             </div>
             <div style={{ padding: 17 }}>
-              <div style={{ color: theme.colors.textMuted, fontSize: 11, lineHeight: 1.6 }}>
+              <div style={{ color: theme.colors.textMuted, fontSize: 12, lineHeight: 1.6 }}>
                 Release notes are bundled with MongoG. If the latest bundled notes are older than the
                 installed version, open the release history below.
               </div>
@@ -183,7 +183,7 @@ export function UpdatesView() {
         )}
 
         {currentVersion && availableVersion && currentVersion !== availableVersion && (
-          <div style={{ marginTop: 18, color: theme.colors.textFaint, fontSize: 10, textAlign: 'center' }}>
+          <div style={{ marginTop: 18, color: theme.colors.textFaint, fontSize: 11, textAlign: 'center' }}>
             Installed v{currentVersion} · available v{availableVersion}
           </div>
         )}
@@ -218,7 +218,7 @@ function StatusLine({
       text = 'You are up to date.';
       break;
     case 'available':
-      color = theme.colors.accentHover;
+      color = theme.colors.accentText;
       text = availableVersion
         ? `A new version (v${availableVersion}) is available.`
         : 'A new version is available.';
@@ -260,13 +260,13 @@ function buttonStyle({ accent, secondary }: { accent?: boolean; secondary?: bool
   if (accent) {
     return {
       minHeight: 30,
-      border: `1px solid ${theme.colors.accentHover}`,
+      border: `1px solid ${theme.colors.accent}`,
       borderRadius: 4,
       background: theme.colors.accent,
       color: '#fff',
       padding: '0 12px',
       cursor: 'pointer',
-      fontSize: 11,
+      fontSize: 12,
     };
   }
   return {
@@ -277,7 +277,7 @@ function buttonStyle({ accent, secondary }: { accent?: boolean; secondary?: bool
     color: theme.colors.text,
     padding: '0 12px',
     cursor: 'pointer',
-    fontSize: 11,
+    fontSize: 12,
     ...(secondary ? {} : {}),
   };
 }

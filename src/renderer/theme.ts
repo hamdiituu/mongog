@@ -17,6 +17,7 @@ export const theme = {
     textFaint: 'var(--color-text-faint)',
     accent: 'var(--color-accent)',
     accentHover: 'var(--color-accent-hover)',
+    accentText: 'var(--color-accent-text)',
     brand: 'var(--color-brand)',
     selected: 'var(--color-selected)',
     success: 'var(--color-success)',
@@ -35,8 +36,8 @@ export function getResolvedTheme(): ResolvedTheme {
   return resolvedTheme;
 }
 
-export function getMonacoTheme(): 'vs' | 'vs-dark' {
-  return resolvedTheme === 'light' ? 'vs' : 'vs-dark';
+export function getMonacoTheme(): 'mongog-light' | 'mongog-dark' {
+  return resolvedTheme === 'light' ? 'mongog-light' : 'mongog-dark';
 }
 
 export function applyThemePreference(preference: ThemePreference): ResolvedTheme {

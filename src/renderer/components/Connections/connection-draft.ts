@@ -1,3 +1,4 @@
+import type { AppError, ErrorCategory } from '../../../shared/errors/index.js';
 import type {
   ConnectionDraftRequest,
   ConnectionOptions,
@@ -190,3 +191,20 @@ function safeDecode(value: string): string {
   try { return decodeURIComponent(value); }
   catch { return value; }
 }
+
+/** Says what to check for a failed connection; the driver's own text goes to `detail`. */
+export function connectionFailure(
+  error: AppError | undefined,
+  fallback: string,
+): { text: string; detail?: string } {
+  if (!error) return { text: fallback };
+  const text = FAILURE_TEXT[error.category];
+  return text ? { text, detail: error.message } : { text: error.message };
+}
+
+const FAILURE_TEXT: Partial<Record<ErrorCategory, string>> = {
+  ServerSelection: 'No MongoDB server answered at this address. Check the host and port, that the server is running, and that a firewall or IP access list allows this computer.',
+  Network: 'The network connection to the server failed. Check the host and port, and that the server is running.',
+  Dns: 'The host name could not be found. Check its spelling in the connection URI.',
+  Authentication: 'The server refused these credentials. Check the username, the password, and the authentication source under Advanced.',
+};

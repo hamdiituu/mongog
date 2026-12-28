@@ -172,7 +172,9 @@ export async function runDocumentsAndSavedLibrary(
     .toBeLessThan(expandedDocumentPanelHeight - 40);
   await documentPanel.getByRole('button', { name: 'Close', exact: true }).click();
 
-  await page.getByRole('button', { name: 'New', exact: true }).click();
+  // The main action must stay on screen at the smallest supported window.
+  await expect(page.getByRole('button', { name: 'New document', exact: true })).toBeInViewport({ ratio: 1 });
+  await page.getByRole('button', { name: 'New document', exact: true }).click();
   await expect(documentPanel.getByText('New document', { exact: true })).toBeVisible();
   const initialNewPanelHeight = await documentPanel.evaluate((element) => element.getBoundingClientRect().height);
   await dragVerticalSeparator(page, documentPanelResizer, 80);

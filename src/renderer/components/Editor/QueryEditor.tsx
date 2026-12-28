@@ -11,6 +11,7 @@ import { orderCatalogEntries } from '../../catalog-order.js';
 import { getMonacoTheme } from '../../theme.js';
 import { SavedActions } from '../Saved/SavedActions.js';
 import { cancelQueryExecution } from '../../query-cancellation.js';
+import { RUN_SHORTCUT } from '../../keyboard-shortcut.js';
 import { confirmAction } from '../../confirm-action.js';
 
 const s: Record<string, React.CSSProperties> = {
@@ -19,21 +20,14 @@ const s: Record<string, React.CSSProperties> = {
     minWidth: 0, minHeight: 0, overflow: 'hidden',
   },
   toolbar: {
-    display: 'flex', gap: 6, padding: '4px 8px', background: 'var(--color-panel-raised)',
+    display: 'flex', gap: 6, padding: '5px 10px', background: 'var(--color-panel)',
     borderBottom: '1px solid var(--color-border)', alignItems: 'center', flexShrink: 0,
   },
   select: {
     background: 'var(--color-input-soft)', color: 'var(--color-text)', border: '1px solid var(--color-border-strong)',
-    padding: '2px 6px', borderRadius: 2, fontSize: 12,
+    height: 26, padding: '2px 6px', borderRadius: 4, fontSize: 12, maxWidth: 200,
   },
-  btn: {
-    background: 'var(--color-accent)', color: '#fff', border: 'none', padding: '3px 10px',
-    borderRadius: 2, fontSize: 12, cursor: 'pointer',
-  },
-  btnDisabled: { opacity: 0.45, cursor: 'default' },
-  btnDanger: { background: '#6b3030' },
-  status: { fontSize: 11, color: 'var(--color-text-muted)', marginLeft: 'auto' },
-  error: { fontSize: 11, color: 'var(--color-danger)', maxWidth: 360, overflow: 'hidden', textOverflow: 'ellipsis' },
+  error: { fontSize: 12, color: 'var(--color-danger)', maxWidth: 360, overflow: 'hidden', textOverflow: 'ellipsis' },
   editor: { flex: 1, width: '100%', minWidth: 0, minHeight: 0, overflow: 'hidden' },
 };
 
@@ -329,7 +323,7 @@ export function QueryEditor({
           disabled={contextLocked || isBusy}
           title={contextLocked ? 'Connection is locked to this collection' : undefined}
         >
-          <option value="">-- connection --</option>
+          <option value="">Choose a connection</option>
           {profiles.map((profile) => (
             <option key={profile.id} value={profile.id}>
               {profile.name}{connected[profile.id] ? '' : ' (offline)'}
@@ -388,7 +382,7 @@ export function QueryEditor({
 
         {selectedConnId && !selectedIsConnected && (
           <button
-            style={s.btn}
+            className="btn"
             onClick={() => void connect(selectedConnId)}
             disabled={isBusy}
           >
@@ -397,23 +391,18 @@ export function QueryEditor({
         )}
 
         <button
-          style={{ ...s.btn, ...((!selectedIsConnected || isBusy) ? s.btnDisabled : {}) }}
+          className="btn btn-primary"
           onClick={() => void handleRun()}
           disabled={!selectedIsConnected || isBusy}
           title="Runs the current selection, or the full editor when there is no selection"
         >
-          Run (⌘⏎)
+          {'Run '}<kbd>{RUN_SHORTCUT}</kbd>
         </button>
-        <button
-          style={{ ...s.btn, ...s.btnDanger, ...(!isBusy ? s.btnDisabled : {}) }}
-          onClick={() => void handleCancel()}
-          disabled={!isBusy}
-        >
-          Cancel (Esc)
-        </button>
+        {isBusy && (
+          <button className="btn" onClick={() => void handleCancel()}>Cancel (Esc)</button>
+        )}
 
         {execution?.error && <span style={s.error} title={execution.error}>{execution.error}</span>}
-        <span style={s.status}>{execution?.status ?? 'idle'}</span>
       </div>
       <div data-testid="query-editor-surface" ref={editorHost} style={s.editor} />
     </div>

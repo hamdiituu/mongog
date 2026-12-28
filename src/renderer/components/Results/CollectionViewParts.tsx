@@ -26,17 +26,18 @@ export function ToolbarButton({
   disabled = false,
   secondary = false,
   danger = false,
+  title,
   onClick,
 }: {
   children: React.ReactNode;
   disabled?: boolean;
   secondary?: boolean;
   danger?: boolean;
+  title?: string;
   onClick: () => void;
 }) {
-  const base = danger ? s.dangerButton : secondary ? s.secondaryButton : s.button;
   return (
-    <button style={{ ...base, ...(disabled ? s.disabled : {}) }} disabled={disabled} onClick={onClick}>
+    <button type="button" className={danger ? 'btn btn-danger' : secondary ? 'btn' : 'btn btn-primary'} disabled={disabled} title={title} onClick={onClick}>
       {children}
     </button>
   );

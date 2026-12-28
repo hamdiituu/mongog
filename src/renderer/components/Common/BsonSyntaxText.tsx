@@ -28,7 +28,7 @@ export const BsonSyntaxText = memo(function BsonSyntaxText({ text, title }: Bson
     <span
       data-bson-syntax="true"
       title={title}
-      style={{ fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace' }}
+      style={{ fontFamily: 'var(--font-mono)' }}
     >
       {tokens.map((token, index) => (
         <span

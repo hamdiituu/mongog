@@ -46,6 +46,7 @@ const DocumentTableRow = memo(function DocumentTableRow({
 }) {
   return (
     <tr
+      className="documents-row"
       aria-selected={selected}
       style={{
         ...s.row,
@@ -98,6 +99,7 @@ export function DocumentsTable({
   onMoveColumn,
   onColumnFilterChange,
   onApplyFilters,
+  onClearFilters,
 }: {
   connectionId: string;
   database: string;
@@ -121,6 +123,8 @@ export function DocumentsTable({
   onMoveColumn: (source: string, target: string) => void;
   onColumnFilterChange: (column: string, value: string) => void;
   onApplyFilters: () => void;
+  /** Set when a filter may be what hides the documents. */
+  onClearFilters?: () => void;
 }) {
   const [columnWidths, setColumnWidths] = useState<Record<string, number>>({});
   const [draggedColumn, setDraggedColumn] = useState<string | null>(null);
@@ -276,7 +280,14 @@ export function DocumentsTable({
         <tbody>
           {rows.length === 0 && !loading ? (
             <tr>
-              <td colSpan={columns.length + 1} style={s.emptyTableCell}>No documents found</td>
+              <td colSpan={columns.length + 1} style={s.emptyTableCell}>
+                <div>No documents found</div>
+                {onClearFilters && (
+                  <button type="button" className="btn" style={{ marginTop: 10 }} onClick={onClearFilters}>
+                    Clear all filters
+                  </button>
+                )}
+              </td>
             </tr>
           ) : rows.map((row) => (
             <DocumentTableRow

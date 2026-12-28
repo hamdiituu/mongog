@@ -38,7 +38,7 @@ test('document editor inserts a real ObjectId and keeps _id immutable', async ({
     await page.getByTitle(`Open ${mongog.databaseName}.typed_id_e2e`).click();
 
     const id = '507f1f77bcf86cd799439011';
-    await page.getByRole('button', { name: 'New', exact: true }).click();
+    await page.getByRole('button', { name: 'New document', exact: true }).click();
     const panel = page.getByTestId('document-panel');
     await setEditorValueByLabel(
       page,
