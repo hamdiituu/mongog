@@ -1,8 +1,8 @@
 # Tauri + Rust version
 
 `src-tauri` holds a second desktop shell for the same React/Monaco interface: a
-Rust backend replaces Electron's main process and the query runtime. The
-Electron version stays until this one is released.
+Rust backend replaces Electron's main process and the query runtime. Releases
+are built from it; the Electron code stays until the first one is confirmed.
 
 ## Where things live
 
@@ -19,6 +19,12 @@ Electron version stays until this one is released.
   opens the website; macOS and RPM Linux download, check SHA-512 and install on
   restart. macOS also requires the signature of the running app.
 
+## Packages
+
+`tauri.conf.json` takes the version from `package.json`. `entitlements.plist`
+lets V8 compile code under macOS's hardened runtime. `installer.nsh` removes the
+Electron version on Windows, and the RPM obsoletes the old `mongog` package.
+
 ## Commands
 
 Needs Rust 1.95+ and the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/).
@@ -31,7 +37,7 @@ npm run test:integ:tauri           # the engine's integration specs on Rust
 ```
 
 The server tests use `MONGOG_TEST_STANDALONE_URI` and
-`MONGOG_TEST_REPLICA_SET_URI` (a replica set with `enableTestCommands=1`).
+`MONGOG_TEST_REPLICA_SET_URI`; both servers need `enableTestCommands=1`.
 `npm run test:integ:tauri` also needs `MONGOG_DRIVER_OPS`, the path of
 `cargo build --example driver-ops`.
 
