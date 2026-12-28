@@ -1,6 +1,9 @@
 //! Secrets at rest: AES-256-GCM ciphertext in SQLite under one random key that
 //! lives in the operating system's credential store. If that store is missing
 //! the vault refuses to save; it never falls back to plaintext.
+mod electron;
+
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
 use aes_gcm::aead::{Aead, Payload};
@@ -19,10 +22,17 @@ const KEY_BYTES: usize = 32;
 pub trait KeyStore: Send + Sync {
     fn load(&self) -> Result<Option<String>, String>;
     fn save(&self, key: &str) -> Result<(), String>;
+    /// Decrypt a secret that the Electron version saved under `name`.
+    fn electron_secret(&self, _name: &str, _blob: &[u8]) -> Result<String, String> {
+        Err("it was saved by an earlier version of MongoG".into())
+    }
 }
 
 /// macOS Keychain, Windows Credential Manager or the Linux Secret Service.
-pub struct OsKeyStore;
+pub struct OsKeyStore {
+    /// The data folder, which the Electron version used too.
+    pub directory: PathBuf,
+}
 
 impl OsKeyStore {
     fn entry() -> Result<keyring::Entry, String> {
@@ -41,6 +51,10 @@ impl KeyStore for OsKeyStore {
 
     fn save(&self, key: &str) -> Result<(), String> {
         Self::entry()?.set_password(key).map_err(|error| error.to_string())
+    }
+
+    fn electron_secret(&self, name: &str, blob: &[u8]) -> Result<String, String> {
+        electron::decrypt(&self.directory, name, blob)
     }
 }
 
@@ -97,13 +111,9 @@ impl SecretVault {
 
     pub fn get(&self, key: &str) -> Result<Option<String>> {
         let Some(blob) = self.db.secret_blob(key)? else { return Ok(None) };
-        let Some((nonce, sealed)) =
-            blob.strip_prefix(ENVELOPE).and_then(|rest| rest.split_first_chunk::<NONCE_BYTES>())
-        else {
-            return Err(failure("decrypt", "it was saved by the Electron version of MongoG")
-                .with_hint("Open the connection settings and enter the password again to store it for this version."));
-        };
+        let Some(rest) = blob.strip_prefix(ENVELOPE) else { return self.take_over(key, &blob).map(Some) };
         let decrypt = || -> Result<String, String> {
+            let (nonce, sealed) = rest.split_first_chunk::<NONCE_BYTES>().ok_or("the stored value is malformed")?;
             let payload = Payload { msg: sealed, aad: key.as_bytes() };
             let plain = self
                 .cipher(false)?
@@ -112,6 +122,17 @@ impl SecretVault {
             String::from_utf8(plain).map_err(|_| "the stored value is not text".into())
         };
         decrypt().map(Some).map_err(|reason| failure("decrypt", reason))
+    }
+
+    /// Read a secret of the Electron version and store it for this one.
+    fn take_over(&self, key: &str, blob: &[u8]) -> Result<String> {
+        let plaintext = self.store.electron_secret(key, blob).map_err(|reason| {
+            failure("decrypt", reason)
+                .with_hint("Enter the password of this connection again to store it for this version.")
+        })?;
+        // It can be read again next time if it cannot be stored now.
+        let _ = self.set(key, &plaintext);
+        Ok(plaintext)
     }
 
     pub fn clear(&self, key: &str) -> Result<()> {
@@ -176,11 +197,39 @@ pub mod tests {
         assert_eq!(db.secret_blob("conn:1").unwrap(), None);
     }
 
+    /// A store whose Electron secrets are readable unless they say `broken`.
+    #[derive(Default)]
+    struct WithElectron(MemoryStore);
+
+    impl KeyStore for WithElectron {
+        fn load(&self) -> Result<Option<String>, String> {
+            self.0.load()
+        }
+        fn save(&self, key: &str) -> Result<(), String> {
+            self.0.save(key)
+        }
+        fn electron_secret(&self, _: &str, blob: &[u8]) -> Result<String, String> {
+            if blob == b"broken" { Err("no key".into()) } else { Ok("hunter2".into()) }
+        }
+    }
+
     #[test]
-    fn asks_for_electron_secrets_again() {
+    fn takes_over_electron_secrets_once() {
         let (_dir, db) = database();
         db.save_secret_blob("conn:1", b"mongog:v1:async\0blob").unwrap();
-        let error = SecretVault::new(db, Box::new(MemoryStore::default())).get("conn:1").unwrap_err();
-        assert!(error.hint.unwrap().contains("password again"));
+        let vault = SecretVault::new(db.clone(), Box::new(WithElectron::default()));
+        assert_eq!(vault.get("conn:1").unwrap().as_deref(), Some("hunter2"));
+        assert!(db.secret_blob("conn:1").unwrap().unwrap().starts_with(ENVELOPE));
+        assert_eq!(vault.get("conn:1").unwrap().as_deref(), Some("hunter2"));
+    }
+
+    #[test]
+    fn asks_again_for_electron_secrets_it_cannot_read() {
+        let (_dir, db) = database();
+        db.save_secret_blob("conn:1", b"broken").unwrap();
+        let error = SecretVault::new(db.clone(), Box::new(WithElectron::default())).get("conn:1").unwrap_err();
+        assert_eq!(error.category, Category::SecureStorageFailure);
+        assert!(error.hint.unwrap().contains("password of this connection again"));
+        assert_eq!(db.secret_blob("conn:1").unwrap().unwrap(), b"broken", "it may be readable later");
     }
 }

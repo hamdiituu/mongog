@@ -202,9 +202,16 @@ export function connectionFailure(
   return text ? { text, detail: error.message } : { text: error.message };
 }
 
+export const UNREADABLE_SECRET = 'The saved password of this connection could not be read. Enter it again to connect.';
+
+export function isUnreadableSecret(error: unknown): error is AppError {
+  return typeof error === 'object' && error !== null && 'category' in error && error.category === 'SecureStorageFailure';
+}
+
 const FAILURE_TEXT: Partial<Record<ErrorCategory, string>> = {
   ServerSelection: 'No MongoDB server answered at this address. Check the host and port, that the server is running, and that a firewall or IP access list allows this computer.',
   Network: 'The network connection to the server failed. Check the host and port, and that the server is running.',
   Dns: 'The host name could not be found. Check its spelling in the connection URI.',
+  SecureStorageFailure: UNREADABLE_SECRET,
   Authentication: 'The server refused these credentials. Check the username, the password, and the authentication source under Advanced.',
 };

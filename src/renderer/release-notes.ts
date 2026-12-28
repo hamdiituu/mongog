@@ -19,10 +19,26 @@ export interface ReleaseNote {
  */
 export const RELEASE_NOTES = [
   {
+    version: '1.3.1',
+    releasedAt: '2026-12-28',
+    title: 'Saved passwords carry over from earlier versions',
+    summary: 'Passwords saved by the versions before 1.3.0 are read and stored again on the first connection, and the window no longer flashes white when it opens.',
+    sections: [
+      {
+        kind: 'fixed',
+        items: [
+          'Passwords saved by earlier versions work again without entering them. Your computer may ask once for permission to read them.',
+          'If a saved password cannot be read, its connection opens and asks for the password instead of showing a technical error.',
+          'The window opens in the colour of your theme instead of white.',
+        ],
+      },
+    ],
+  },
+  {
     version: '1.3.0',
     releasedAt: '2026-12-28',
     title: 'Rebuilt in Rust with a new interface',
-    summary: 'MongoG now runs on Tauri and a Rust backend instead of Electron, which makes the downloads several times smaller, and the interface has a new, consistent look. Saved connections, history and settings stay; saved passwords must be entered once more.',
+    summary: 'MongoG now runs on Tauri and a Rust backend instead of Electron, which makes the downloads several times smaller, and the interface has a new, consistent look. Saved connections, history and settings stay.',
     sections: [
       {
         kind: 'added',
@@ -42,7 +58,7 @@ export const RELEASE_NOTES = [
           'A failed connection explains in plain language what to check, with the details of the driver below.',
           'The welcome page opens example queries with one click.',
           'Cancelling a stuck script stops only that script and keeps the connection open.',
-          'Saved passwords use a new encrypted store. Enter each password once after the update.',
+          'Saved passwords use a new encrypted store.',
         ],
       },
       {

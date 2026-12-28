@@ -62,6 +62,7 @@ function installBridge(): void {
       switch (command) {
         case 'ipc': return page.backendCall(args.channel as string, args.payload);
         case 'close_window': return page.closeWindow();
+        case 'show_window': return undefined;
         case 'confirm': return window.confirm(args.message as string);
         case 'plugin:event|listen':
           listeners.set(next, { event: args.event as string, handler: args.handler as number });

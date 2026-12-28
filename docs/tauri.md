@@ -19,6 +19,9 @@ are built from it; the Electron code stays until the first one is confirmed.
   implement Explorer maintenance, Properties and index visibility. Properties
   shows `dbStats` with no collection, combined `$collStats` rows for collections,
   and the source and pipeline for views. Validator and view edits use `collMod`.
+- `src-tauri/src/vault.rs`: secrets under a key in the system credential store.
+  `vault/electron.rs` reads the ones saved by the Electron versions, which are
+  stored anew when their connection is opened.
 - `src-tauri/src/update.rs`: updates from the existing `/update` feed. Windows
   opens the website; macOS and RPM Linux download, check SHA-512 and install on
   restart. macOS also requires the signature of the running app.

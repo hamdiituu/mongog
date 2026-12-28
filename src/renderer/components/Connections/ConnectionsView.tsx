@@ -13,6 +13,8 @@ import {
   draftFromProfile,
   emptyConnectionDraft,
   connectionFailure,
+  isUnreadableSecret,
+  UNREADABLE_SECRET,
   splitCredentialsFromUri,
   type ConnectionFormDraft,
 } from './connection-draft.js';
@@ -44,6 +46,7 @@ export function ConnectionsView({ tab }: { tab: WorkspaceTab }) {
   const [message, setMessage] = useState<{ kind: 'error' | 'success' | 'warning'; text: string; detail?: string } | null>(null);
   const skipNextProfileSync = useRef(false);
   const selected = profiles.find((profile) => profile.id === tab.profileId);
+  const askPassword = useConnectionStore((state) => Boolean(selected && state.unreadableSecrets[selected.id]));
   const mode = tab.connectionMode ?? (selected ? 'edit' : 'list');
 
   useEffect(() => {
@@ -142,6 +145,8 @@ export function ConnectionsView({ tab }: { tab: WorkspaceTab }) {
       if (connected[profile.id]) await disconnect(profile.id);
       else await connect(profile.id);
     } catch (cause) {
+      // The form of this connection then asks for the password.
+      if (isUnreadableSecret(cause)) return;
       setMessage({ kind: 'error', text: errorMessage(cause) });
     }
   };
@@ -205,7 +210,8 @@ export function ConnectionsView({ tab }: { tab: WorkspaceTab }) {
               {(['basic', 'advanced'] as const).map((item) => <button key={item} onClick={() => setFormMode(item)} style={{ border: 0, borderBottom: `2px solid ${formMode === item ? c.accentText : 'transparent'}`, background: 'transparent', color: formMode === item ? c.text : c.textMuted, padding: '9px 13px', textTransform: 'capitalize', cursor: 'pointer' }}>{item}</button>)}
             </div>
 
-            {formMode === 'basic' ? <BasicForm form={form} groups={groups} update={update} onUri={handleUri} /> : <AdvancedForm form={form} update={update} />}
+            {askPassword && mode === 'edit' && <div role="alert" style={{ marginBottom: 16, border: '1px solid var(--color-warning-border)', background: 'var(--color-warning-surface)', color: c.warning, padding: 10, borderRadius: theme.radius, fontSize: 12, lineHeight: 1.5 }}>{UNREADABLE_SECRET}</div>}
+            {formMode === 'basic' ? <BasicForm key={askPassword ? selected?.id : undefined} askPassword={askPassword && mode === 'edit'} form={form} groups={groups} update={update} onUri={handleUri} /> : <AdvancedForm form={form} update={update} />}
 
             {message && <div role={message.kind === 'error' ? 'alert' : 'status'} style={{ marginTop: 14, border: `1px solid ${message.kind === 'error' ? 'var(--color-danger-border)' : message.kind === 'warning' ? 'var(--color-warning-border)' : 'var(--color-success-border)'}`, background: message.kind === 'error' ? c.dangerSurface : message.kind === 'warning' ? 'var(--color-warning-surface)' : 'var(--color-success-surface)', color: message.kind === 'error' ? c.danger : message.kind === 'warning' ? c.warning : 'var(--color-success-text)', padding: 10, borderRadius: theme.radius, fontSize: 12, lineHeight: 1.5, overflowWrap: 'anywhere' }}>
               {message.text}
@@ -224,7 +230,8 @@ export function ConnectionsView({ tab }: { tab: WorkspaceTab }) {
   );
 }
 
-function BasicForm({ form, groups, update, onUri }: {
+function BasicForm({ askPassword, form, groups, update, onUri }: {
+  askPassword: boolean;
   form: ConnectionFormDraft;
   groups: Array<{ id: string; name: string }>;
   update: <K extends keyof ConnectionFormDraft>(key: K, value: ConnectionFormDraft[K]) => void;
@@ -238,7 +245,7 @@ function BasicForm({ form, groups, update, onUri }: {
     <Field label="Connection URI" hint="Credentials pasted in a URI are moved to the secure fields below."><input style={input} value={form.uri} onChange={(event) => onUri(event.target.value)} spellCheck={false} /></Field>
     <div style={grid2}>
       <Field label="Username"><input autoComplete="off" style={input} value={form.username} onChange={(event) => update('username', event.target.value)} /></Field>
-      <Field label={form.secretMode === 'preserve' ? 'Password (stored credential preserved)' : 'Password'}><input autoComplete="new-password" type="password" style={input} value={form.password} placeholder={form.secretMode === 'preserve' ? 'Leave blank to preserve' : ''} onChange={(event) => { update('password', event.target.value); update('secretMode', 'replace'); }} /></Field>
+      <Field label={form.secretMode === 'preserve' && !askPassword ? 'Password (stored credential preserved)' : 'Password'}><input autoFocus={askPassword} autoComplete="new-password" type="password" style={input} value={form.password} placeholder={askPassword ? 'Enter the password again' : form.secretMode === 'preserve' ? 'Leave blank to preserve' : ''} onChange={(event) => { update('password', event.target.value); update('secretMode', 'replace'); }} /></Field>
     </div>
     {form.secretMode === 'preserve' && <button style={linkButton} onClick={() => { update('username', ''); update('password', ''); update('secretMode', 'clear'); }}>Remove stored credentials</button>}
     {form.secretMode === 'clear' && <button style={linkButton} onClick={() => update('secretMode', 'preserve')}>Keep stored credentials instead</button>}

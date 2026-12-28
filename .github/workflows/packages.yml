@@ -14,6 +14,7 @@ on:
       - 'src-tauri/Cargo.lock'
       - 'src-tauri/src/shell.rs'
       - 'src-tauri/src/update/installer.rs'
+      - 'src-tauri/src/vault/electron.rs'
   workflow_dispatch:
 
 permissions:
@@ -93,6 +94,25 @@ jobs:
           sudo rpm --install --nodeps src-tauri/target/release/bundle/rpm/*.rpm
           xvfb-run -a node scripts/smoke-tauri.mjs --executable /usr/bin/mongog
 
+      - name: Read a password saved by Electron
+        timeout-minutes: 15
+        env:
+          MONGOG_ELECTRON_DATA: ${{ runner.temp }}/electron-data
+        run: |
+          mkdir -p "$MONGOG_ELECTRON_DATA"
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            # Neither program is signed, so the key must be open to all of them.
+            security create-keychain -p ci "$RUNNER_TEMP/ci.keychain"
+            security default-keychain -s "$RUNNER_TEMP/ci.keychain"
+            security unlock-keychain -p ci "$RUNNER_TEMP/ci.keychain"
+            security add-generic-password -a MongoG -s 'MongoG Safe Storage' -w "$(openssl rand -base64 16)" -A "$RUNNER_TEMP/ci.keychain"
+          fi
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            xvfb-run -a npx electron --no-sandbox scripts/write-electron-secret.cjs
+          else
+            npx electron scripts/write-electron-secret.cjs
+          fi
+          cd src-tauri && cargo test --release --lib electron_wrote_here -- --ignored
       - name: Build the backend for the E2E specs
         if: matrix.platform != 'linux' && matrix.runner != 'macos-15-intel'
         working-directory: src-tauri
