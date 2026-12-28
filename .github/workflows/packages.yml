@@ -104,6 +104,7 @@ jobs:
             # Neither program is signed, so the key must be open to all of them.
             security create-keychain -p ci "$RUNNER_TEMP/ci.keychain"
             security default-keychain -s "$RUNNER_TEMP/ci.keychain"
+            security list-keychains -d user -s "$RUNNER_TEMP/ci.keychain"
             security unlock-keychain -p ci "$RUNNER_TEMP/ci.keychain"
             security add-generic-password -a MongoG -s 'MongoG Safe Storage' -w "$(openssl rand -base64 16)" -A "$RUNNER_TEMP/ci.keychain"
           fi
@@ -112,7 +113,8 @@ jobs:
           else
             npx electron scripts/write-electron-secret.cjs
           fi
-          cd src-tauri && cargo test --release --lib electron_wrote_here -- --ignored
+          if [[ "$RUNNER_OS" == macOS ]]; then security dump-keychain | grep -A20 'Safe Storage' | grep 'acct\|svce\|keychain:' || true; fi
+          cd src-tauri && cargo test --release --features tauri/custom-protocol --lib electron_wrote_here -- --ignored
       - name: Build the backend for the E2E specs
         if: matrix.platform != 'linux' && matrix.runner != 'macos-15-intel'
         working-directory: src-tauri

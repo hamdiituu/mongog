@@ -40,9 +40,13 @@ fn open_cbc(password: &[u8], iterations: u32, sealed: &[u8]) -> Result<Vec<u8>, 
 
 #[cfg(target_os = "macos")]
 fn open(_: &Path, sealed: &[u8]) -> Result<Vec<u8>, String> {
+    use security_framework::passwords::{PasswordOptions, generic_password};
+
     let sealed = sealed.strip_prefix(b"v10").ok_or("its format is unknown")?;
-    let entry = keyring::Entry::new(KEY_SERVICE, "MongoG").map_err(|error| error.to_string())?;
-    open_cbc(&entry.get_secret().map_err(|error| error.to_string())?, 1003, sealed)
+    // Chromium searches all keychains of the user, not only the default one.
+    let password = generic_password(PasswordOptions::new_generic_password(KEY_SERVICE, "MongoG"))
+        .map_err(|error| error.to_string())?;
+    open_cbc(&password, 1003, sealed)
 }
 
 /// Electron used this command, so only it may read these entries without a question.

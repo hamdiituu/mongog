@@ -19,11 +19,28 @@ export interface ReleaseNote {
  */
 export const RELEASE_NOTES = [
   {
-    version: '1.3.1',
+    version: '1.4.0',
     releasedAt: '2026-12-28',
-    title: 'Saved passwords carry over from earlier versions',
-    summary: 'Passwords saved by the versions before 1.3.0 are read and stored again on the first connection, and the window no longer flashes white when it opens.',
+    title: 'Paste mongosh commands and explore results as table, tree or JSON',
+    summary: 'Scripts accept the collection syntax of mongosh, results have three views with tools to copy, filter and arrange them, and passwords saved by the versions before 1.3.0 carry over.',
     sections: [
+      {
+        kind: 'added',
+        items: [
+          'Scripts accept db.getCollection("name"), db.name and common mongosh helpers, and suggest collection names after "db.".',
+          'Cmd/Ctrl+Shift+Enter runs only the statement at the cursor.',
+          'Results have Table, Tree and JSON views. Tree and JSON can be searched.',
+          'Copy a cell, field, path or document, or copy selected rows as JSON, CSV or tab separated text.',
+          'Columns can be hidden, fitted, reordered and reset, and embedded objects expand into columns.',
+          'Documents can be filtered by the value of a cell, and the applied criteria open as a query.',
+        ],
+      },
+      {
+        kind: 'improved',
+        items: [
+          'Read-only connections accept only commands known to read. A command that is not on the list is refused even if it only reads.',
+        ],
+      },
       {
         kind: 'fixed',
         items: [
