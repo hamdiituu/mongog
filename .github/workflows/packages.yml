@@ -111,10 +111,11 @@ jobs:
             security list-keychains -d user -s "$KEYCHAIN"
             security unlock-keychain -p ci "$KEYCHAIN"
             security add-generic-password -a 'MongoG Key' -s 'MongoG Safe Storage' -w "$(openssl rand -base64 16)" -A "$KEYCHAIN"
-            codesign --force --sign - "$TEST"
             PARTITIONS=apple-tool:,apple:,unsigned:
             npx electron --version
             for program in "$TEST" node_modules/electron/dist/Electron.app; do
+              # Electron for Intel comes without any signature.
+              codesign --force --deep --sign - "$program"
               PARTITIONS+=",cdhash:$(codesign -dvvv "$program" 2>&1 | sed -n 's/^CDHash=//p')"
             done
             security set-generic-password-partition-list -s 'MongoG Safe Storage' -S "$PARTITIONS" -k ci "$KEYCHAIN" > /dev/null
