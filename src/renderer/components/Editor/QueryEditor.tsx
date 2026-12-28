@@ -10,8 +10,9 @@ import { useSettingsStore } from '../../stores/settings.js';
 import { orderCatalogEntries } from '../../catalog-order.js';
 import { getMonacoTheme } from '../../theme.js';
 import { SavedActions } from '../Saved/SavedActions.js';
+import { parseScript, statementAtOffset } from '../../../features/script-analysis/index.js';
 import { cancelQueryExecution } from '../../query-cancellation.js';
-import { RUN_SHORTCUT } from '../../keyboard-shortcut.js';
+import { RUN_SHORTCUT, RUN_STATEMENT_SHORTCUT } from '../../keyboard-shortcut.js';
 import { confirmAction } from '../../confirm-action.js';
 
 const s: Record<string, React.CSSProperties> = {
@@ -33,6 +34,7 @@ const s: Record<string, React.CSSProperties> = {
 
 const DEFAULT_CODE = `// Select a connection, then run with Cmd/Ctrl+Enter.
 // If text is selected, only the selection is executed.
+// Cmd/Ctrl+Shift+Enter runs only the statement at the cursor.
 // Database calls wait automatically; await is optional.
 const coll = db.collection("mycollection");
 coll.find({}).limit(5);
@@ -49,7 +51,7 @@ export function QueryEditor({
 }) {
   const editorHost = useRef<HTMLDivElement>(null);
   const editorRef = useRef<Monaco.editor.IStandaloneCodeEditor | null>(null);
-  const runRef = useRef<() => Promise<void>>(async () => undefined);
+  const runRef = useRef<(statementOnly?: boolean) => Promise<void>>(async () => undefined);
   const cancelRef = useRef<() => Promise<void>>(async () => undefined);
 
   // Select only this tab: hidden editors stay mounted and must not re-render
@@ -106,17 +108,25 @@ export function QueryEditor({
     editorRef.current?.focus();
   }, [active]);
 
-  const handleRun = useCallback(async () => {
+  const handleRun = useCallback(async (statementOnly = false) => {
     if (!activeTab || !querySurfaceActive || !selectedConnId || !selectedIsConnected) return;
     const editor = editorRef.current;
     const model = editor?.getModel();
     if (!editor || !model) return;
 
     const selection = editor.getSelection();
-    const hasSelection = selection !== null && !selection.isEmpty();
-    const source = hasSelection && selection
-      ? model.getValueInRange(selection)
-      : model.getValue();
+    let source = model.getValue();
+    let sourceOffset = { line: 0, column: 0 };
+    if (statementOnly) {
+      const position = editor.getPosition();
+      const statement = position && statementAtOffset(parseScript(source), model.getOffsetAt(position));
+      if (!statement) return;
+      source = statement.text;
+      sourceOffset = { line: statement.range.startLine - 1, column: statement.range.startCol - 1 };
+    } else if (selection && !selection.isEmpty()) {
+      source = model.getValueInRange(selection);
+      sourceOffset = { line: selection.startLineNumber - 1, column: selection.startColumn - 1 };
+    }
     if (!source.trim()) return;
 
     const tabId = activeTab.id;
@@ -138,9 +148,6 @@ export function QueryEditor({
     prepareExecution(tabId, selectedConnId, runId);
     const profile = profiles.find((candidate) => candidate.id === selectedConnId);
     const database = activeTab.database ?? profile?.defaultDatabase ?? 'admin';
-    const sourceOffset = hasSelection && selection
-      ? { line: selection.startLineNumber - 1, column: selection.startColumn - 1 }
-      : { line: 0, column: 0 };
 
     try {
       const response = await window.mongog.query.execute({
@@ -208,6 +215,10 @@ export function QueryEditor({
       editor.addCommand(
         monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter,
         () => void runRef.current(),
+      );
+      editor.addCommand(
+        monaco.KeyMod.CtrlCmd | monaco.KeyMod.Shift | monaco.KeyCode.Enter,
+        () => void runRef.current(true),
       );
       editor.addCommand(monaco.KeyCode.Escape, () => void cancelRef.current());
       editor.onDidChangeModelContent(() => {
@@ -397,6 +408,14 @@ export function QueryEditor({
           title="Runs the current selection, or the full editor when there is no selection"
         >
           {'Run '}<kbd>{RUN_SHORTCUT}</kbd>
+        </button>
+        <button
+          className="btn"
+          onClick={() => void handleRun(true)}
+          disabled={!selectedIsConnected || isBusy}
+          title="Runs only the statement at the cursor"
+        >
+          {'Statement '}<kbd>{RUN_STATEMENT_SHORTCUT}</kbd>
         </button>
         {isBusy && (
           <button className="btn" onClick={() => void handleCancel()}>Cancel (Esc)</button>

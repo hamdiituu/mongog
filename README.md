@@ -15,7 +15,7 @@ Production-grade, cross-platform MongoDB desktop IDE.
 Electron 43 · Forge 7.11 + Vite 7 (experimental plugin — ADR-0001) · React 19 ·
 TypeScript strict ~5.9 · official `mongodb` driver 7.5 (real driver objects in
 the script sandbox — no Mongoose, no per-method IPC) · Monaco 0.56 ·
-better-sqlite3 · zod 4 · Zustand · TanStack Table/Virtual · Vitest ·
+better-sqlite3 · zod 4 · Zustand · TanStack Virtual · Vitest ·
 mongodb-memory-server · Playwright `_electron`.
 
 ## Architecture in one paragraph

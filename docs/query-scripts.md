@@ -31,6 +31,13 @@ synchronous value. Array `map`, `forEach`, `filter`, `reduce`, `find`, `some`,
 this script's VM; host application array prototypes and driver objects are not
 modified.
 
+## Running one statement
+
+`Cmd/Ctrl+Enter` runs the selection or the whole editor.
+`Cmd/Ctrl+Shift+Enter`, or **Statement** in the toolbar, runs only the
+top-level statement at the cursor. Variables declared in other statements are
+not available to it.
+
 ## Pasting mongosh queries
 
 Both desktop engines accept the following forms in Query and Trusted Script

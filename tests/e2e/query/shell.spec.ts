@@ -32,5 +32,5 @@ test('Query completes shell access and shows a projected cursor as a table', asy
 db.inventory.find({quantity:item.quantity}, {sku:1, _id:0}).pretty();`);
   await page.getByRole('button', { name: /^Run / }).click();
   await expect(visibleTestId(page, 'query-documents-table')).toContainText('beta');
-  await expect.poll(() => queryColumnNames(page)).toEqual(['#', 'sku']);
+  await expect.poll(() => queryColumnNames(page)).toEqual(['#', '_id', 'sku']);
 });

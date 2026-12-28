@@ -15,21 +15,6 @@ export interface FormattedBsonTableField {
   notSet: boolean;
 }
 
-export function resolveBsonTableField(
-  document: Record<string, unknown> | null,
-  column: string,
-  fieldsKnown = document !== null,
-): BsonTableField {
-  if (!fieldsKnown || document === null) {
-    return {
-      kind: 'unavailable',
-      value: document === null ? null : document[column],
-    };
-  }
-  if (!Object.hasOwn(document, column)) return { kind: 'not-set', value: undefined };
-  return { kind: 'set', value: document[column] };
-}
-
 export function formatBsonTableField(
   field: BsonTableField,
   mode: BsonDisplayMode,
