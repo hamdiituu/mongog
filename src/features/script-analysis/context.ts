@@ -16,7 +16,7 @@ export type DocumentContextKind =
   | 'unknown';
 
 export type CompletionContext =
-  | { kind: 'collection-name' }
+  | { kind: 'collection-name'; member?: boolean }
   | { kind: 'database-name' }
   | {
       kind: 'document-key';
@@ -46,6 +46,13 @@ export type CompletionContext =
 const METHOD_ARG_KINDS: Record<string, Record<number, DocumentContextKind>> = {
   find: { 0: 'filter', 1: 'options' },
   findOne: { 0: 'filter', 1: 'options' },
+  count: { 0: 'filter', 1: 'options' },
+  distinct: { 1: 'filter', 2: 'options' },
+  insert: { 0: 'document', 1: 'options' },
+  save: { 0: 'document', 1: 'options' },
+  update: { 0: 'filter', 1: 'update', 2: 'options' },
+  remove: { 0: 'filter', 1: 'options' },
+  projection: { 0: 'projection' },
   countDocuments: { 0: 'filter', 1: 'options' },
   deleteOne: { 0: 'filter', 1: 'options' },
   deleteMany: { 0: 'filter', 1: 'options' },
@@ -89,13 +96,19 @@ export function detectCompletionContext(
   const node = findDeepestNode(sf, sf, offset);
   if (!node) return { kind: 'identifier' };
 
+  const access = ts.isIdentifier(node) ? node.parent : node;
+  if (ts.isPropertyAccessExpression(access) && ts.isIdentifier(access.expression) &&
+      access.expression.text === 'db' && offset > access.expression.end) {
+    return { kind: 'collection-name', member: true };
+  }
+
   // --- String-literal positions: collection / database names -------------
   if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
     const parent = node.parent;
     if (parent && ts.isCallExpression(parent)) {
       const callee = calleeName(parent);
       if (callee === 'collection' || callee === 'getCollection') return { kind: 'collection-name' };
-      if (callee === 'use') return { kind: 'database-name' };
+      if (callee === 'use' || callee === 'getSiblingDB') return { kind: 'database-name' };
       if (callee === 'db' && receiverText(parent).endsWith('client')) return { kind: 'database-name' };
     }
     if (node.text.startsWith('$') && !node.text.startsWith('$$')) {
@@ -116,7 +129,7 @@ export function detectCompletionContext(
   const callCtx = enclosingDataCall(objectLiteral);
   if (!callCtx) return { kind: 'identifier' };
 
-  // Aggregation stage: object literal is a DIRECT element of the pipeline array.
+  // The stage itself, not an object nested inside a stage.
   if (callCtx.docKind === 'pipeline' && isDirectStageObject(objectLiteral, callCtx)) {
     return { kind: 'aggregation-stage', ...(callCtx.collection ? { collection: callCtx.collection } : {}) };
   }
@@ -252,23 +265,17 @@ function enclosingDataCall(objectLiteral: ts.ObjectLiteralExpression): DataCallC
       if (method && method in METHOD_ARG_KINDS) {
         const argIndex = parent.arguments.findIndex((a) => containsNode(a, objectLiteral));
         if (argIndex >= 0) {
+          const collection = collectionOfCall(parent);
+          const shellFind = collection?.shell && (method === 'find' || method === 'findOne');
+          const stages = method === 'aggregate' && collection?.shell && !ts.isArrayLiteralExpression(parent.arguments[0]!);
           const kinds = METHOD_ARG_KINDS[method]!;
-          const docKind: DocumentContextKind = kinds[argIndex] ?? 'unknown';
-          // A pipeline array encountered while climbing overrides arg-kind
-          // only for the stage objects themselves (handled by caller).
-          if (docKind === 'pipeline' && pipelineArray) {
-            return {
-              docKind,
-              method,
-              collection: collectionOfCall(parent),
-              pipelineArray,
-              argumentRoot: parent.arguments[argIndex]!,
-            };
-          }
+          const docKind = stages ? 'pipeline' : shellFind && argIndex === 1 ? 'projection'
+            : shellFind && argIndex === 2 ? 'options' : kinds[argIndex] ?? 'unknown';
           return {
             docKind,
             method,
-            collection: collectionOfCall(parent),
+            collection: collection?.name,
+            pipelineArray,
             argumentRoot: parent.arguments[argIndex]!,
           };
         }
@@ -279,11 +286,12 @@ function enclosingDataCall(objectLiteral: ts.ObjectLiteralExpression): DataCallC
   return null;
 }
 
-/** Stage objects are direct elements of the aggregate() pipeline array. */
+/** Stages may be array elements or separate arguments. */
 function isDirectStageObject(
   objectLiteral: ts.ObjectLiteralExpression,
   ctx: DataCallContext,
 ): boolean {
+  if (ctx.argumentRoot === objectLiteral) return true;
   return Boolean(
     ctx.pipelineArray &&
       ctx.pipelineArray.elements.some(
@@ -373,7 +381,7 @@ function pipelineCollectionForNode(node: ts.Node): string | undefined {
       const method = calleeName(parent);
       if (method === 'aggregate' || method === 'watch') {
         const pipeline = parent.arguments[0];
-        if (pipeline && containsNode(pipeline, node)) return collectionOfCall(parent);
+        if (pipeline && containsNode(pipeline, node)) return collectionOfCall(parent)?.name;
       }
     }
     current = parent;
@@ -382,7 +390,12 @@ function pipelineCollectionForNode(node: ts.Node): string | undefined {
 }
 
 /** Resolve direct/chained collection calls and local aliases through the AST. */
-function collectionOfCall(call: ts.CallExpression): string | undefined {
+interface CollectionReference {
+  name: string;
+  shell: boolean;
+}
+
+function collectionOfCall(call: ts.CallExpression): CollectionReference | undefined {
   const expression = ts.isPropertyAccessExpression(call.expression)
     ? call.expression.expression
     : undefined;
@@ -396,7 +409,7 @@ function collectionOfExpression(
   before: number,
   resolving: Set<string>,
   depth: number,
-): string | undefined {
+): CollectionReference | undefined {
   if (depth > 12) return undefined;
   if (ts.isParenthesizedExpression(expression) || ts.isAwaitExpression(expression)) {
     return collectionOfExpression(expression.expression, sourceFile, before, resolving, depth + 1);
@@ -407,7 +420,7 @@ function collectionOfExpression(
       if (method === 'collection' || method === 'getCollection') {
         const name = expression.arguments[0];
         return name && (ts.isStringLiteral(name) || ts.isNoSubstitutionTemplateLiteral(name))
-          ? name.text
+          ? { name: name.text, shell: method === 'getCollection' }
           : undefined;
       }
       return collectionOfExpression(
@@ -420,8 +433,17 @@ function collectionOfExpression(
     }
     return undefined;
   }
-  if (ts.isPropertyAccessExpression(expression)) {
-    return collectionOfExpression(expression.expression, sourceFile, before, resolving, depth + 1);
+  if (ts.isPropertyAccessExpression(expression) || ts.isElementAccessExpression(expression)) {
+    const member = ts.isPropertyAccessExpression(expression) ? expression.name.text
+      : ts.isStringLiteralLike(expression.argumentExpression) ? expression.argumentExpression.text : undefined;
+    if (!member) return undefined;
+    const base = expression.expression;
+    if ((ts.isIdentifier(base) && base.text === 'db') ||
+        (ts.isCallExpression(base) && ['getSiblingDB', 'use'].includes(calleeName(base) ?? ''))) {
+      return { name: member, shell: true };
+    }
+    const prefix = collectionOfExpression(base, sourceFile, before, resolving, depth + 1);
+    return prefix?.shell ? { name: `${prefix.name}.${member}`, shell: true } : undefined;
   }
   if (ts.isIdentifier(expression)) {
     if (resolving.has(expression.text)) return undefined;
@@ -485,7 +507,7 @@ function findDeepestNode(sf: ts.SourceFile, root: ts.Node, pos: number): ts.Node
   let result: ts.Node = root;
   const visit = (n: ts.Node): void => {
     ts.forEachChild(n, (child) => {
-      if (pos >= child.getStart(sf) && pos <= child.getEnd()) {
+      if (child.kind !== ts.SyntaxKind.EndOfFileToken && pos >= child.getStart(sf) && pos <= child.getEnd()) {
         result = child;
         visit(child);
       }

@@ -22,6 +22,7 @@ export interface SemanticSuggestion {
 export interface SemanticCompletionData {
   databaseNames?: string[];
   collectionNames?: string[];
+  dbMembers?: string[];
   fields?: SchemaFieldInfo[];
 }
 
@@ -98,6 +99,17 @@ const AGGREGATION_STAGES = [
   ['$merge', '$merge: { into: "${1:collection}" }', 'merge results into a collection'],
 ] as const;
 
+const SHELL_DB_MEMBERS = new Set([
+  'getCollection', 'getSiblingDB', 'getName', 'getCollectionNames', 'getCollectionInfos',
+  'runCommand', 'adminCommand', 'then', 'client', 'scope', 's',
+]);
+
+function collectionMember(name: string, dbMembers?: string[]): string {
+  if (/^[$\p{ID_Start}][$\u200c\u200d\p{ID_Continue}]*$/u.test(name) &&
+      !SHELL_DB_MEMBERS.has(name) && !(name in Object.prototype) && !dbMembers?.includes(name)) return name;
+  return `getCollection(${JSON.stringify(name)})`;
+}
+
 export function buildSemanticSuggestions(
   context: CompletionContext,
   data: SemanticCompletionData,
@@ -114,7 +126,7 @@ export function buildSemanticSuggestions(
     case 'collection-name':
       return uniqueNames(data.collectionNames).map((name, index) => ({
         label: name,
-        insertText: name,
+        insertText: context.member ? collectionMember(name, data.dbMembers) : name,
         kind: 'collection',
         detail: 'collection',
         sortText: `a-${index.toString().padStart(6, '0')}`,

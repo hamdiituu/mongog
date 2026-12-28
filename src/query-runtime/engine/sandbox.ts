@@ -16,6 +16,7 @@ import { serializeToEjson } from '../../shared/ejson/index.js';
 import { appError } from '../../shared/errors/index.js';
 import { createAutoAwaitRuntime, type AutoAwaitHooks } from './auto-await.js';
 import { hardenFunctionConstructors } from './realm-hardening.js';
+import { shellDatabase } from './shell.js';
 import { createReadOnlyDriverGuard } from './read-only-guard.js';
 
 export interface SandboxOptions {
@@ -95,9 +96,6 @@ const shellUuid = shellFactory(bson.UUID, (value?: unknown) => (
 ));
 
 export function createSandbox(options: SandboxOptions): SandboxHandle {
-  type ShellCompatibleDb = mongodb.Db & {
-    getSiblingDB(databaseName: string): ShellCompatibleDb;
-  };
   hardenFunctionConstructors();
   const guarded = options.readOnly ? createReadOnlyDriverGuard(options.client) : null;
   const sandboxClient = guarded?.client ?? options.client;
@@ -105,23 +103,7 @@ export function createSandbox(options: SandboxOptions): SandboxHandle {
   const dbOptions: mongodb.DbOptions | undefined = options.operationTimeoutMS === undefined
     ? undefined
     : { timeoutMS: options.operationTimeoutMS };
-  const shellDb = (databaseName: string): ShellCompatibleDb => {
-    const value = sandboxClient.db(databaseName, dbOptions) as ShellCompatibleDb;
-    if (!Object.hasOwn(value, 'getSiblingDB')) {
-      Object.defineProperty(value, 'getSiblingDB', {
-        configurable: false,
-        enumerable: false,
-        writable: false,
-        value: (name: string) => {
-          if (typeof name !== 'string' || name.length === 0) {
-            throw new Error('getSiblingDB(databaseName: string) requires a non-empty string.');
-          }
-          return shellDb(name);
-        },
-      });
-    }
-    return value;
-  };
+  const shellDb = (name: string): mongodb.Db => shellDatabase(sandboxClient.db(name, dbOptions), shellDb);
   let currentDb = shellDb(options.database);
   let consoleCount = 0;
   const consoleLimit = options.consoleEntryLimit ?? 1000;
@@ -143,7 +125,10 @@ export function createSandbox(options: SandboxOptions): SandboxHandle {
     options.onConsole({
       level,
       statementIndex: options.currentStatementIndex(),
-      args: values.map((v) => serializeToEjson(v, CONSOLE_ARG_PREVIEW_BYTES)),
+      args: values.map((v) => serializeToEjson(
+        v instanceof mongodb.Db ? v.databaseName : v instanceof mongodb.Collection ? v.namespace : v,
+        CONSOLE_ARG_PREVIEW_BYTES,
+      )),
     });
   };
 

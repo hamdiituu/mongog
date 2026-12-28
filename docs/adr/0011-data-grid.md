@@ -6,3 +6,4 @@
 - Decision: **TanStack Table v8 + TanStack Virtual** (headless, MIT). AG Grid Community rejected: clipboard, range selection, tree data and server-side row model are ALL Enterprise-licensed — exactly MongoG's core needs (verified on the official licensing page). Glide rejected: canvas rendering complicates nested expansion and custom BSON cell UX. Nested expansion is our own flattening layer (dot-path rows + expansion state).
 - Consequences: full license freedom; full rendering control; more code than a batteries-included grid (accepted).
 - Risks: DOM limits at extreme cell counts. Revisit: >50k visible cells → Glide evaluation for a dedicated "large results" mode only.
+- Update 2026-12-28: Documents and Query results now share one plain table (`Results/DocumentsTable.tsx`) with its own column layout, so TanStack Table was removed. TanStack Virtual stays.

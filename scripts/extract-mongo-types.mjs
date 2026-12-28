@@ -152,8 +152,42 @@ const globals = `
 declare const mongodb: typeof import('mongodb');
 declare const bson: typeof import('bson');
 declare const client: import('mongodb').MongoClient;
+type MongoGDocument = import('mongodb').Document;
+interface MongoGShellCursor {
+  pretty(): this;
+  itcount(): Promise<number>;
+}
+interface MongoGShellFindCursor extends MongoGShellCursor {
+  count(applySkipLimit?: boolean): Promise<number>;
+  size(): Promise<number>;
+  projection(fields: MongoGDocument): this;
+}
+type MongoGFind = import('mongodb').FindCursor<MongoGDocument> & MongoGShellFindCursor;
+type MongoGAggregation = import('mongodb').AggregationCursor<MongoGDocument> & MongoGShellCursor;
+type MongoGShellCollection = Omit<import('mongodb').Collection, 'find' | 'findOne' | 'aggregate'> & {
+  [suffix: string]: MongoGShellCollection;
+  find(filter?: MongoGDocument, projection?: MongoGDocument | null, options?: MongoGDocument): MongoGFind;
+  findOne(filter?: MongoGDocument, projection?: MongoGDocument | null, options?: MongoGDocument): Promise<MongoGDocument | null>;
+  aggregate(pipeline?: MongoGDocument[], options?: MongoGDocument): MongoGAggregation;
+  aggregate(...stages: MongoGDocument[]): MongoGAggregation;
+  insert(doc: MongoGDocument | MongoGDocument[], options?: MongoGDocument): Promise<MongoGDocument>;
+  update(filter: MongoGDocument, update: MongoGDocument | MongoGDocument[], options?: MongoGDocument): Promise<MongoGDocument>;
+  remove(filter: MongoGDocument, options?: boolean | MongoGDocument): Promise<import('mongodb').DeleteResult>;
+  save(doc: MongoGDocument, options?: MongoGDocument): Promise<MongoGDocument>;
+  findAndModify(spec: MongoGDocument): Promise<MongoGDocument | null>;
+  getIndexes(): Promise<MongoGDocument[]>;
+  stats(options?: number | MongoGDocument): Promise<MongoGDocument>;
+  renameCollection(target: string, dropTarget?: boolean): Promise<MongoGDocument>;
+};
 type MongoGShellDb = import('mongodb').Db & {
+  [collection: string]: MongoGShellCollection;
+  getCollection(name: string): MongoGShellCollection;
   getSiblingDB(databaseName: string): MongoGShellDb;
+  getName(): string;
+  getCollectionNames(): Promise<string[]>;
+  getCollectionInfos(filter?: MongoGDocument, options?: MongoGDocument): Promise<MongoGDocument[]>;
+  runCommand(command: string | MongoGDocument, options?: MongoGDocument): Promise<MongoGDocument>;
+  adminCommand(command: string | MongoGDocument): Promise<MongoGDocument>;
 };
 declare let db: MongoGShellDb;
 declare function use(databaseName: string): MongoGShellDb;
@@ -188,6 +222,7 @@ const manifest = {
   generatedAt: new Date().toISOString(),
   files: [...files.entries()].map(([p, content]) => ({ path: p, content })),
   globals,
+  dbMembers: Object.getOwnPropertyNames(require('mongodb').Db.prototype),
 };
 
 fs.mkdirSync(path.dirname(OUT), { recursive: true });

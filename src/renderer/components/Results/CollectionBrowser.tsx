@@ -47,6 +47,9 @@ import { CriteriaPanel } from './CriteriaPanel.js';
 import { BulkEditorPanel, DocumentEditorPanel } from './DocumentEditors.js';
 import { DocumentsStatusBar } from './DocumentsStatusBar.js';
 import { DocumentsTable } from './DocumentsTable.js';
+import { documentsQuery, mergeCellFilter } from './document-query.js';
+import type { PageView } from './PageInspector.js';
+import type { CellFilter } from './TableActions.js';
 import { s } from './collection-view-styles.js';
 import { pageNumberOf, skipForPageNumber, totalPagesOf } from './document-paging.js';
 import {
@@ -125,6 +128,7 @@ export function CollectionBrowser({ tab }: { tab: WorkspaceTab }) {
   const [moreMenu, setMoreMenu] = useState<{ x: number; y: number } | null>(null);
   const [exportBusy, setExportBusy] = useState(false);
   const [help, setHelp] = useState({ open: false, examplesOpen: false });
+  const [view, setView] = useState<PageView>('Table');
 
   const closeDocumentEditor = () => {
     setSelected(null);
@@ -330,6 +334,29 @@ export function CollectionBrowser({ tab }: { tab: WorkspaceTab }) {
     } catch (caught) {
       const message = caught instanceof Error ? caught.message : String(caught);
       setCriteriaErrors((current) => ({ ...current, sort: message }));
+    }
+  };
+
+  /** Like header sorting: applied at once, without applying a pending draft. */
+  const filterByCell: CellFilter = (path, operator, value) => {
+    if (bulkEditor) return;
+    try {
+      const filter = mergeCellFilter(criteria.filter, path, operator, value);
+      updateTab(tab.id, {
+        documentsState: {
+          draft: {
+            ...draft,
+            filter: normalizedDraft.filter === criteria.filter
+              ? filter
+              : mergeCellFilter(normalizedDraft.filter, path, operator, value),
+          },
+          applied: { ...criteria, filter },
+        },
+        ...savedItemDirty,
+      });
+      setCriteriaErrors((current) => ({ ...current, filter: null }));
+    } catch (caught) {
+      setCriteriaErrors((current) => ({ ...current, filter: errorMessage(caught) }));
     }
   };
 
@@ -835,6 +862,18 @@ export function CollectionBrowser({ tab }: { tab: WorkspaceTab }) {
                 }),
               },
               {
+                label: 'Open as Query',
+                disabled: busy,
+                onSelect: () => {
+                  useWorkspaceStore.getState().openQuery({
+                    connectionId,
+                    database,
+                    title: `${database}.${collection} query`,
+                    editorContent: documentsQuery(collection, criteria, effectivePageSize),
+                  });
+                },
+              },
+              {
                 label: 'Open in SQL',
                 disabled: busy,
                 onSelect: () => {
@@ -927,9 +966,25 @@ export function CollectionBrowser({ tab }: { tab: WorkspaceTab }) {
           <div style={s.empty}>No documents found</div>
         ) : (
           <DocumentsTable
-            connectionId={connectionId}
-            database={database}
-            collection={collection}
+            browser={{
+              connectionId,
+              database,
+              collection,
+              sortIndicators: sortIndicatorByColumn,
+              columnFilters,
+              columnFilterErrors,
+              appliedFilter: criteria.filter,
+              onSortColumn: applyColumnSort,
+              onMoveColumn: moveColumn,
+              onReset: () => updateTab(tab.id, {
+                documentsColumnOrder: undefined,
+                documentsColumnOrderManual: false,
+              }),
+              onColumnFilterChange: updateColumnFilter,
+              onApplyFilters: applyCriteria,
+              onClearFilters: criteria.filter.trim() === EMPTY_FILTER ? undefined : clearCriteria,
+              onCellFilter: filterByCell,
+            }}
             columns={columns}
             rows={rows}
             loading={loading}
@@ -937,17 +992,15 @@ export function CollectionBrowser({ tab }: { tab: WorkspaceTab }) {
             openRowKey={selected?.key ?? null}
             selectedRowKeys={selectedRowKeys}
             selectionDisabled={busy || !!bulkEditor}
-            sortIndicators={sortIndicatorByColumn}
-            columnFilters={columnFilters}
-            columnFilterErrors={columnFilterErrors}
             onOpenRow={(row) => void selectRow(row)}
             onToggleRow={toggleRowSelection}
             onToggleAllRows={toggleAllRows}
-            onSortColumn={applyColumnSort}
-            onMoveColumn={moveColumn}
-            onColumnFilterChange={updateColumnFilter}
-            onApplyFilters={applyCriteria}
-            onClearFilters={criteria.filter.trim() === EMPTY_FILTER ? undefined : clearCriteria}
+            fetchFull={(envelope) => fetchFullEnvelope(
+              envelope,
+              'The complete document is too large and is no longer retained. Refresh to try again.',
+            )}
+            view={view}
+            onView={setView}
           />
         )}
         {fetchState && (
