@@ -16,7 +16,7 @@ use crate::error::{AppError, Result};
 use crate::expression::Expressions;
 
 const PREVIEW_ROWS: usize = 100;
-const DELIMITERS: [u8; 4] = [b',', b';', b'\t', b'|'];
+const DELIMITERS: [u8; 4] = *b",;\t|";
 
 /// Where to read rows from. Paths stay in the backend.
 #[derive(Debug, Clone)]

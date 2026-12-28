@@ -60,6 +60,8 @@ Windows/Linux. If `electron-forge start` fails with `Could not check npm
 version "undefined"` (known Forge env quirk), run once:
 `touch ~/.skip-forge-system-check` (Forge's own escape hatch).
 
+The Tauri + Rust version of the app is described in [`docs/tauri.md`](docs/tauri.md).
+
 ## Test
 
 ```bash
