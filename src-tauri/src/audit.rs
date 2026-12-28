@@ -31,6 +31,19 @@ pub struct AuditContext {
     pub detail: Option<Value>,
 }
 
+impl AuditContext {
+    pub fn new(category: &'static str, action: &'static str, class: &'static str, summary: impl Into<String>) -> Self {
+        // What the interface does by itself is of the class "background" too.
+        let origin = if class == "background" { "background" } else { "user" };
+        Self { category, action, origin, operation_class: class, summary: summary.into(), ..Default::default() }
+    }
+
+    pub fn detail(mut self, detail: Value) -> Self {
+        self.detail = Some(detail);
+        self
+    }
+}
+
 /// An operation that finishes through later events (query, export, transfer, rename).
 struct Active {
     id: String,

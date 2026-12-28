@@ -196,10 +196,10 @@ pub async fn bulk_update(
     };
 
     let collection = server.collection(namespace);
-    let items = originals.iter().zip(writes).enumerate().map(|(index, (original, write))| {
+    let items = originals.into_iter().zip(writes).enumerate().map(|(index, (original, write))| {
         let collection = &collection;
         async move {
-            let filter = optimistic_filter(original);
+            let filter = optimistic_filter(&original);
             let result = match write {
                 Write::Replace(replacement) => server.run(collection.replace_one(filter, replacement)).await,
                 Write::Update(update) => server.run(collection.update_one(filter, update)).await,
@@ -208,7 +208,7 @@ pub async fn bulk_update(
                 Ok(result) if result.matched_count > 0 => {
                     json!({ "index": index, "status": "success", "modified": result.modified_count > 0 })
                 }
-                Ok(_) => failed_item(index, conflict(server, namespace, original).await),
+                Ok(_) => failed_item(index, conflict(server, namespace, &original).await),
                 Err(error) => failed_item(index, error),
             }
         }
@@ -235,12 +235,12 @@ pub async fn bulk_delete(
 ) -> Result<Value> {
     let originals = bulk_originals(expressions, originals, "Bulk delete").await?;
     let collection = server.collection(namespace);
-    let items = originals.iter().enumerate().map(|(index, original)| {
+    let items = originals.into_iter().enumerate().map(|(index, original)| {
         let collection = &collection;
         async move {
-            match server.run(collection.delete_one(optimistic_filter(original))).await {
+            match server.run(collection.delete_one(optimistic_filter(&original))).await {
                 Ok(result) if result.deleted_count > 0 => json!({ "index": index, "status": "success" }),
-                Ok(_) => failed_item(index, conflict(server, namespace, original).await),
+                Ok(_) => failed_item(index, conflict(server, namespace, &original).await),
                 Err(error) => failed_item(index, error),
             }
         }

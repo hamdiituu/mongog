@@ -1033,6 +1033,8 @@ export interface SystemInfoResponse {
 export interface MongoGDesktopApi {
   system: {
     info(): Promise<SystemInfoResponse>;
+    /** A native question, where `window.confirm` is not available. */
+    confirm?(message: string): Promise<boolean>;
   };
   updates: {
     check(): Promise<UpdateCheckResult>;

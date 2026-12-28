@@ -72,6 +72,7 @@ import { useColumnFilters } from './useColumnFilters.js';
 import { useDocumentPanelResize } from './useDocumentPanelResize.js';
 import { useDocumentsPage } from './useDocumentsPage.js';
 import { useTotalCount } from './useTotalCount.js';
+import { confirmAction } from '../../confirm-action.js';
 
 const NO_CRITERIA_ERRORS: Record<CriteriaKind, string | null> = { filter: null, sort: null, projection: null };
 
@@ -493,7 +494,7 @@ export function CollectionBrowser({ tab }: { tab: WorkspaceTab }) {
     const operationSummary = change.kind === 'field'
       ? `${change.operation === 'set' ? 'Set' : 'Remove'} field "${change.path}"`
       : 'Replace full documents';
-    if (!window.confirm(`${operationSummary} for ${bulkEditor.originals.length} selected document(s)?`)) return;
+    if (!await confirmAction(`${operationSummary} for ${bulkEditor.originals.length} selected document(s)?`)) return;
 
     setEditorBusy(true);
     setError(null);
@@ -547,7 +548,7 @@ export function CollectionBrowser({ tab }: { tab: WorkspaceTab }) {
     try {
       const completeRows = await loadCompleteSelectedRows();
       const noun = completeRows.length === 1 ? 'document' : 'documents';
-      const confirmed = window.confirm(
+      const confirmed = await confirmAction(
         `Delete ${completeRows.length} selected ${noun} from ${database}.${collection}? This operation cannot be undone.`,
       );
       if (!confirmed) return;
@@ -651,7 +652,7 @@ export function CollectionBrowser({ tab }: { tab: WorkspaceTab }) {
 
   const deleteDocument = async () => {
     if (readOnly || !selected) return;
-    const confirmed = window.confirm('Delete this document? This operation cannot be undone.');
+    const confirmed = await confirmAction('Delete this document? This operation cannot be undone.');
     if (!confirmed) return;
     setEditorBusy(true);
     setError(null);

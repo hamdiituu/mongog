@@ -14,6 +14,7 @@ import {
   splitCredentialsFromUri,
   type ConnectionFormDraft,
 } from './connection-draft.js';
+import { confirmAction } from '../../confirm-action.js';
 
 const c = theme.colors;
 const input: React.CSSProperties = {
@@ -124,7 +125,7 @@ export function ConnectionsView({ tab }: { tab: WorkspaceTab }) {
 
   const remove = async () => {
     if (!selected) return;
-    const confirmed = window.confirm(
+    const confirmed = await confirmAction(
       `Delete "${selected.name}"?\n\nThis removes its encrypted credentials and query history. Saved folders and items are kept under Unassigned Saved.`,
     );
     if (!confirmed) return;

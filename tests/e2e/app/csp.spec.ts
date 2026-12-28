@@ -14,7 +14,7 @@ test('packaged renderer enforces the strict CSP without breaking Monaco or its w
 
     const policy = await page.evaluate(async () => (await fetch(location.href)).headers.get('content-security-policy'));
     expect(policy).toContain("script-src 'self';");
-    expect(policy).not.toContain('localhost');
+    expect(policy).not.toContain('localhost:');
 
     await page.getByRole('button', { name: 'New Connection', exact: true }).click();
     await page.getByLabel('Connection name').fill('CSP E2E');

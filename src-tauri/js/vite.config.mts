@@ -1,9 +1,10 @@
 import { resolve } from 'node:path';
 import { defineConfig } from 'vite';
+import { ipcJsonSchemas } from './ipc-schemas.js';
 
 const here = (path: string) => resolve(import.meta.dirname, path);
 
-/** Bundles the script host that `script/host.rs` embeds with `include_str!`. */
+/** Builds what the backend embeds with `include_str!`: the script host and the IPC schemas. */
 export default defineConfig({
   root: here('.'),
   publicDir: false,
@@ -15,6 +16,12 @@ export default defineConfig({
       { find: /^node:(crypto|perf_hooks)$/u, replacement: here('node-misc.ts') },
     ],
   },
+  plugins: [{
+    name: 'ipc-schemas',
+    generateBundle() {
+      this.emitFile({ type: 'asset', fileName: 'ipc-schemas.json', source: JSON.stringify(ipcJsonSchemas()) });
+    },
+  }],
   build: {
     outDir: here('../gen/script-host'),
     emptyOutDir: true,
