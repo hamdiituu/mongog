@@ -12,6 +12,7 @@ import { savedRootNodeId, useSavedLibraryStore } from '../../stores/saved.js';
 import { useWorkspaceStore } from '../../stores/workspace.js';
 import { theme } from '../../theme.js';
 import { ActionDialog } from '../Common/ActionDialog.js';
+import { Chevron, Icon } from '../Common/Icon.js';
 import { ContextMenu, type ContextMenuItem } from '../Common/ContextMenu.js';
 import { SaveItemDialog } from '../Saved/SaveItemDialog.js';
 
@@ -254,8 +255,8 @@ export function SavedTree({
           }}
           {...dropProps(key, folder.id)}
         >
-          <span style={chevronStyle}>{expanded ? '▼' : '▶'}</span>
-          <SavedFolderIcon />
+          <span style={chevronStyle}><Chevron open={expanded} /></span>
+          <Icon name="folder" />
           <span style={nameStyle}>{folder.name}</span>
         </div>
         {expanded && (
@@ -297,7 +298,7 @@ export function SavedTree({
           event.dataTransfer.setData('text/plain', item.name);
         }}
       >
-        <span style={{ ...chevronStyle, opacity: 0 }} aria-hidden="true">▶</span>
+        <span style={chevronStyle} />
         <SavedItemIcon type={item.type} />
         <span style={nameStyle}>{item.name}</span>
       </div>
@@ -331,10 +332,10 @@ export function SavedTree({
         })}
         {...dropProps(rootKey, null)}
       >
-        <span style={chevronStyle}>{rootExpanded ? '▼' : '▶'}</span>
+        <span style={chevronStyle}><Chevron open={rootExpanded} /></span>
         <SavedRootIcon />
         <span style={nameStyle}>{rootLabel}</span>
-        <span style={{ marginLeft: 'auto', color: theme.colors.textFaint, fontSize: 9 }}>{scopedItems.length}</span>
+        <span style={{ marginLeft: 'auto', color: theme.colors.textFaint, fontSize: 11 }}>{scopedItems.length}</span>
       </div>
       {rootExpanded && (
         <div role="group" style={{ marginLeft: 14 }}>
@@ -344,7 +345,7 @@ export function SavedTree({
         </div>
       )}
 
-      {combinedError && <div role="alert" style={{ padding: '3px 8px', color: theme.colors.danger, fontSize: 10 }}>{combinedError}</div>}
+      {combinedError && <div role="alert" style={{ padding: '3px 8px', color: theme.colors.danger, fontSize: 11 }}>{combinedError}</div>}
       {menu && <ContextMenu x={menu.x} y={menu.y} items={menu.items} onClose={() => setMenu(null)} />}
       {folderAction && (
         <ActionDialog
@@ -440,10 +441,10 @@ function MoveFolderDialog({ folder, onClose }: { folder: SavedFolder; onClose: (
             {targets.map((target) => <option key={target.id} value={target.id}>{savedFolderPath(target.id, folders)}</option>)}
           </select>
         </label>
-        {error && <div role="alert" style={{ color: theme.colors.danger, fontSize: 11 }}>{error}</div>}
+        {error && <div role="alert" style={{ color: theme.colors.danger, fontSize: 12 }}>{error}</div>}
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 7, marginTop: 14 }}>
-          <button style={secondaryButton} disabled={busy} onClick={onClose}>Cancel</button>
-          <button style={primaryButton} disabled={busy} onClick={() => void submit()}>{busy ? 'Moving…' : 'Move'}</button>
+          <button className="btn" disabled={busy} onClick={onClose}>Cancel</button>
+          <button className="btn btn-primary" disabled={busy} onClick={() => void submit()}>{busy ? 'Moving…' : 'Move'}</button>
         </div>
       </div>
     </div>
@@ -460,16 +461,12 @@ export function SavedItemIcon({ type }: { type: SavedItem['type'] }) {
   );
 }
 
-function SavedFolderIcon() {
-  return <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.35" strokeLinejoin="round"><path d="M1.75 4.25h4.5l1.35 1.5h6.65v7H1.75z" /></svg>;
-}
-
 function SavedRootIcon() {
   return <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.35" strokeLinecap="round" strokeLinejoin="round"><path d="M3 3h10v10H3z" /><path d="M5.5 6h5M5.5 8.5h5M5.5 11h3" /></svg>;
 }
 
 function EmptySaved() {
-  return <div style={{ padding: '3px 8px 3px 24px', color: theme.colors.textFaint, fontSize: 10 }}>(empty)</div>;
+  return <div style={{ padding: '3px 8px 3px 24px', color: theme.colors.textFaint, fontSize: 11 }}>Nothing saved yet</div>;
 }
 
 function toCreateItem(item: SavedItem): CreateSavedItemInput {
@@ -583,15 +580,13 @@ function handleSavedTreeKeyDown(event: React.KeyboardEvent<HTMLElement>, options
 }
 
 const treeItemStyle: React.CSSProperties = {
-  display: 'flex', alignItems: 'center', gap: 4, padding: '3px 8px 3px 2px',
-  cursor: 'pointer', borderRadius: 3, margin: '0 4px', color: theme.colors.textMuted, fontSize: 11,
+  display: 'flex', alignItems: 'center', gap: 6, minHeight: 26, boxSizing: 'border-box', padding: '1px 8px 1px 4px',
+  cursor: 'pointer', borderRadius: 3, margin: '0 4px', color: theme.colors.textMuted, fontSize: 12,
 };
-const dropStyle: React.CSSProperties = { background: theme.colors.selected, outline: `1px solid ${theme.colors.accentHover}`, outlineOffset: -1 };
-const chevronStyle: React.CSSProperties = { width: 14, flexShrink: 0, textAlign: 'center', fontSize: 9 };
+const dropStyle: React.CSSProperties = { background: theme.colors.selected, outline: `1px solid ${theme.colors.accentText}`, outlineOffset: -1 };
+const chevronStyle: React.CSSProperties = { display: 'grid', placeItems: 'center', width: 14, flexShrink: 0 };
 const nameStyle: React.CSSProperties = { flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' };
-const overlayStyle: React.CSSProperties = { position: 'fixed', inset: 0, zIndex: 20_000, display: 'grid', placeItems: 'center', background: 'rgba(0,0,0,.5)', padding: 24 };
-const dialogStyle: React.CSSProperties = { width: 'min(440px, calc(100vw - 40px))', background: theme.colors.panel, border: `1px solid ${theme.colors.borderStrong}`, borderRadius: 5, boxShadow: '0 16px 50px rgba(0,0,0,.42)', padding: 16 };
-const labelStyle: React.CSSProperties = { display: 'block', marginTop: 12, color: theme.colors.textMuted, fontSize: 11 };
+const overlayStyle: React.CSSProperties = { position: 'fixed', inset: 0, zIndex: 20_000, display: 'grid', placeItems: 'center', background: 'var(--color-backdrop)', padding: 24 };
+const dialogStyle: React.CSSProperties = { width: 'min(440px, calc(100vw - 40px))', background: theme.colors.panel, border: `1px solid ${theme.colors.borderStrong}`, borderRadius: 5, boxShadow: 'var(--shadow-overlay)', padding: 16 };
+const labelStyle: React.CSSProperties = { display: 'block', marginTop: 12, color: theme.colors.textMuted, fontSize: 12 };
 const inputStyle: React.CSSProperties = { display: 'block', boxSizing: 'border-box', width: '100%', marginTop: 4, padding: '6px 8px', background: theme.colors.input, color: theme.colors.text, border: `1px solid ${theme.colors.borderStrong}`, borderRadius: 3 };
-const secondaryButton: React.CSSProperties = { border: `1px solid ${theme.colors.borderStrong}`, borderRadius: 3, background: theme.colors.inputSoft, color: theme.colors.text, padding: '5px 9px', fontSize: 11, cursor: 'pointer' };
-const primaryButton: React.CSSProperties = { ...secondaryButton, background: theme.colors.accent, color: '#fff', borderColor: theme.colors.accentHover };

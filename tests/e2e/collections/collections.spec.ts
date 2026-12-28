@@ -288,7 +288,7 @@ test('selected document rows support bulk updates and deletes', async ({ mongog 
 
     await page.getByRole('button', { name: 'Clear', exact: true }).click();
     await expect(rows).toHaveCount(2);
-    await expect(page.getByRole('button', { name: 'Delete selected (0)' })).toBeDisabled();
+    await expect(page.getByRole('button', { name: /^Delete selected/ })).toHaveCount(0);
     await selectAll.check();
     await expect(page.getByRole('button', { name: 'Delete selected (2)' })).toBeEnabled();
 

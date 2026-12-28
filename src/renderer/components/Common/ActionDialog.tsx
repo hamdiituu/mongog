@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { theme } from '../../theme.js';
 
@@ -28,6 +28,7 @@ export function ActionDialog({
   onConfirm: (value: string) => void;
 }) {
   const [value, setValue] = useState(initialValue);
+  const inputId = useId();
   const valid = value.trim().length > 0 && (requiredValue === undefined || value === requiredValue);
 
   useEffect(() => {
@@ -43,7 +44,7 @@ export function ActionDialog({
       role="presentation"
       style={{
         position: 'fixed', inset: 0, zIndex: 20_000, display: 'grid', placeItems: 'center',
-        background: 'rgba(0,0,0,.58)', padding: 24,
+        background: 'var(--color-backdrop)', padding: 24,
       }}
       onPointerDown={(event) => {
         if (event.target === event.currentTarget && !busy) onCancel();
@@ -56,7 +57,7 @@ export function ActionDialog({
         style={{
           width: 'min(460px, 100%)', border: `1px solid ${theme.colors.borderStrong}`,
           borderRadius: 6, background: theme.colors.panel, color: theme.colors.text,
-          boxShadow: '0 18px 50px rgba(0,0,0,.55)', fontFamily: 'system-ui',
+          boxShadow: 'var(--shadow-overlay)', fontFamily: 'system-ui',
         }}
         onSubmit={(event) => {
           event.preventDefault();
@@ -68,9 +69,10 @@ export function ActionDialog({
         </div>
         <div style={{ padding: 16 }}>
           <div style={{ color: theme.colors.textMuted, fontSize: 12, lineHeight: 1.5, marginBottom: 13 }}>{description}</div>
-          <label style={{ display: 'block', color: theme.colors.textMuted, fontSize: 11, marginBottom: 5 }}>{inputLabel}</label>
+          <label htmlFor={inputId} style={{ display: 'block', color: theme.colors.textMuted, fontSize: 12, marginBottom: 5 }}>{inputLabel}</label>
           <input
             autoFocus
+            id={inputId}
             value={value}
             disabled={busy}
             onChange={(event) => setValue(event.target.value)}
@@ -80,11 +82,11 @@ export function ActionDialog({
               padding: '7px 9px', outline: 0, fontSize: 12,
             }}
           />
-          {error && <div role="alert" style={{ color: theme.colors.danger, fontSize: 11, marginTop: 9 }}>{error}</div>}
+          {error && <div role="alert" style={{ color: theme.colors.danger, fontSize: 12, marginTop: 9 }}>{error}</div>}
         </div>
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, padding: '10px 16px', borderTop: `1px solid ${theme.colors.border}` }}>
-          <button type="button" disabled={busy} onClick={onCancel} style={buttonStyle(false, false)}>Cancel</button>
-          <button type="submit" disabled={!valid || busy} style={buttonStyle(danger, !valid || busy)}>
+          <button type="button" disabled={busy} onClick={onCancel} className="btn">Cancel</button>
+          <button type="submit" disabled={!valid || busy} className={danger ? 'btn btn-danger' : 'btn btn-primary'}>
             {busy ? 'Working…' : confirmLabel}
           </button>
         </div>
@@ -92,15 +94,4 @@ export function ActionDialog({
     </div>,
     document.body,
   );
-}
-
-function buttonStyle(danger: boolean, disabled: boolean): React.CSSProperties {
-  return {
-    border: `1px solid ${danger ? '#a53a43' : theme.colors.borderStrong}`,
-    borderRadius: theme.radius,
-    background: danger ? '#8b2f36' : theme.colors.inputSoft,
-    color: theme.colors.text,
-    padding: '5px 11px', fontSize: 12,
-    cursor: disabled ? 'default' : 'pointer', opacity: disabled ? 0.5 : 1,
-  };
 }

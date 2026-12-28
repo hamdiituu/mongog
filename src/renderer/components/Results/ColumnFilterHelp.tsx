@@ -16,7 +16,7 @@ export function ColumnFilterHelp({
         <span style={{ flex: 1 }} />
         <button
           type="button"
-          style={s.secondaryButton}
+          className="btn"
           aria-expanded={examplesOpen}
           onClick={onToggleExamples}
         >

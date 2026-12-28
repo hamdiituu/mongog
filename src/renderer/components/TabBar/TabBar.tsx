@@ -10,16 +10,19 @@ import { ContextMenu, type ContextMenuItem } from '../Common/ContextMenu.js';
 import { useCommandPaletteStore } from '../../stores/command-palette.js';
 import { useDataTransferStore } from '../../stores/data-transfer.js';
 import { useSettingsStore } from '../../stores/settings.js';
+import { Icon, type IconName } from '../Common/Icon.js';
+import { SEARCH_SHORTCUT } from '../../keyboard-shortcut.js';
 
 const TAB_DRAG_MIME = 'application/x-mongog-workspace-tab';
 
 const s: Record<string, React.CSSProperties> = {
   bar: {
-    display: 'flex', background: 'var(--color-panel-raised)', borderBottom: '1px solid var(--color-border)',
-    minHeight: 32, overflow: 'hidden', flexShrink: 0,
+    display: 'flex', background: 'var(--color-panel)', borderBottom: '1px solid var(--color-border)',
+    minHeight: 36, overflow: 'hidden', flexShrink: 0,
   },
   actions: {
-    display: 'flex', flexShrink: 0, alignSelf: 'stretch',
+    display: 'flex', alignItems: 'center', gap: 2, padding: '0 6px', flexShrink: 0, alignSelf: 'stretch',
+    borderRight: '1px solid var(--color-border)',
   },
   tabViewport: {
     position: 'relative', flex: 1, minWidth: 0, alignSelf: 'stretch', overflow: 'hidden',
@@ -32,7 +35,10 @@ const s: Record<string, React.CSSProperties> = {
     fontSize: 12, borderRight: '1px solid var(--color-border)',
     whiteSpace: 'nowrap', color: 'var(--color-text-muted)', minWidth: 0, flexShrink: 0,
   },
-  tabActive: { background: 'var(--color-app)', color: 'var(--color-text)' },
+  tabActive: {
+    background: 'var(--color-app)', color: 'var(--color-text)',
+    boxShadow: 'inset 0 2px var(--color-accent-text)',
+  },
   tabIdentity: {
     height: 24, minWidth: 0, display: 'flex', alignItems: 'center', gap: 6,
   },
@@ -46,14 +52,9 @@ const s: Record<string, React.CSSProperties> = {
   },
   dirtyDot: { width: 6, height: 6, borderRadius: '50%', background: 'var(--color-warning)', flexShrink: 0 },
   betaBadge: {
-    fontSize: 9, lineHeight: '14px', padding: '0 5px', borderRadius: 8,
-    border: '1px solid var(--color-accent-hover)', color: 'var(--color-accent-hover)',
+    fontSize: 11, lineHeight: '14px', padding: '0 5px', borderRadius: 8,
+    border: '1px solid var(--color-accent-text)', color: 'var(--color-accent-text)',
     textTransform: 'uppercase', letterSpacing: 0.4, flexShrink: 0,
-  },
-  newBtn: {
-    padding: '4px 11px', cursor: 'pointer', color: 'var(--color-text)', fontSize: 12,
-    display: 'flex', alignItems: 'center', gap: 5, flexShrink: 0,
-    border: 0, borderRight: '1px solid var(--color-border)', background: 'var(--color-panel)',
   },
   pinnedDivider: {
     width: 1, alignSelf: 'stretch', flexShrink: 0, margin: '4px 3px',
@@ -74,19 +75,19 @@ const s: Record<string, React.CSSProperties> = {
   },
 };
 
-const kindIcon: Record<string, string> = {
-  welcome: '⌂',
-  query: '>_',
-  sql: 'SQL',
-  collection: '{ }',
-  history: '◷',
-  'connection-settings': 'C',
-  settings: '⚙',
-  'release-notes': '✦',
-  admin: 'A',
-  'change-stream': '⇄',
-  'data-transfer': '⇥',
-  updates: '⬆',
+const kindIcon: Record<WorkspaceTab['kind'], IconName> = {
+  welcome: 'home',
+  query: 'query',
+  sql: 'sql',
+  collection: 'collection',
+  history: 'history',
+  'connection-settings': 'connection',
+  settings: 'settings',
+  'release-notes': 'notes',
+  admin: 'admin',
+  'change-stream': 'stream',
+  'data-transfer': 'transfer',
+  updates: 'update',
 };
 
 interface DropTarget {
@@ -294,13 +295,13 @@ export function TabBar() {
       {hasToolbarActions && (
         <div style={s.actions} data-testid="workspace-tab-actions">
           {toolbar.query && (
-            <button type="button" onClick={() => openQuery()} style={s.newBtn} title="New query tab">
-              <span style={{ color: 'var(--color-success)', fontSize: 15 }}>+</span> Query
+            <button type="button" onClick={() => openQuery()} className="btn btn-quiet" title="New query tab">
+              <Icon name="plus" /> New query
             </button>
           )}
           {toolbar.sql && (
-            <button type="button" onClick={() => openSql()} style={s.newBtn} title="New SQL tab (SQL is translated to MongoDB)">
-              <span style={{ color: 'var(--color-success)', fontSize: 15 }}>+</span> SQL
+            <button type="button" onClick={() => openSql()} className="btn btn-quiet" title="New SQL tab (SQL is translated to MongoDB)">
+              <Icon name="plus" /> New SQL
               <span style={s.betaBadge}>beta</span>
             </button>
           )}
@@ -309,17 +310,17 @@ export function TabBar() {
               type="button"
               aria-label="Open global search"
               onClick={openGlobalSearch}
-              style={s.newBtn}
-              title="Global search (Cmd/Ctrl+K)"
+              className="btn btn-quiet"
+              title={`Global search (${SEARCH_SHORTCUT})`}
             >
-              <span style={{ color: 'var(--color-success)', fontSize: 15 }} aria-hidden="true">⌕</span>
+              <Icon name="search" />
               Search
-              <span style={{ color: 'var(--color-text-faint)', fontSize: 9, marginLeft: 2 }}>⌘/Ctrl K</span>
+              <kbd>{SEARCH_SHORTCUT}</kbd>
             </button>
           )}
           {toolbar.transfer && (
-            <button type="button" onClick={() => openDataTransfer()} style={s.newBtn} title="Import files or copy collections">
-              <span style={{ color: 'var(--color-success)', fontSize: 14 }} aria-hidden="true">⇥</span>
+            <button type="button" onClick={() => openDataTransfer()} className="btn btn-quiet" title="Import files or copy collections">
+              <Icon name="transfer" />
               Transfer
             </button>
           )}
@@ -550,7 +551,7 @@ function Tab({
       </span>
       {renaming ? (
         <div style={s.tabIdentity}>
-          <span style={{ fontSize: 10, opacity: 0.6 }}>{kindIcon[tab.kind] ?? '?'}</span>
+          <Icon name={kindIcon[tab.kind]} size={13} />
           {tab.pinned && <PinIcon />}
           <input
             ref={inputRef}
@@ -593,10 +594,9 @@ function Tab({
             onStartRename();
           }}
         >
-          <span style={{ fontSize: 10, opacity: 0.6 }}>{kindIcon[tab.kind] ?? '?'}</span>
+          <Icon name={kindIcon[tab.kind]} size={13} />
           {tab.pinned && <PinIcon />}
           <span style={s.tabTitle}>{tab.title}</span>
-          {tab.kind === 'sql' && <span style={s.betaBadge} title="SQL support is in beta">beta</span>}
           {tab.dirty && <span style={s.dirtyDot} title="Modified" />}
         </button>
       )}

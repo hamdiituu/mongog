@@ -23,7 +23,7 @@ function CollectionTabView({ tab, active }: { tab: WorkspaceTab; active: boolean
   return (
     <div style={s.workspace}>
       <div style={s.contextBar}>
-        <span style={s.contextNamespace}>{namespace}</span>
+        <span style={s.contextNamespace} title={namespace}>{namespace}</span>
         {(['documents', 'query', 'sql'] as const).map((candidate) => (
           <button
             key={candidate}

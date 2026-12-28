@@ -97,7 +97,7 @@ export function SaveItemDialog({ input, existingId, title, onClose, onSaved }: S
       role="presentation"
       style={{
         position: 'fixed', inset: 0, zIndex: 20_000, display: 'grid', placeItems: 'center',
-        background: 'rgba(0,0,0,.5)', padding: 24,
+        background: 'var(--color-backdrop)', padding: 24,
       }}
       onPointerDown={(event) => { if (event.target === event.currentTarget && !busy) onClose(); }}
     >
@@ -109,12 +109,12 @@ export function SaveItemDialog({ input, existingId, title, onClose, onSaved }: S
           width: 'min(520px, calc(100vw - 40px))', maxHeight: 'calc(100vh - 48px)', overflow: 'auto',
           background: theme.colors.panel, color: theme.colors.text,
           border: `1px solid ${theme.colors.borderStrong}`, borderRadius: 5,
-          boxShadow: '0 16px 50px rgba(0,0,0,.42)', padding: 16,
+          boxShadow: '0 16px 50px var(--color-backdrop)', padding: 16,
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', marginBottom: 14 }}>
           <strong style={{ fontSize: 14 }}>{title ?? (existingId ? 'Edit saved item' : `Save ${itemTypeLabel(input.type)}`)}</strong>
-          <span style={{ marginLeft: 'auto', color: theme.colors.textFaint, fontSize: 11 }}>{itemTypeLabel(input.type)}</span>
+          <span style={{ marginLeft: 'auto', color: theme.colors.textFaint, fontSize: 12 }}>{itemTypeLabel(input.type)}</span>
         </div>
 
         <Field label="Name">
@@ -143,7 +143,7 @@ export function SaveItemDialog({ input, existingId, title, onClose, onSaved }: S
                 <option key={folder.id} value={folder.id}>{savedFolderPath(folder.id, folders)}</option>
               ))}
             </select>
-            <button type="button" style={secondaryButton} onClick={() => setNewFolderOpen((open) => !open)}>+ Folder</button>
+            <button type="button" className="btn" onClick={() => setNewFolderOpen((open) => !open)}>+ Folder</button>
           </div>
           {newFolderOpen && (
             <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
@@ -156,7 +156,7 @@ export function SaveItemDialog({ input, existingId, title, onClose, onSaved }: S
                 onChange={(event) => setNewFolderName(event.target.value)}
                 onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); void addFolder(); } }}
               />
-              <button type="button" style={secondaryButton} disabled={busy || !newFolderName.trim()} onClick={() => void addFolder()}>Create</button>
+              <button type="button" className="btn" disabled={busy || !newFolderName.trim()} onClick={() => void addFolder()}>Create</button>
             </div>
           )}
         </Field>
@@ -173,10 +173,10 @@ export function SaveItemDialog({ input, existingId, title, onClose, onSaved }: S
           <input aria-label="Saved item tags" style={fieldStyle} value={tags} placeholder="report, read-only" onChange={(event) => setTags(event.target.value)} />
         </Field>
 
-        {error && <div role="alert" style={{ color: theme.colors.danger, fontSize: 11, marginTop: 8 }}>{error}</div>}
+        {error && <div role="alert" style={{ color: theme.colors.danger, fontSize: 12, marginTop: 8 }}>{error}</div>}
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 7, marginTop: 16 }}>
-          <button type="button" style={secondaryButton} disabled={busy} onClick={onClose}>Cancel</button>
-          <button type="button" style={primaryButton} disabled={busy || !name.trim()} onClick={() => void submit()}>
+          <button type="button" className="btn" disabled={busy} onClick={onClose}>Cancel</button>
+          <button type="button" className="btn btn-primary" disabled={busy || !name.trim()} onClick={() => void submit()}>
             {busy ? 'Saving…' : existingId ? 'Save Changes' : 'Save'}
           </button>
         </div>
@@ -187,21 +187,12 @@ export function SaveItemDialog({ input, existingId, title, onClose, onSaved }: S
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <label style={{ display: 'block', marginBottom: 10, color: theme.colors.textMuted, fontSize: 11 }}>
+    <label style={{ display: 'block', marginBottom: 10, color: theme.colors.textMuted, fontSize: 12 }}>
       <span style={{ display: 'block', marginBottom: 4 }}>{label}</span>
       {children}
     </label>
   );
 }
-
-const secondaryButton: React.CSSProperties = {
-  border: `1px solid ${theme.colors.borderStrong}`, borderRadius: 3, background: theme.colors.inputSoft,
-  color: theme.colors.text, padding: '5px 9px', fontSize: 11, cursor: 'pointer', whiteSpace: 'nowrap',
-};
-
-const primaryButton: React.CSSProperties = {
-  ...secondaryButton, background: theme.colors.accent, color: '#fff', borderColor: theme.colors.accentHover,
-};
 
 function itemTypeLabel(type: CreateSavedItemInput['type']): string {
   if (type === 'documents') return 'Document View';

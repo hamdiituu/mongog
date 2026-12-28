@@ -3,6 +3,7 @@ import type { CreateSavedItemInput, SavedItem, SavedItemType, WorkspaceTab } fro
 import { savedInputForTab } from '../../saved-item-utils.js';
 import { useSavedLibraryStore } from '../../stores/saved.js';
 import { useWorkspaceStore } from '../../stores/workspace.js';
+import { Chevron } from '../Common/Icon.js';
 import { ContextMenu, type ContextMenuItem } from '../Common/ContextMenu.js';
 import { SaveItemDialog } from './SaveItemDialog.js';
 
@@ -124,7 +125,8 @@ export function SavedActions({ tab, surface, getSelection }: SavedActionsProps) 
         <button
           type="button"
           data-testid={`save-${surface}`}
-          style={{ ...buttonStyle, borderRadius: '2px 0 0 2px', opacity: busy ? 0.55 : 1 }}
+          className="btn"
+          style={{ borderRadius: '4px 0 0 4px' }}
           disabled={busy}
           title={existing ? `Save changes to ${existing.name} (Cmd/Ctrl+S)` : 'Save locally (Cmd/Ctrl+S)'}
           onClick={() => void savePrimary()}
@@ -134,17 +136,18 @@ export function SavedActions({ tab, surface, getSelection }: SavedActionsProps) 
         <button
           type="button"
           aria-label="More save options"
-          style={{ ...buttonStyle, borderLeft: 0, borderRadius: '0 2px 2px 0', paddingInline: 5 }}
+          className="btn"
+          style={{ borderLeft: 0, borderRadius: '0 4px 4px 0', paddingInline: 5 }}
           onClick={(event) => {
             const rect = event.currentTarget.getBoundingClientRect();
             setMenu({ x: rect.left, y: rect.bottom + 2 });
           }}
         >
-          ▾
+          <Chevron open />
         </button>
       </div>
-      {existing && <span style={{ fontSize: 10, color: 'var(--color-success-text)' }}>Saved · {existing.name}</span>}
-      {error && <span role="alert" title={error} style={{ maxWidth: 260, overflow: 'hidden', textOverflow: 'ellipsis', color: 'var(--color-danger)', fontSize: 10 }}>{error}</span>}
+      {existing && <span style={{ fontSize: 11, color: 'var(--color-success-text)' }}>Saved · {existing.name}</span>}
+      {error && <span role="alert" title={error} style={{ maxWidth: 260, overflow: 'hidden', textOverflow: 'ellipsis', color: 'var(--color-danger)', fontSize: 11 }}>{error}</span>}
       {menu && <ContextMenu x={menu.x} y={menu.y} items={menuItems} onClose={() => setMenu(null)} />}
       {dialog && (
         <SaveItemDialog
@@ -156,12 +159,6 @@ export function SavedActions({ tab, surface, getSelection }: SavedActionsProps) 
     </>
   );
 }
-
-const buttonStyle: React.CSSProperties = {
-  background: 'var(--color-input-soft)', color: 'var(--color-text)',
-  border: '1px solid var(--color-border-strong)', padding: '3px 8px',
-  fontSize: 11, cursor: 'pointer', whiteSpace: 'nowrap',
-};
 
 function errorMessage(error: unknown): string {
   if (error && typeof error === 'object' && 'message' in error) return String(error.message);

@@ -36,7 +36,8 @@ import {
   type PreparedDocumentMutation,
 } from '../../document-mutation.js';
 import type { CriteriaKind } from '../../monaco/object-expression-models.js';
-import { theme } from '../../theme.js';
+import { ContextMenu } from '../Common/ContextMenu.js';
+import { Chevron } from '../Common/Icon.js';
 import { LoadingOverlay } from '../Common/LoadingOverlay.js';
 import { ExportDialog } from '../Export/ExportDialog.js';
 import { SavedActions } from '../Saved/SavedActions.js';
@@ -121,6 +122,7 @@ export function CollectionBrowser({ tab }: { tab: WorkspaceTab }) {
   const [editorValidationError, setEditorValidationError] = useState<string | null>(null);
   const [editorBusy, setEditorBusy] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
+  const [moreMenu, setMoreMenu] = useState<{ x: number; y: number } | null>(null);
   const [exportBusy, setExportBusy] = useState(false);
   const [help, setHelp] = useState({ open: false, examplesOpen: false });
 
@@ -724,9 +726,42 @@ export function CollectionBrowser({ tab }: { tab: WorkspaceTab }) {
   return (
     <div ref={panel.containerRef} style={s.container}>
       <div style={s.toolbar}>
+        {selectedRows.length > 0 ? (
+          <>
+            <ToolbarButton
+              secondary
+              onClick={() => void openBulkEditor()}
+              disabled={!canWriteSelection || busy || !!bulkEditor}
+            >
+              Edit selected ({selectedRows.length})
+            </ToolbarButton>
+            <ToolbarButton
+              danger
+              onClick={() => void deleteSelectedDocuments()}
+              disabled={!canWriteSelection || busy || !!bulkEditor}
+            >
+              Delete selected ({selectedRows.length})
+            </ToolbarButton>
+            <button
+              type="button"
+              className="btn btn-quiet"
+              disabled={busy || !!bulkEditor}
+              onClick={() => setSelectedRowKeys(new Set())}
+            >
+              Clear selection
+            </button>
+          </>
+        ) : (
+          <ToolbarButton onClick={openNewDocument} disabled={readOnly || busy || !!bulkEditor}>New document</ToolbarButton>
+        )}
+        {!isConnected && connectionId && (
+          <ToolbarButton secondary onClick={() => void connect(connectionId)} disabled={busy}>Connect</ToolbarButton>
+        )}
         <SavedActions tab={tab} surface="documents" />
+        <span style={{ flex: 1 }} />
         <button
-          style={{ ...s.secondaryButton, ...(criteriaOpen ? { borderColor: theme.colors.accentHover } : {}) }}
+          type="button"
+          className="btn btn-quiet"
           aria-expanded={criteriaOpen}
           aria-controls={`criteria-${tab.id}`}
           onClick={() => updateTab(tab.id, { documentsCriteriaOpen: !criteriaOpen })}
@@ -735,58 +770,78 @@ export function CollectionBrowser({ tab }: { tab: WorkspaceTab }) {
         </button>
         <button
           type="button"
-          style={{ ...s.secondaryButton, ...(help.open ? { borderColor: theme.colors.accentHover } : {}) }}
+          className="btn btn-quiet"
           aria-label="Show column filter syntax"
           aria-expanded={help.open}
           title={columnFilterHelpText()}
           onClick={() => setHelp((current) => ({ ...current, open: !current.open }))}
         >
-          Filter syntax &amp; examples
+          Filter syntax
         </button>
-        <ToolbarButton secondary onClick={() => setExportOpen(true)} disabled={busy || !cursorId}>Export…</ToolbarButton>
-        <ToolbarButton secondary onClick={() => useDataTransferStore.getState().open({
-          mode: 'file-import',
-          targetConnectionId: connectionId,
-          sourceDatabase: database,
-          sourceCollection: collection,
-        })} disabled={busy || readOnly || !isConnected}>Import…</ToolbarButton>
-        <ToolbarButton secondary onClick={() => useDataTransferStore.getState().open({
-          mode: 'connection-copy',
-          sourceConnectionId: connectionId,
-          sourceDatabase: database,
-          sourceCollection: collection,
-          filterSource: criteria.filter || EMPTY_FILTER,
-        })} disabled={busy || !isConnected}>Transfer matching documents…</ToolbarButton>
-        {!isConnected && connectionId && (
-          <ToolbarButton onClick={() => void connect(connectionId)} disabled={busy}>Connect</ToolbarButton>
+        <button
+          type="button"
+          className="btn btn-quiet"
+          onClick={() => void reloadCurrentPage()}
+          disabled={busy || !!bulkEditor}
+        >
+          Refresh
+        </button>
+        <button type="button" className="btn btn-quiet" onClick={() => setExportOpen(true)} disabled={busy || !cursorId}>
+          Export…
+        </button>
+        <button
+          type="button"
+          className="btn btn-quiet"
+          aria-haspopup="menu"
+          onClick={(event) => {
+            const rect = event.currentTarget.getBoundingClientRect();
+            setMoreMenu({ x: rect.right - 220, y: rect.bottom + 2 });
+          }}
+        >
+          More <Chevron open />
+        </button>
+        {moreMenu && (
+          <ContextMenu
+            x={moreMenu.x}
+            y={moreMenu.y}
+            onClose={() => setMoreMenu(null)}
+            items={[
+              {
+                label: 'Import…',
+                disabled: busy || readOnly || !isConnected,
+                onSelect: () => useDataTransferStore.getState().open({
+                  mode: 'file-import',
+                  targetConnectionId: connectionId,
+                  sourceDatabase: database,
+                  sourceCollection: collection,
+                }),
+              },
+              {
+                label: 'Transfer matching documents…',
+                disabled: busy || !isConnected,
+                onSelect: () => useDataTransferStore.getState().open({
+                  mode: 'connection-copy',
+                  sourceConnectionId: connectionId,
+                  sourceDatabase: database,
+                  sourceCollection: collection,
+                  filterSource: criteria.filter || EMPTY_FILTER,
+                }),
+              },
+              {
+                label: 'Open in SQL',
+                disabled: busy,
+                onSelect: () => {
+                  useWorkspaceStore.getState().openSql({
+                    connectionId,
+                    database,
+                    title: `${database}.${collection} SQL`,
+                    editorContent: sqlQueryTemplate(collection, effectivePageSize),
+                  });
+                },
+              },
+            ]}
+          />
         )}
-        <ToolbarButton
-          secondary
-          onClick={() => void openBulkEditor()}
-          disabled={!canWriteSelection || busy || !!bulkEditor}
-        >
-          Edit selected ({selectedRows.length})
-        </ToolbarButton>
-        <ToolbarButton
-          danger
-          onClick={() => void deleteSelectedDocuments()}
-          disabled={!canWriteSelection || busy || !!bulkEditor}
-        >
-          Delete selected ({selectedRows.length})
-        </ToolbarButton>
-        <ToolbarButton onClick={openNewDocument} disabled={readOnly || busy || !!bulkEditor}>New</ToolbarButton>
-        <ToolbarButton
-          secondary
-          onClick={() => useWorkspaceStore.getState().openSql({
-            connectionId,
-            database,
-            title: `${database}.${collection} SQL`,
-            editorContent: sqlQueryTemplate(collection, effectivePageSize),
-          })}
-          disabled={busy}
-        >
-          Open in SQL
-        </ToolbarButton>
       </div>
 
       {exportOpen && (
@@ -821,14 +876,13 @@ export function CollectionBrowser({ tab }: { tab: WorkspaceTab }) {
           onValidationChange={handleCriteriaValidation}
           onApply={applyCriteria}
           onClear={clearCriteria}
-          onRefresh={() => void reloadCurrentPage()}
         />
       )}
 
       {error && (
         <div style={s.error} role="alert">
           <span>{error}</span>
-          <button style={s.secondaryButton} onClick={() => setError(null)}>Dismiss</button>
+          <button type="button" className="btn" onClick={() => setError(null)}>Dismiss</button>
         </div>
       )}
       {bulkFailure && (
@@ -886,6 +940,7 @@ export function CollectionBrowser({ tab }: { tab: WorkspaceTab }) {
             onMoveColumn={moveColumn}
             onColumnFilterChange={updateColumnFilter}
             onApplyFilters={applyCriteria}
+            onClearFilters={criteria.filter.trim() === EMPTY_FILTER ? undefined : clearCriteria}
           />
         )}
         {fetchState && (

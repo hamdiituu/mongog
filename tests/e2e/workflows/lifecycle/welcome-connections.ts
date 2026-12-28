@@ -14,7 +14,7 @@ export async function runWelcomeReleaseAndSettings(context: LifecycleContext): P
   const page = await context.launch();
   await expectViewportLocked(page);
   await expect(page).toHaveTitle('MongoG');
-  await expect(page.getByText('Welcome back')).toBeVisible();
+  await expect(page.getByText('Connect to your first MongoDB server')).toBeVisible();
   await expect(page.getByTestId('welcome-mongog-brand')).toHaveAccessibleName('MongoG');
   await expect(page.getByTestId('welcome-mongog-brand').locator('img'))
     .toHaveAttribute('src', /mongog-icon.*\.png/);

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  connectionFailure,
   connectionRequest,
   draftFromProfile,
   emptyConnectionDraft,
@@ -56,5 +57,14 @@ describe('connection form draft', () => {
       .toThrow(/Credentials/);
     expect(() => connectionRequest({ ...emptyConnectionDraft(), name: 'Bad pool', minPoolSize: '5', maxPoolSize: '2' }))
       .toThrow(/Min pool size/);
+  });
+
+  it('explains a failed connection and keeps the message of the driver as detail', () => {
+    const failure = connectionFailure({ category: 'ServerSelection', message: 'Topology: Unknown' }, 'Failed.');
+    expect(failure.text).toMatch(/^No MongoDB server answered/);
+    expect(failure.detail).toBe('Topology: Unknown');
+    expect(connectionFailure({ category: 'Validation', message: 'Name is required.' }, 'Failed.'))
+      .toEqual({ text: 'Name is required.' });
+    expect(connectionFailure(undefined, 'Failed.')).toEqual({ text: 'Failed.' });
   });
 });

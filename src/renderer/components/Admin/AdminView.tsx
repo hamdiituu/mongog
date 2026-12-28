@@ -30,13 +30,13 @@ const ui: Record<string, React.CSSProperties> = {
   panel: { maxWidth: 1100, margin: '0 auto' },
   row: { display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' },
   input: { background: 'var(--color-input)', color: 'var(--color-text)', border: '1px solid var(--color-border)', borderRadius: 3, padding: '6px 8px', fontSize: 12 },
-  textarea: { width: '100%', minHeight: 82, resize: 'vertical', fontFamily: 'monospace', background: 'var(--color-input)', color: 'var(--color-text)', border: '1px solid var(--color-border)', borderRadius: 3, padding: 8, boxSizing: 'border-box' },
+  textarea: { width: '100%', minHeight: 82, resize: 'vertical', fontFamily: 'var(--font-mono)', background: 'var(--color-input)', color: 'var(--color-text)', border: '1px solid var(--color-border)', borderRadius: 3, padding: 8, boxSizing: 'border-box' },
   button: { background: 'var(--color-accent)', border: 0, borderRadius: 3, color: 'white', padding: '6px 11px', cursor: 'pointer', fontSize: 12 },
   secondary: { background: 'var(--color-input-soft)', border: '1px solid var(--color-border-strong)', borderRadius: 3, color: 'var(--color-text)', padding: '5px 10px', cursor: 'pointer', fontSize: 12 },
   danger: { background: 'var(--color-danger-button)', border: 0, borderRadius: 3, color: 'white', padding: '5px 9px', cursor: 'pointer', fontSize: 12 },
-  card: { border: '1px solid #383838', borderRadius: 4, background: 'var(--color-panel)', padding: 12, marginTop: 10 },
-  pre: { whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', fontFamily: 'monospace', fontSize: 11, color: 'var(--color-code-text)', margin: 0 },
-  label: { color: 'var(--color-text-muted)', fontSize: 11, display: 'block', marginBottom: 4 },
+  card: { border: '1px solid var(--color-border)', borderRadius: 4, background: 'var(--color-panel)', padding: 12, marginTop: 10 },
+  pre: { whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', fontFamily: 'var(--font-mono)', fontSize: 12, color: 'var(--color-code-text)', margin: 0 },
+  label: { color: 'var(--color-text-muted)', fontSize: 12, display: 'block', marginBottom: 4 },
   muted: { color: 'var(--color-text-muted)', fontSize: 12 },
 };
 
@@ -114,13 +114,13 @@ export function AdminView({ tab }: { tab: WorkspaceTab }) {
           <option value="">Select collection</option>
           {collections.map((item) => <option key={item.name} value={item.name}>{item.name}</option>)}
         </select>
-        {profile?.readOnly && <span style={{ color: 'var(--color-warning)', fontSize: 11 }}>Read-only connection</span>}
+        {profile?.readOnly && <span style={{ color: 'var(--color-warning)', fontSize: 12 }}>Read-only connection</span>}
       </div>
       <div style={ui.nav}>
         {sections.map((item) => (
           <button
             key={item.id}
-            style={{ ...ui.navButton, ...(section === item.id ? { color: '#fff', borderBottomColor: 'var(--color-focus)' } : {}) }}
+            style={{ ...ui.navButton, ...(section === item.id ? { color: 'var(--color-text)', borderBottom: '2px solid var(--color-accent-text)' } : {}) }}
             onClick={() => updateTab(tab.id, { adminSection: item.id })}
           >{item.label}</button>
         ))}
@@ -356,7 +356,7 @@ function ChangesSection({ connectionId, database, collection, tabId }: Collectio
           <option value="default">default</option><option value="updateLookup">updateLookup</option><option value="whenAvailable">whenAvailable</option><option value="required">required</option>
         </select>
         {!streamId ? <button style={ui.button} disabled={!databaseWide && !collection} onClick={() => void start()}>Start stream</button> : <button style={ui.danger} onClick={() => void stop()}>Stop stream</button>}
-        <span style={{ color: streamId ? '#89d185' : 'var(--color-text-muted)', fontSize: 12 }}>{streamId ? 'Listening' : 'Stopped'}</span>
+        <span style={{ color: streamId ? 'var(--color-success)' : 'var(--color-text-muted)', fontSize: 12 }}>{streamId ? 'Listening' : 'Stopped'}</span>
       </div>
     </div>
     {error && <ErrorBox message={error} />}

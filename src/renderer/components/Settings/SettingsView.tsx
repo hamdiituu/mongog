@@ -18,19 +18,19 @@ const options: Array<{
     id: 'dark',
     label: 'Dark',
     description: 'MongoG’s focused dark workspace.',
-    preview: { app: '#1e1e1e', panel: '#2d2d2d', text: '#ddd', accent: '#0e639c' },
+    preview: { app: '#17191a', panel: '#25292a', text: '#e3e7e6', accent: '#1f7a43' },
   },
   {
     id: 'light',
     label: 'Light',
     description: 'A clear, high-contrast light workspace.',
-    preview: { app: '#f7f8fa', panel: '#e6e9ef', text: '#202733', accent: '#0969a5' },
+    preview: { app: '#f7f8fa', panel: '#e6e9ef', text: '#202733', accent: '#1b7340' },
   },
   {
     id: 'system',
     label: 'System',
     description: 'Follow the operating system appearance.',
-    preview: { app: '#f7f8fa', panel: '#252526', text: '#5f6978', accent: '#0e639c' },
+    preview: { app: '#f7f8fa', panel: '#1d2021', text: '#5f6978', accent: '#1f7a43' },
   },
 ];
 
@@ -261,9 +261,6 @@ export function SettingsView() {
     >
       <div style={{ width: 'min(880px, calc(100% - 48px))', margin: '0 auto', padding: '34px 0 56px' }}>
         <div style={{ marginBottom: 28 }}>
-          <div style={{ color: theme.colors.success, fontSize: 11, fontWeight: 700, letterSpacing: 1.2, textTransform: 'uppercase' }}>
-            Application
-          </div>
           <h1 style={{ margin: '7px 0 8px', fontSize: 25, fontWeight: 650 }}>Settings</h1>
           <p style={{ margin: 0, maxWidth: 620, color: theme.colors.textMuted, fontSize: 13, lineHeight: 1.55 }}>
             Personalize MongoG’s appearance and how BSON data is shown. Changes apply immediately and persist across sessions.
@@ -273,7 +270,7 @@ export function SettingsView() {
         <section style={{ border: `1px solid ${theme.colors.border}`, borderRadius: 7, background: theme.colors.panel, overflow: 'hidden' }}>
           <div style={{ padding: '15px 17px', borderBottom: `1px solid ${theme.colors.border}` }}>
             <h2 style={{ margin: 0, fontSize: 14 }}>Appearance</h2>
-            <div style={{ marginTop: 5, color: theme.colors.textMuted, fontSize: 11 }}>Choose the color theme and visible workspace shortcuts.</div>
+            <div style={{ marginTop: 5, color: theme.colors.textMuted, fontSize: 12 }}>Choose the color theme and visible workspace shortcuts.</div>
           </div>
 
           <div role="radiogroup" aria-label="Application theme" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 12, padding: 16 }}>
@@ -289,19 +286,19 @@ export function SettingsView() {
                   disabled={!loaded || saving}
                   onClick={() => void setTheme(option.id)}
                   style={{
-                    border: `1px solid ${selected ? theme.colors.accentHover : theme.colors.borderStrong}`,
+                    border: `1px solid ${selected ? theme.colors.accentText : theme.colors.borderStrong}`,
                     borderRadius: 6, background: selected ? theme.colors.selected : theme.colors.input,
                     color: theme.colors.text, padding: 0, overflow: 'hidden', textAlign: 'left',
                     cursor: !loaded || saving ? 'default' : 'pointer', opacity: !loaded ? 0.65 : 1,
-                    boxShadow: selected ? `0 0 0 1px ${theme.colors.accentHover}` : 'none',
+                    boxShadow: selected ? `0 0 0 1px ${theme.colors.accentText}` : 'none',
                   }}
                 >
                   <ThemePreview {...option.preview} />
                   <span style={{ display: 'flex', alignItems: 'flex-start', gap: 9, padding: '11px 12px 13px' }}>
-                    <span aria-hidden="true" style={{ marginTop: 2, width: 13, height: 13, borderRadius: '50%', border: `1px solid ${selected ? theme.colors.accentHover : theme.colors.borderStrong}`, background: selected ? theme.colors.accent : 'transparent', boxShadow: selected ? `inset 0 0 0 3px ${theme.colors.input}` : 'none', flexShrink: 0 }} />
+                    <span aria-hidden="true" style={{ marginTop: 2, width: 13, height: 13, borderRadius: '50%', border: `1px solid ${selected ? theme.colors.accentText : theme.colors.borderStrong}`, background: selected ? theme.colors.accent : 'transparent', boxShadow: selected ? `inset 0 0 0 3px ${theme.colors.input}` : 'none', flexShrink: 0 }} />
                     <span>
                       <strong style={{ display: 'block', fontSize: 12 }}>{option.label}</strong>
-                      <span style={{ display: 'block', marginTop: 4, color: theme.colors.textMuted, fontSize: 10, lineHeight: 1.4 }}>{option.description}</span>
+                      <span style={{ display: 'block', marginTop: 4, color: theme.colors.textMuted, fontSize: 11, lineHeight: 1.4 }}>{option.description}</span>
                     </span>
                   </span>
                 </button>
@@ -311,16 +308,16 @@ export function SettingsView() {
 
           <div style={{ padding: '14px 17px 0', borderTop: `1px solid ${theme.colors.border}` }}>
             <strong style={{ display: 'block', fontSize: 12 }}>Workspace toolbar</strong>
-            <span style={{ display: 'block', marginTop: 4, color: theme.colors.textMuted, fontSize: 10, lineHeight: 1.45 }}>
+            <span style={{ display: 'block', marginTop: 4, color: theme.colors.textMuted, fontSize: 11, lineHeight: 1.45 }}>
               Choose which shortcuts appear before the open workspace tabs. Hidden actions remain available elsewhere in the application.
             </span>
           </div>
-          <div data-testid="workspace-toolbar-settings" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 0, padding: '8px 16px 16px' }}>
+          <div data-testid="workspace-toolbar-settings" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '0 32px', padding: '8px 16px 16px' }}>
             {toolbarActionOptions.map((option) => (
               <div key={option.id} style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto', alignItems: 'center', gap: 16, padding: '10px 0' }}>
                 <div>
-                  <strong style={{ display: 'block', fontSize: 11 }}>{option.label}</strong>
-                  <span style={{ display: 'block', marginTop: 3, color: theme.colors.textMuted, fontSize: 9, lineHeight: 1.4 }}>
+                  <strong style={{ display: 'block', fontSize: 12 }}>{option.label}</strong>
+                  <span style={{ display: 'block', marginTop: 3, color: theme.colors.textMuted, fontSize: 11, lineHeight: 1.4 }}>
                     {option.description}
                   </span>
                 </div>
@@ -338,7 +335,7 @@ export function SettingsView() {
         <section style={{ marginTop: 18, border: `1px solid ${theme.colors.border}`, borderRadius: 7, background: theme.colors.panel, overflow: 'hidden' }}>
           <div style={{ padding: '15px 17px', borderBottom: `1px solid ${theme.colors.border}` }}>
             <h2 style={{ margin: 0, fontSize: 14 }}>Data display</h2>
-            <div style={{ marginTop: 5, color: theme.colors.textMuted, fontSize: 11, lineHeight: 1.45 }}>
+            <div style={{ marginTop: 5, color: theme.colors.textMuted, fontSize: 12, lineHeight: 1.45 }}>
               Choose one global BSON format for Documents, Query results, console output, and criteria editors. Stored data remains lossless Canonical EJSON.
             </div>
           </div>
@@ -356,21 +353,21 @@ export function SettingsView() {
                   disabled={!loaded || saving}
                   onClick={() => void setBsonDisplayMode(option.id)}
                   style={{
-                    minWidth: 0, border: `1px solid ${selected ? theme.colors.accentHover : theme.colors.borderStrong}`,
+                    minWidth: 0, border: `1px solid ${selected ? theme.colors.accentText : theme.colors.borderStrong}`,
                     borderRadius: 6, background: selected ? theme.colors.selected : theme.colors.input,
                     color: theme.colors.text, padding: 0, overflow: 'hidden', textAlign: 'left',
                     cursor: !loaded || saving ? 'default' : 'pointer', opacity: !loaded ? 0.65 : 1,
-                    boxShadow: selected ? `0 0 0 1px ${theme.colors.accentHover}` : 'none',
+                    boxShadow: selected ? `0 0 0 1px ${theme.colors.accentText}` : 'none',
                   }}
                 >
-                  <pre aria-hidden="true" style={{ boxSizing: 'border-box', height: 78, margin: 0, padding: '12px 13px', overflow: 'hidden', borderBottom: `1px solid ${theme.colors.border}`, background: theme.colors.app, color: option.id === 'mongosh' ? theme.colors.warning : theme.colors.textMuted, fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', fontSize: 10, lineHeight: 1.55, whiteSpace: 'pre-wrap' }}>
+                  <pre aria-hidden="true" style={{ boxSizing: 'border-box', height: 78, margin: 0, padding: '12px 13px', overflow: 'hidden', borderBottom: `1px solid ${theme.colors.border}`, background: theme.colors.app, color: option.id === 'mongosh' ? theme.colors.warning : theme.colors.textMuted, fontFamily: 'var(--font-mono)', fontSize: 11, lineHeight: 1.55, whiteSpace: 'pre-wrap' }}>
                     {option.example}
                   </pre>
                   <span style={{ display: 'flex', alignItems: 'flex-start', gap: 9, padding: '11px 12px 13px' }}>
-                    <span aria-hidden="true" style={{ marginTop: 2, width: 13, height: 13, borderRadius: '50%', border: `1px solid ${selected ? theme.colors.accentHover : theme.colors.borderStrong}`, background: selected ? theme.colors.accent : 'transparent', boxShadow: selected ? `inset 0 0 0 3px ${theme.colors.input}` : 'none', flexShrink: 0 }} />
+                    <span aria-hidden="true" style={{ marginTop: 2, width: 13, height: 13, borderRadius: '50%', border: `1px solid ${selected ? theme.colors.accentText : theme.colors.borderStrong}`, background: selected ? theme.colors.accent : 'transparent', boxShadow: selected ? `inset 0 0 0 3px ${theme.colors.input}` : 'none', flexShrink: 0 }} />
                     <span>
                       <strong style={{ display: 'block', fontSize: 12 }}>{option.label}</strong>
-                      <span style={{ display: 'block', marginTop: 4, color: theme.colors.textMuted, fontSize: 10, lineHeight: 1.4 }}>{option.description}</span>
+                      <span style={{ display: 'block', marginTop: 4, color: theme.colors.textMuted, fontSize: 11, lineHeight: 1.4 }}>{option.description}</span>
                     </span>
                   </span>
                 </button>
@@ -380,7 +377,7 @@ export function SettingsView() {
 
           <div style={{ padding: '14px 17px 0', borderTop: `1px solid ${theme.colors.border}` }}>
             <strong style={{ display: 'block', fontSize: 12 }}>Table column order</strong>
-            <span style={{ display: 'block', marginTop: 4, color: theme.colors.textMuted, fontSize: 10, lineHeight: 1.45 }}>
+            <span style={{ display: 'block', marginTop: 4, color: theme.colors.textMuted, fontSize: 11, lineHeight: 1.45 }}>
               Applies to Collection Documents and Query Results. A manually reordered Documents tab keeps its own order until closed.
             </span>
           </div>
@@ -403,19 +400,19 @@ export function SettingsView() {
                   onClick={() => void setTableColumnOrder(option.id)}
                   style={{
                     minWidth: 0, minHeight: 82,
-                    border: `1px solid ${selected ? theme.colors.accentHover : theme.colors.borderStrong}`,
+                    border: `1px solid ${selected ? theme.colors.accentText : theme.colors.borderStrong}`,
                     borderRadius: 6, background: selected ? theme.colors.selected : theme.colors.input,
                     color: theme.colors.text, padding: '11px 12px', textAlign: 'left',
                     cursor: !loaded || saving ? 'default' : 'pointer',
-                    boxShadow: selected ? `0 0 0 1px ${theme.colors.accentHover}` : 'none',
+                    boxShadow: selected ? `0 0 0 1px ${theme.colors.accentText}` : 'none',
                   }}
                 >
                   <span style={{ display: 'flex', alignItems: 'flex-start', gap: 9 }}>
-                    <span aria-hidden="true" style={{ marginTop: 2, width: 13, height: 13, borderRadius: '50%', border: `1px solid ${selected ? theme.colors.accentHover : theme.colors.borderStrong}`, background: selected ? theme.colors.accent : 'transparent', boxShadow: selected ? `inset 0 0 0 3px ${theme.colors.input}` : 'none', flexShrink: 0 }} />
+                    <span aria-hidden="true" style={{ marginTop: 2, width: 13, height: 13, borderRadius: '50%', border: `1px solid ${selected ? theme.colors.accentText : theme.colors.borderStrong}`, background: selected ? theme.colors.accent : 'transparent', boxShadow: selected ? `inset 0 0 0 3px ${theme.colors.input}` : 'none', flexShrink: 0 }} />
                     <span style={{ minWidth: 0 }}>
                       <strong style={{ display: 'block', fontSize: 12 }}>{option.label}</strong>
-                      <span style={{ display: 'block', marginTop: 4, color: theme.colors.textMuted, fontSize: 10, lineHeight: 1.4 }}>{option.description}</span>
-                      <code style={{ display: 'block', marginTop: 7, color: theme.colors.warning, fontSize: 9, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{option.example}</code>
+                      <span style={{ display: 'block', marginTop: 4, color: theme.colors.textMuted, fontSize: 11, lineHeight: 1.4 }}>{option.description}</span>
+                      <code style={{ display: 'block', marginTop: 7, color: theme.colors.warning, fontSize: 11, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{option.example}</code>
                     </span>
                   </span>
                 </button>
@@ -425,7 +422,7 @@ export function SettingsView() {
 
           <div style={{ padding: '14px 17px 0', borderTop: `1px solid ${theme.colors.border}` }}>
             <strong style={{ display: 'block', fontSize: 12 }}>Database and collection order</strong>
-            <span style={{ display: 'block', marginTop: 4, color: theme.colors.textMuted, fontSize: 10, lineHeight: 1.45 }}>
+            <span style={{ display: 'block', marginTop: 4, color: theme.colors.textMuted, fontSize: 11, lineHeight: 1.45 }}>
               Applies across Explorer, editors, Administration, Data Transfer, Command Palette, and completions. MongoDB does not provide creation timestamps; Database order preserves its returned order.
             </span>
           </div>
@@ -452,19 +449,19 @@ export function SettingsView() {
         <section data-testid="query-editor-settings" style={{ marginTop: 18, border: `1px solid ${theme.colors.border}`, borderRadius: 7, background: theme.colors.panel, overflow: 'hidden' }}>
           <div style={{ padding: '15px 17px', borderBottom: `1px solid ${theme.colors.border}` }}>
             <h2 style={{ margin: 0, fontSize: 14 }}>Query editor</h2>
-            <div style={{ marginTop: 5, color: theme.colors.textMuted, fontSize: 11, lineHeight: 1.45 }}>
+            <div style={{ marginTop: 5, color: theme.colors.textMuted, fontSize: 12, lineHeight: 1.45 }}>
               Shared by Query tabs and collection Query views. Changes are saved automatically.
             </div>
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto', alignItems: 'center', gap: '16px 24px', padding: 16 }}>
             <div>
               <strong style={{ display: 'block', fontSize: 12 }}>Font size</strong>
-              <span style={{ display: 'block', marginTop: 4, color: theme.colors.textMuted, fontSize: 10, lineHeight: 1.45 }}>
+              <span style={{ display: 'block', marginTop: 4, color: theme.colors.textMuted, fontSize: 11, lineHeight: 1.45 }}>
                 Query text size in pixels, from 8 to 72. Default: 13.
               </span>
-              {fontSizeError && <span id="query-font-size-error" role="alert" style={{ display: 'block', marginTop: 5, color: theme.colors.danger, fontSize: 10 }}>{fontSizeError}</span>}
+              {fontSizeError && <span id="query-font-size-error" role="alert" style={{ display: 'block', marginTop: 5, color: theme.colors.danger, fontSize: 11 }}>{fontSizeError}</span>}
             </div>
-            <label style={{ display: 'grid', gap: 4, color: theme.colors.textMuted, fontSize: 9 }}>
+            <label style={{ display: 'grid', gap: 4, color: theme.colors.textMuted, fontSize: 11 }}>
               FONT SIZE (PX)
               <input
                 aria-label="Query font size"
@@ -489,7 +486,7 @@ export function SettingsView() {
             </label>
             <div>
               <strong style={{ display: 'block', fontSize: 12 }}>Mouse wheel zoom</strong>
-              <span style={{ display: 'block', marginTop: 4, color: theme.colors.textMuted, fontSize: 10, lineHeight: 1.45 }}>
+              <span style={{ display: 'block', marginTop: 4, color: theme.colors.textMuted, fontSize: 11, lineHeight: 1.45 }}>
                 Hold Cmd on macOS or Ctrl on Windows/Linux while scrolling over Query text. The new font size is saved for all Query editors.
               </span>
             </div>
@@ -500,7 +497,7 @@ export function SettingsView() {
         <section data-testid="collection-defaults-settings" style={{ marginTop: 18, border: `1px solid ${theme.colors.border}`, borderRadius: 7, background: theme.colors.panel, overflow: 'hidden' }}>
           <div style={{ padding: '15px 17px', borderBottom: `1px solid ${theme.colors.border}` }}>
             <h2 style={{ margin: 0, fontSize: 14 }}>Collection &amp; query defaults</h2>
-            <div style={{ marginTop: 5, color: theme.colors.textMuted, fontSize: 11, lineHeight: 1.45 }}>
+            <div style={{ marginTop: 5, color: theme.colors.textMuted, fontSize: 12, lineHeight: 1.45 }}>
               Choose how newly opened collections start, how many documents each new result page reads and how long a query may run.
             </div>
           </div>
@@ -524,18 +521,18 @@ export function SettingsView() {
                   })}
                   style={{
                     minHeight: 70,
-                    border: `1px solid ${selected ? theme.colors.accentHover : theme.colors.borderStrong}`,
+                    border: `1px solid ${selected ? theme.colors.accentText : theme.colors.borderStrong}`,
                     borderRadius: 6,
                     background: selected ? theme.colors.selected : theme.colors.input,
                     color: theme.colors.text,
                     padding: '12px 13px',
                     textAlign: 'left',
                     cursor: !loaded || saving ? 'default' : 'pointer',
-                    boxShadow: selected ? `0 0 0 1px ${theme.colors.accentHover}` : 'none',
+                    boxShadow: selected ? `0 0 0 1px ${theme.colors.accentText}` : 'none',
                   }}
                 >
                   <strong style={{ display: 'block', fontSize: 12 }}>{option.label}</strong>
-                  <span style={{ display: 'block', marginTop: 5, color: theme.colors.textMuted, fontSize: 10, lineHeight: 1.45 }}>
+                  <span style={{ display: 'block', marginTop: 5, color: theme.colors.textMuted, fontSize: 11, lineHeight: 1.45 }}>
                     {option.description}
                   </span>
                 </button>
@@ -545,7 +542,7 @@ export function SettingsView() {
 
           <div style={{ padding: '16px 17px 0' }}>
             <strong style={{ display: 'block', fontSize: 12 }}>Opening collections from Explorer</strong>
-            <span style={{ display: 'block', marginTop: 4, color: theme.colors.textMuted, fontSize: 10, lineHeight: 1.45 }}>
+            <span style={{ display: 'block', marginTop: 4, color: theme.colors.textMuted, fontSize: 11, lineHeight: 1.45 }}>
               Choose whether collection clicks and Open Documents reuse an open namespace tab or create a separate workspace.
             </span>
           </div>
@@ -568,18 +565,18 @@ export function SettingsView() {
                   onClick={() => void setExplorerCollectionOpenBehavior(option.id)}
                   style={{
                     minHeight: 70,
-                    border: `1px solid ${selected ? theme.colors.accentHover : theme.colors.borderStrong}`,
+                    border: `1px solid ${selected ? theme.colors.accentText : theme.colors.borderStrong}`,
                     borderRadius: 6,
                     background: selected ? theme.colors.selected : theme.colors.input,
                     color: theme.colors.text,
                     padding: '12px 13px',
                     textAlign: 'left',
                     cursor: !loaded || saving ? 'default' : 'pointer',
-                    boxShadow: selected ? `0 0 0 1px ${theme.colors.accentHover}` : 'none',
+                    boxShadow: selected ? `0 0 0 1px ${theme.colors.accentText}` : 'none',
                   }}
                 >
                   <strong style={{ display: 'block', fontSize: 12 }}>{option.label}</strong>
-                  <span style={{ display: 'block', marginTop: 5, color: theme.colors.textMuted, fontSize: 10, lineHeight: 1.45 }}>
+                  <span style={{ display: 'block', marginTop: 5, color: theme.colors.textMuted, fontSize: 11, lineHeight: 1.45 }}>
                     {option.description}
                   </span>
                 </button>
@@ -590,7 +587,7 @@ export function SettingsView() {
           <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto', alignItems: 'center', gap: '16px 24px', padding: 16 }}>
             <div>
               <strong style={{ display: 'block', fontSize: 12 }}>Run the default query automatically</strong>
-              <span style={{ display: 'block', marginTop: 4, color: theme.colors.textMuted, fontSize: 10, lineHeight: 1.45 }}>
+              <span style={{ display: 'block', marginTop: 4, color: theme.colors.textMuted, fontSize: 11, lineHeight: 1.45 }}>
                 Runs once only when a new collection opens in Query and its connection is already online.
               </span>
             </div>
@@ -620,7 +617,7 @@ export function SettingsView() {
 
             <div>
               <strong style={{ display: 'block', fontSize: 12 }}>Open Documents criteria by default</strong>
-              <span style={{ display: 'block', marginTop: 4, color: theme.colors.textMuted, fontSize: 10, lineHeight: 1.45 }}>
+              <span style={{ display: 'block', marginTop: 4, color: theme.colors.textMuted, fontSize: 11, lineHeight: 1.45 }}>
                 Applies to newly opened collections and tabs restored at startup. Existing tabs keep their current Criteria visibility.
               </span>
             </div>
@@ -628,12 +625,12 @@ export function SettingsView() {
 
             <div>
               <strong style={{ display: 'block', fontSize: 12 }}>Global page size</strong>
-              <span style={{ display: 'block', marginTop: 4, color: theme.colors.textMuted, fontSize: 10, lineHeight: 1.45 }}>
+              <span style={{ display: 'block', marginTop: 4, color: theme.colors.textMuted, fontSize: 11, lineHeight: 1.45 }}>
                 Used by new Documents cursors, Query result pages and generated collection query limits.
               </span>
-              {pageSizeError && <span role="alert" style={{ display: 'block', marginTop: 5, color: theme.colors.danger, fontSize: 10 }}>{pageSizeError}</span>}
+              {pageSizeError && <span role="alert" style={{ display: 'block', marginTop: 5, color: theme.colors.danger, fontSize: 11 }}>{pageSizeError}</span>}
             </div>
-            <label style={{ display: 'grid', gap: 4, color: theme.colors.textMuted, fontSize: 9 }}>
+            <label style={{ display: 'grid', gap: 4, color: theme.colors.textMuted, fontSize: 11 }}>
               PAGE SIZE
               <input
                 aria-label="Global page size"
@@ -662,13 +659,13 @@ export function SettingsView() {
 
             <div>
               <strong style={{ display: 'block', fontSize: 12 }}>Query timeout</strong>
-              <span style={{ display: 'block', marginTop: 4, color: theme.colors.textMuted, fontSize: 10, lineHeight: 1.45 }}>
+              <span style={{ display: 'block', marginTop: 4, color: theme.colors.textMuted, fontSize: 11, lineHeight: 1.45 }}>
                 {settings.execution.defaultTimeoutMS === 0
                   ? 'Queries, SQL and Documents filters wait until MongoDB answers. Use Cancel to stop a long-running query.'
                   : 'Applies to Query and SQL runs, Documents filters and loading more result pages. Trusted scripts never time out.'}
               </span>
             </div>
-            <label style={{ display: 'grid', gap: 4, color: theme.colors.textMuted, fontSize: 9 }}>
+            <label style={{ display: 'grid', gap: 4, color: theme.colors.textMuted, fontSize: 11 }}>
               TIMEOUT
               <select
                 aria-label="Query timeout"
@@ -692,20 +689,20 @@ export function SettingsView() {
         <section data-testid="connection-lifecycle-settings" style={{ marginTop: 18, border: `1px solid ${theme.colors.border}`, borderRadius: 7, background: theme.colors.panel, overflow: 'hidden' }}>
           <div style={{ padding: '15px 17px', borderBottom: `1px solid ${theme.colors.border}` }}>
             <h2 style={{ margin: 0, fontSize: 14 }}>Connection lifecycle</h2>
-            <div style={{ marginTop: 5, color: theme.colors.textMuted, fontSize: 11, lineHeight: 1.45 }}>
+            <div style={{ marginTop: 5, color: theme.colors.textMuted, fontSize: 12, lineHeight: 1.45 }}>
               Control how long an unused MongoDB connection stays online. Running queries, exports, transfers and live Change Streams are never disconnected as idle.
             </div>
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto', alignItems: 'center', gap: '16px 24px', padding: 17 }}>
             <div>
               <strong style={{ display: 'block', fontSize: 12 }}>Disconnect idle connections after</strong>
-              <span style={{ display: 'block', marginTop: 4, color: theme.colors.textMuted, fontSize: 10, lineHeight: 1.45 }}>
+              <span style={{ display: 'block', marginTop: 4, color: theme.colors.textMuted, fontSize: 11, lineHeight: 1.45 }}>
                 {settings.connection.idleTimeoutMS === 0
                   ? 'Connections remain online until you disconnect them, the app closes or the runtime stops.'
                   : 'Saving a new duration restarts the idle timer for every currently open connection.'}
               </span>
             </div>
-            <label style={{ display: 'grid', gap: 4, color: theme.colors.textMuted, fontSize: 9 }}>
+            <label style={{ display: 'grid', gap: 4, color: theme.colors.textMuted, fontSize: 11 }}>
               IDLE TIMEOUT
               <select
                 aria-label="Disconnect idle connections after"
@@ -729,19 +726,19 @@ export function SettingsView() {
         <section data-testid="audit-settings" style={{ marginTop: 18, border: `1px solid ${theme.colors.border}`, borderRadius: 7, background: theme.colors.panel, overflow: 'hidden' }}>
           <div style={{ padding: '15px 17px', borderBottom: `1px solid ${theme.colors.border}` }}>
             <h2 style={{ margin: 0, fontSize: 14 }}>Activity &amp; audit</h2>
-            <div style={{ marginTop: 5, color: theme.colors.textMuted, fontSize: 11, lineHeight: 1.45 }}>
+            <div style={{ marginTop: 5, color: theme.colors.textMuted, fontSize: 12, lineHeight: 1.45 }}>
               Review MongoDB operations performed by MongoG. Logs stay on this device and never include credentials, document bodies or file paths.
             </div>
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto', alignItems: 'center', gap: '15px 24px', padding: 17 }}>
             <div>
               <strong style={{ display: 'block', fontSize: 12 }}>Retention policy</strong>
-              <span style={{ display: 'block', marginTop: 4, color: theme.colors.textMuted, fontSize: 10, lineHeight: 1.45 }}>
+              <span style={{ display: 'block', marginTop: 4, color: theme.colors.textMuted, fontSize: 11, lineHeight: 1.45 }}>
                 Oldest entries are pruned by age and entry count at startup and periodically while the app is running.
               </span>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <label style={{ display: 'grid', gap: 4, color: theme.colors.textMuted, fontSize: 9 }}>
+              <label style={{ display: 'grid', gap: 4, color: theme.colors.textMuted, fontSize: 11 }}>
                 RETENTION DAYS
                 <input
                   key={`audit-days-${settings.audit.retentionDays}`}
@@ -755,7 +752,7 @@ export function SettingsView() {
                   style={{ width: 112, height: 29, boxSizing: 'border-box', border: `1px solid ${theme.colors.borderStrong}`, borderRadius: 4, background: theme.colors.input, color: theme.colors.text, padding: '0 8px' }}
                 />
               </label>
-              <label style={{ display: 'grid', gap: 4, color: theme.colors.textMuted, fontSize: 9 }}>
+              <label style={{ display: 'grid', gap: 4, color: theme.colors.textMuted, fontSize: 11 }}>
                 MAXIMUM ENTRIES
                 <input
                   key={`audit-max-${settings.audit.maxEntries}`}
@@ -773,7 +770,7 @@ export function SettingsView() {
             </div>
             <div>
               <strong style={{ display: 'block', fontSize: 12 }}>Activity Log</strong>
-              <span style={{ display: 'block', marginTop: 4, color: theme.colors.textMuted, fontSize: 10 }}>
+              <span style={{ display: 'block', marginTop: 4, color: theme.colors.textMuted, fontSize: 11 }}>
                 Explore reports, filter operations, inspect safe details and remove entries.
               </span>
             </div>
@@ -781,33 +778,33 @@ export function SettingsView() {
               <button
                 type="button"
                 onClick={openActivityLog}
-                style={{ minHeight: 30, border: `1px solid ${theme.colors.accentHover}`, borderRadius: 4, background: theme.colors.accent, color: '#fff', padding: '0 12px', cursor: 'pointer', fontSize: 11 }}
+                style={{ minHeight: 30, border: `1px solid ${theme.colors.accent}`, borderRadius: 4, background: theme.colors.accent, color: '#fff', padding: '0 12px', cursor: 'pointer', fontSize: 12 }}
               >
                 Open Activity Log
               </button>
               <button
                 type="button"
                 onClick={() => void clearAllLogs()}
-                style={{ minHeight: 30, border: `1px solid ${theme.colors.danger}`, borderRadius: 4, background: 'transparent', color: theme.colors.danger, padding: '0 12px', cursor: 'pointer', fontSize: 11 }}
+                style={{ minHeight: 30, border: `1px solid ${theme.colors.danger}`, borderRadius: 4, background: 'transparent', color: theme.colors.danger, padding: '0 12px', cursor: 'pointer', fontSize: 12 }}
               >
                 Clear All Logs…
               </button>
             </div>
           </div>
-          {auditMessage && <div aria-live="polite" style={{ padding: '0 17px 14px', color: theme.colors.textMuted, fontSize: 10 }}>{auditMessage}</div>}
+          {auditMessage && <div aria-live="polite" style={{ padding: '0 17px 14px', color: theme.colors.textMuted, fontSize: 11 }}>{auditMessage}</div>}
         </section>
 
         <section data-testid="about-updates-settings" style={{ marginTop: 18, border: `1px solid ${theme.colors.border}`, borderRadius: 7, background: theme.colors.panel, overflow: 'hidden' }}>
           <div style={{ padding: '15px 17px', borderBottom: `1px solid ${theme.colors.border}` }}>
             <h2 style={{ margin: 0, fontSize: 14 }}>About &amp; updates</h2>
-            <div style={{ marginTop: 5, color: theme.colors.textMuted, fontSize: 11, lineHeight: 1.45 }}>
+            <div style={{ marginTop: 5, color: theme.colors.textMuted, fontSize: 12, lineHeight: 1.45 }}>
               Release history is bundled with MongoG and stays available without an internet connection.
             </div>
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto', alignItems: 'center', gap: '14px 24px', padding: 17 }}>
             <div>
               <strong style={{ display: 'block', fontSize: 12 }}>MongoG {installedVersion}</strong>
-              <span style={{ display: 'block', marginTop: 4, color: theme.colors.textMuted, fontSize: 10, lineHeight: 1.45 }}>
+              <span style={{ display: 'block', marginTop: 4, color: theme.colors.textMuted, fontSize: 11, lineHeight: 1.45 }}>
                 Read what was added, improved and fixed in this and earlier versions.
               </span>
             </div>
@@ -815,14 +812,14 @@ export function SettingsView() {
               <button
                 type="button"
                 onClick={openUpdates}
-                style={{ minHeight: 30, border: `1px solid ${theme.colors.borderStrong}`, borderRadius: 4, background: 'transparent', color: theme.colors.text, padding: '0 12px', cursor: 'pointer', fontSize: 11 }}
+                style={{ minHeight: 30, border: `1px solid ${theme.colors.borderStrong}`, borderRadius: 4, background: 'transparent', color: theme.colors.text, padding: '0 12px', cursor: 'pointer', fontSize: 12 }}
               >
                 Updates
               </button>
               <button
                 type="button"
                 onClick={openReleaseNotes}
-                style={{ minHeight: 30, border: `1px solid ${theme.colors.accentHover}`, borderRadius: 4, background: theme.colors.accent, color: '#fff', padding: '0 12px', cursor: 'pointer', fontSize: 11 }}
+                style={{ minHeight: 30, border: `1px solid ${theme.colors.accent}`, borderRadius: 4, background: theme.colors.accent, color: '#fff', padding: '0 12px', cursor: 'pointer', fontSize: 12 }}
               >
                 Open Release Notes
               </button>
@@ -830,7 +827,7 @@ export function SettingsView() {
           </div>
         </section>
 
-        <div aria-live="polite" style={{ minHeight: 20, marginTop: 10, color: error ? theme.colors.danger : theme.colors.textMuted, fontSize: 11 }}>
+        <div aria-live="polite" style={{ minHeight: 20, marginTop: 10, color: error ? theme.colors.danger : theme.colors.textMuted, fontSize: 12 }}>
           {error ? error : saving ? 'Saving settings…' : loaded ? 'Preferences are saved automatically.' : 'Loading settings…'}
         </div>
       </div>
@@ -855,7 +852,7 @@ function CatalogOrderSetting({
 }) {
   return (
     <div>
-      <strong style={{ display: 'block', marginBottom: 8, fontSize: 11 }}>{label}</strong>
+      <strong style={{ display: 'block', marginBottom: 8, fontSize: 12 }}>{label}</strong>
       <div
         data-testid={testId}
         role="radiogroup"
@@ -876,18 +873,18 @@ function CatalogOrderSetting({
               style={{
                 minWidth: 0,
                 minHeight: 78,
-                border: `1px solid ${selected ? theme.colors.accentHover : theme.colors.borderStrong}`,
+                border: `1px solid ${selected ? theme.colors.accentText : theme.colors.borderStrong}`,
                 borderRadius: 6,
                 background: selected ? theme.colors.selected : theme.colors.input,
                 color: theme.colors.text,
                 padding: '10px 11px',
                 textAlign: 'left',
                 cursor: disabled ? 'default' : 'pointer',
-                boxShadow: selected ? `0 0 0 1px ${theme.colors.accentHover}` : 'none',
+                boxShadow: selected ? `0 0 0 1px ${theme.colors.accentText}` : 'none',
               }}
             >
-              <strong style={{ display: 'block', fontSize: 11 }}>{option.label}</strong>
-              <span style={{ display: 'block', marginTop: 4, color: theme.colors.textMuted, fontSize: 9, lineHeight: 1.4 }}>
+              <strong style={{ display: 'block', fontSize: 12 }}>{option.label}</strong>
+              <span style={{ display: 'block', marginTop: 4, color: theme.colors.textMuted, fontSize: 11, lineHeight: 1.4 }}>
                 {option.description}
               </span>
             </button>

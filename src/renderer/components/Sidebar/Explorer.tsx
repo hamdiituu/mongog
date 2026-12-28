@@ -6,6 +6,7 @@ import { useWorkspaceStore } from '../../stores/workspace.js';
 import { collectionQueryTemplate, sqlQueryTemplate } from '../../collection-workspace.js';
 import type { ConnectionGroup } from '../../../shared/domain/connections.js';
 import { ActionDialog } from '../Common/ActionDialog.js';
+import { Chevron, Icon } from '../Common/Icon.js';
 import { ContextMenu, type ContextMenuItem } from '../Common/ContextMenu.js';
 import { useSavedLibraryStore } from '../../stores/saved.js';
 import { SavedTree } from './SavedTree.js';
@@ -38,40 +39,32 @@ const s: Record<string, React.CSSProperties> = {
   searchWrap: { padding: '7px 8px', borderBottom: '1px solid var(--color-border)' },
   search: {
     boxSizing: 'border-box', width: '100%', background: 'var(--color-input)', color: 'var(--color-text)',
-    border: '1px solid var(--color-border)', borderRadius: 3, padding: '5px 8px', fontSize: 11, outline: 0,
+    border: '1px solid var(--color-border)', borderRadius: 4, padding: '6px 9px', fontSize: 12, outline: 0,
   },
   treeItem: {
-    display: 'flex', alignItems: 'center', gap: 4, padding: '3px 8px 3px 4px',
+    display: 'flex', alignItems: 'center', gap: 6, minHeight: 26, boxSizing: 'border-box', padding: '1px 6px 1px 4px',
     cursor: 'pointer', borderRadius: 3, margin: '0 4px',
   },
   treeItemSelected: { background: 'var(--color-selected)' },
-  treeItemDropTarget: { background: '#264f78', outline: '1px solid var(--color-focus)', outlineOffset: -1 },
+  treeItemDropTarget: { background: 'var(--color-selected)', outline: '1px solid var(--color-focus)', outlineOffset: -1 },
   groupChildren: { marginLeft: 16 },
-  dbChildren: { marginLeft: 20 },
-  colChildren: { marginLeft: 36 },
-  dot: { width: 8, height: 8, borderRadius: '50%', flexShrink: 0 },
-  dotConnected: { background: 'var(--color-success)' },
-  dotDisconnected: { background: 'var(--color-text-faint)' },
+  dbChildren: { marginLeft: 16 },
+  colChildren: { marginLeft: 32 },
+  // Filled while connected, a ring while not; the hue is the profile's own.
+  dot: { boxSizing: 'border-box', width: 9, height: 9, borderRadius: '50%', flexShrink: 0, borderWidth: 2, borderStyle: 'solid' },
   name: { flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
   headerAction: {
     display: 'grid', placeItems: 'center', width: 24, height: 24, flexShrink: 0,
     border: 0, borderRadius: 3, padding: 0, background: 'transparent',
     color: 'var(--color-text-muted)', cursor: 'pointer',
   },
-  connectionButton: {
-    minWidth: 62, border: '1px solid var(--color-border-strong)', borderRadius: 3, background: 'var(--color-border)',
-    padding: '2px 6px', color: 'var(--color-text)', fontSize: 10, lineHeight: '14px',
-    cursor: 'pointer', flexShrink: 0,
-  },
   settingsButton: {
-    width: 22, height: 22, border: 0, borderRadius: 3, background: 'transparent',
-    color: 'var(--color-text-muted)', padding: 0, fontSize: 13, lineHeight: '22px', cursor: 'pointer',
-    flexShrink: 0,
+    display: 'grid', placeItems: 'center', width: 22, height: 22, border: 0, borderRadius: 3, background: 'transparent',
+    color: 'var(--color-text-muted)', padding: 0, cursor: 'pointer', flexShrink: 0,
   },
   collapseButton: {
-    width: 18, height: 18, flexShrink: 0, border: 0, borderRadius: 2,
-    background: 'transparent', color: 'var(--color-text-muted)', padding: 0, fontSize: 10,
-    lineHeight: '18px', cursor: 'pointer', textAlign: 'center',
+    display: 'grid', placeItems: 'center', width: 14, height: 18, flexShrink: 0, border: 0, borderRadius: 2,
+    background: 'transparent', color: 'var(--color-text-muted)', padding: 0, cursor: 'pointer',
   },
   footer: {
     display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0,
@@ -81,7 +74,7 @@ const s: Record<string, React.CSSProperties> = {
   footerButton: {
     display: 'flex', alignItems: 'center', gap: 7, flex: 1, minWidth: 0,
     border: 0, borderRadius: 3, background: 'transparent', color: 'var(--color-text-muted)',
-    padding: '5px 6px', cursor: 'pointer', fontSize: 11, textAlign: 'left',
+    padding: '5px 6px', cursor: 'pointer', fontSize: 12, textAlign: 'left',
   },
 };
 
@@ -293,7 +286,7 @@ function ExplorerTree({ compactHeader = false }: { compactHeader?: boolean }) {
             title="Open Welcome — return to the start page"
             onClick={() => openWelcome()}
           >
-            <SidebarHeaderIcon kind="home" />
+            <Icon name="home" />
           </button>
           <button
             type="button"
@@ -303,7 +296,7 @@ function ExplorerTree({ compactHeader = false }: { compactHeader?: boolean }) {
             title="New Connection — create a connection profile"
             onClick={() => openConnections({ mode: 'create' })}
           >
-            <SidebarHeaderIcon kind="plus" />
+            <Icon name="plus" />
           </button>
           <button
             type="button"
@@ -313,7 +306,7 @@ function ExplorerTree({ compactHeader = false }: { compactHeader?: boolean }) {
             title="New Group — organize connections in a group"
             onClick={() => setShowNewGroup((v) => !v)}
           >
-            <SidebarHeaderIcon kind="folder" />
+            <Icon name="folder" />
           </button>
         </div>
       </div>
@@ -323,7 +316,7 @@ function ExplorerTree({ compactHeader = false }: { compactHeader?: boolean }) {
           aria-label="Search connections"
           value={search}
           onChange={(event) => setSearch(event.target.value)}
-          placeholder="Search connections, databases, collections"
+          placeholder="Search names"
           style={s.search}
         />
       </div>
@@ -336,7 +329,8 @@ function ExplorerTree({ compactHeader = false }: { compactHeader?: boolean }) {
             style={{ flex: 1, background: 'var(--color-input-soft)', color: 'var(--color-text)', border: '1px solid var(--color-border-strong)', padding: '2px 6px', borderRadius: 2, fontSize: 12 }}
           />
           <button
-            style={{ background: 'var(--color-accent)', color: '#fff', border: 'none', padding: '2px 8px', borderRadius: 2, fontSize: 11, cursor: 'pointer' }}
+            type="button"
+            className="btn btn-primary"
             onClick={handleNewGroup}
           >Add</button>
         </div>
@@ -344,14 +338,24 @@ function ExplorerTree({ compactHeader = false }: { compactHeader?: boolean }) {
 
       <div style={s.tree} role="tree" aria-label="MongoDB connections">
         {profileError && (
-          <div style={{ padding: '4px 8px', fontSize: 11, color: '#f44747', borderBottom: '1px solid var(--color-border)' }}>
+          <div role="alert" style={{ padding: '6px 10px', fontSize: 12, lineHeight: 1.45, userSelect: 'text', overflowWrap: 'anywhere', color: 'var(--color-danger)', background: 'var(--color-danger-surface)', borderBottom: '1px solid var(--color-border)' }}>
             {profileError}
           </div>
         )}
-        {loading && <div style={{ padding: '8px 12px', color: 'var(--color-text-muted)', fontSize: 12 }}>Loading...</div>}
+        {loading && <div style={{ padding: '8px 12px', color: 'var(--color-text-muted)', fontSize: 12 }}>Loading connections…</div>}
 
         {!loading && groups.length === 0 && profiles.length === 0 && (
-          <div style={{ padding: '8px 12px', color: 'var(--color-text-faint)', fontSize: 12 }}>No connections. Click + to add.</div>
+          <div style={{ padding: '14px 12px', color: 'var(--color-text-muted)', fontSize: 12, lineHeight: 1.5 }}>
+            Your connections and their databases appear here.
+            <button
+              type="button"
+              className="btn"
+              style={{ display: 'flex', marginTop: 10 }}
+              onClick={() => openConnections({ mode: 'create' })}
+            >
+              <Icon name="plus" /> Add a connection
+            </button>
+          </div>
         )}
 
         {groups.map((g) => {
@@ -417,9 +421,9 @@ function ExplorerTree({ compactHeader = false }: { compactHeader?: boolean }) {
                   }}
                   onDoubleClick={(event) => event.stopPropagation()}
                 >
-                  {isExpanded ? '▼' : '▶'}
+                  <Chevron open={isExpanded} />
                 </button>
-                <span style={{ fontSize: 11, opacity: 0.6 }}>&#x1F4C1;</span>
+                <Icon name="folder" style={{ color: 'var(--color-text-muted)' }} />
                 <span style={s.name}>{g.name}</span>
               </div>
               {isExpanded && (
@@ -486,7 +490,7 @@ function ExplorerTree({ compactHeader = false }: { compactHeader?: boolean }) {
             tabIndex={-1}
             style={{
               ...s.treeItem, marginTop: 7, border: '1px dashed var(--color-border-strong)', color: 'var(--color-text-muted)',
-              justifyContent: 'center', fontSize: 11,
+              justifyContent: 'center', fontSize: 12,
               ...(dragOverGroupId === '__ungrouped__' ? s.treeItemDropTarget : {}),
             }}
             onDragOver={(event) => {
@@ -558,10 +562,10 @@ function ExplorerTree({ compactHeader = false }: { compactHeader?: boolean }) {
           onMouseEnter={(event) => { event.currentTarget.style.background = 'var(--color-panel-raised)'; }}
           onMouseLeave={(event) => { event.currentTarget.style.background = 'transparent'; }}
         >
-          <span aria-hidden="true" style={{ fontSize: 15 }}>⚙</span>
+          <Icon name="settings" size={15} />
           <span>Settings</span>
         </button>
-        <span title={`MongoG version ${appVersion}`} style={{ color: 'var(--color-text-faint)', fontSize: 10, whiteSpace: 'nowrap' }}>
+        <span title={`MongoG version ${appVersion}`} style={{ color: 'var(--color-text-faint)', fontSize: 11, whiteSpace: 'nowrap' }}>
           v{appVersion}
           {updateBadge && (
             <button
@@ -581,13 +585,13 @@ function ExplorerTree({ compactHeader = false }: { compactHeader?: boolean }) {
                 border: 'none',
                 borderRadius: 3,
                 background: 'transparent',
-                color: 'var(--color-accent)',
+                color: 'var(--color-accent-text)',
                 cursor: 'pointer',
                 fontSize: 12,
                 verticalAlign: 'middle',
               }}
             >
-              ⬆
+              <Icon name="update" />
             </button>
           )}
         </span>
@@ -973,26 +977,30 @@ function ProfileNode({
             : 'Disconnected. Use Connect to open the connection.'}
       >
         <span
-          style={{ fontSize: 10, width: 14, textAlign: 'center' }}
+          style={{ display: 'grid', placeItems: 'center', width: 14, height: 18, flexShrink: 0, color: 'var(--color-text-muted)' }}
           title={profileExpanded ? 'Collapse connection contents' : 'Expand connection contents'}
           onClick={(e) => { e.stopPropagation(); onToggle(); }}
         >
-          {profileExpanded ? '▼' : '▶'}
+          <Chevron open={profileExpanded} />
         </span>
-        <div style={{ ...s.dot, ...(isConnected ? s.dotConnected : s.dotDisconnected), ...(profile.color ? { background: profile.color } : {}) }} />
+        <span
+          style={{
+            ...s.dot,
+            borderColor: profile.color ?? 'var(--color-success)',
+            background: isConnected ? profile.color ?? 'var(--color-success)' : 'transparent',
+          }}
+        />
         <span style={s.name}>{profile.name}</span>
         <button
-          style={{
-            ...s.connectionButton,
-            color: isConnected ? 'var(--color-warning)' : 'var(--color-success)',
-            ...(connectionBusy || databaseRenameActive ? { opacity: 0.55, cursor: 'default' } : {}),
-          }}
+          type="button"
+          className={isConnected ? 'btn btn-quiet' : 'btn'}
+          style={{ minHeight: 22, padding: '1px 7px', fontSize: 11, flexShrink: 0 }}
           disabled={connectionBusy || databaseRenameActive}
           title={databaseRenameActive ? 'A database rename is in progress on this connection.' : undefined}
           onClick={(event) => { event.stopPropagation(); void handleConnectionAction(); }}
           onDoubleClick={(event) => event.stopPropagation()}
         >
-          {isConnected ? 'Disconnect' : 'Connect'}
+          {connectionBusy && !isConnected ? 'Connecting…' : isConnected ? 'Disconnect' : 'Connect'}
         </button>
         <button
           style={s.settingsButton}
@@ -1001,7 +1009,7 @@ function ProfileNode({
           onClick={(event) => { event.stopPropagation(); onEdit(); }}
           onDoubleClick={(event) => event.stopPropagation()}
         >
-          &#x2699;
+          <Icon name="settings" />
         </button>
       </div>
 
@@ -1049,8 +1057,8 @@ function ProfileNode({
                     onActivate: () => toggleDatabase(profile.id, db.name),
                   })}
                 >
-                  <span style={{ fontSize: 10, width: 12, textAlign: 'center' }}>{dbExpanded ? '▼' : '▶'}</span>
-                  <span style={{ fontSize: 11 }}>&#x1F4E6;</span>
+                  <span style={{ display: 'grid', placeItems: 'center', width: 14, flexShrink: 0, color: 'var(--color-text-muted)' }}><Chevron open={dbExpanded} /></span>
+                  <Icon name="database" style={{ color: 'var(--color-text-muted)' }} />
                   <span style={s.name}>{db.name}</span>
                 </div>
                 {dbExpanded && (
@@ -1065,7 +1073,7 @@ function ProfileNode({
                         tabIndex={0}
                         data-tree-node-key={`collection:${profile.id}:${encodeURIComponent(db.name)}:${encodeURIComponent(col.name)}`}
                         data-tree-parent-key={databaseKey}
-                        style={{ ...s.treeItem, paddingLeft: 2, fontSize: 12, color: 'var(--color-text-muted)' }}
+                        style={{ ...s.treeItem, fontSize: 12 }}
                         onClick={() => handleCollectionClick(db.name, col.name)}
                         onContextMenu={(event) => showCollectionMenu(event, db.name, col.name)}
                         onKeyDown={(event) => handleTreeKeyDown(event, {
@@ -1077,16 +1085,16 @@ function ProfileNode({
                         })}
                         title={`Open ${db.name}.${col.name}`}
                       >
-                        <span style={{ fontSize: 11 }}>{col.type === 'view' ? 'V' : '{ }'}</span>
+                        <Icon name={col.type === 'view' ? 'view' : 'collection'} />
                         <span style={s.name}>{col.name}</span>
                       </div>
                     ))}
                     {visibleCollections.length === 0 && (
                       <div
                         aria-live="polite"
-                        style={{ padding: '2px 8px', fontSize: 11, color: 'var(--color-text-faint)' }}
+                        style={{ padding: '2px 8px', fontSize: 12, color: 'var(--color-text-faint)' }}
                       >
-                        {collectionsAreLoading ? '(loading)' : '(empty)'}
+                        {collectionsAreLoading ? 'Loading collections…' : 'No collections'}
                       </div>
                     )}
                   </div>
@@ -1349,36 +1357,4 @@ function handleTreeKeyDown(
 function errorMessage(error: unknown): string {
   if (error && typeof error === 'object' && 'message' in error) return String(error.message);
   return String(error);
-}
-
-function SidebarHeaderIcon({ kind }: { kind: 'home' | 'plus' | 'folder' }) {
-  return (
-    <svg
-      aria-hidden="true"
-      width="14"
-      height="14"
-      viewBox="0 0 16 16"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      {kind === 'home' && (
-        <>
-          <path d="M2 7.25 8 2.5l6 4.75" />
-          <path d="M3.5 6.5v7h3v-4h3v4h3v-7" />
-        </>
-      )}
-      {kind === 'plus' && (
-        <>
-          <path d="M8 3v10" />
-          <path d="M3 8h10" />
-        </>
-      )}
-      {kind === 'folder' && (
-        <path d="M1.75 4.25h4.5l1.35 1.5h6.65v7H1.75z" />
-      )}
-    </svg>
-  );
 }

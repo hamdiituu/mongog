@@ -21,15 +21,15 @@ const ui: Record<string, React.CSSProperties> = {
   body: { flex: 1, minHeight: 0, overflow: 'auto', padding: 16 },
   content: { width: '100%', maxWidth: 1100, margin: '0 auto' },
   card: { border: `1px solid ${theme.colors.border}`, borderRadius: theme.radius, background: theme.colors.panel, padding: 12, marginBottom: 10 },
-  textarea: { boxSizing: 'border-box', width: '100%', minHeight: 150, resize: 'vertical', border: `1px solid ${theme.colors.borderStrong}`, borderRadius: theme.radius, background: theme.colors.input, color: theme.colors.text, padding: 9, fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', fontSize: 12, lineHeight: 1.45 },
+  textarea: { boxSizing: 'border-box', width: '100%', minHeight: 150, resize: 'vertical', border: `1px solid ${theme.colors.borderStrong}`, borderRadius: theme.radius, background: theme.colors.input, color: theme.colors.text, padding: 9, fontFamily: 'var(--font-mono)', fontSize: 12, lineHeight: 1.45 },
   row: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
   button: { border: 0, borderRadius: theme.radius, background: theme.colors.accent, color: '#fff', padding: '6px 11px', fontSize: 12, cursor: 'pointer' },
-  secondary: { border: `1px solid ${theme.colors.borderStrong}`, borderRadius: theme.radius, background: theme.colors.inputSoft, color: theme.colors.text, padding: '5px 9px', fontSize: 11, cursor: 'pointer' },
+  secondary: { border: `1px solid ${theme.colors.borderStrong}`, borderRadius: theme.radius, background: theme.colors.inputSoft, color: theme.colors.text, padding: '5px 9px', fontSize: 12, cursor: 'pointer' },
   danger: { border: 0, borderRadius: theme.radius, background: 'var(--color-danger-button)', color: '#fff', padding: '6px 11px', fontSize: 12, cursor: 'pointer' },
   select: { border: `1px solid ${theme.colors.borderStrong}`, borderRadius: theme.radius, background: theme.colors.input, color: theme.colors.text, padding: '5px 7px', fontSize: 12 },
-  muted: { color: theme.colors.textMuted, fontSize: 11 },
-  pre: { margin: 0, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', fontSize: 11, lineHeight: 1.45 },
-  status: { display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 11 },
+  muted: { color: theme.colors.textMuted, fontSize: 12 },
+  pre: { margin: 0, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', fontFamily: 'var(--font-mono)', fontSize: 12, lineHeight: 1.45 },
+  status: { display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12 },
   stoppedDot: { boxSizing: 'border-box', width: 8, height: 8, borderRadius: '50%', border: `1px solid ${theme.colors.textMuted}`, flexShrink: 0 },
 };
 
@@ -117,7 +117,7 @@ export function ChangeStreamView({ tab }: { tab: WorkspaceTab }) {
     <div style={ui.root}>
       <div style={ui.header}>
         <strong style={{ fontSize: 13 }}>Change Stream</strong>
-        <span style={{ color: 'var(--color-warning-text)', fontFamily: 'monospace', fontSize: 12 }}>{namespace}</span>
+        <span style={{ color: 'var(--color-warning-text)', fontFamily: 'var(--font-mono)', fontSize: 12 }}>{namespace}</span>
         <span style={{ flex: 1 }} />
         <span
           role="status"

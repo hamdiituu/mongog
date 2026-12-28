@@ -46,8 +46,8 @@ export function RenameDatabaseDialog({ sourceDatabase, busy, error, onCancel, on
           {(error || (newDatabase && validation)) && <div role="alert" style={styles.error}>{error ?? validation}</div>}
         </div>
         <div style={styles.actions}>
-          <button type="button" disabled={busy} onClick={onCancel} style={buttonStyle(false, busy)}>Cancel</button>
-          <button type="submit" disabled={!valid || busy} style={buttonStyle(true, !valid || busy)}>{busy ? 'Starting…' : 'Rename database'}</button>
+          <button type="button" disabled={busy} onClick={onCancel} className="btn">Cancel</button>
+          <button type="submit" disabled={!valid || busy} className="btn btn-primary">{busy ? 'Starting…' : 'Rename database'}</button>
         </div>
       </form>
     </div>,
@@ -62,17 +62,13 @@ function Field({ label, value, disabled, autoFocus, onChange }: {
 }
 
 const styles: Record<string, React.CSSProperties> = {
-  backdrop: { position: 'fixed', inset: 0, zIndex: 20_000, display: 'grid', placeItems: 'center', background: 'rgba(0,0,0,.58)', padding: 24 },
-  dialog: { width: 'min(520px, 100%)', border: `1px solid ${theme.colors.borderStrong}`, borderRadius: 6, background: theme.colors.panel, color: theme.colors.text, boxShadow: '0 18px 50px rgba(0,0,0,.55)', fontFamily: 'system-ui' },
+  backdrop: { position: 'fixed', inset: 0, zIndex: 20_000, display: 'grid', placeItems: 'center', background: 'var(--color-backdrop)', padding: 24 },
+  dialog: { width: 'min(520px, 100%)', border: `1px solid ${theme.colors.borderStrong}`, borderRadius: 6, background: theme.colors.panel, color: theme.colors.text, boxShadow: 'var(--shadow-overlay)', fontFamily: 'system-ui' },
   title: { padding: '14px 16px 9px', borderBottom: `1px solid ${theme.colors.border}`, fontSize: 14 },
   body: { padding: 16 },
-  warning: { color: theme.colors.warning, background: 'rgba(196, 140, 45, .09)', border: `1px solid ${theme.colors.warning}`, borderRadius: 4, padding: 10, fontSize: 12, lineHeight: 1.5 },
-  label: { display: 'grid', gap: 5, color: theme.colors.textMuted, fontSize: 11, marginTop: 12 },
+  warning: { color: theme.colors.warning, background: 'var(--color-warning-surface)', border: `1px solid ${theme.colors.warning}`, borderRadius: 4, padding: 10, fontSize: 12, lineHeight: 1.5 },
+  label: { display: 'grid', gap: 5, color: theme.colors.textMuted, fontSize: 12, marginTop: 12 },
   input: { boxSizing: 'border-box', width: '100%', border: `1px solid ${theme.colors.borderStrong}`, borderRadius: theme.radius, background: theme.colors.input, color: theme.colors.text, padding: '7px 9px', outline: 0, fontSize: 12 },
-  error: { color: theme.colors.danger, fontSize: 11, marginTop: 9 },
+  error: { color: theme.colors.danger, fontSize: 12, marginTop: 9 },
   actions: { display: 'flex', justifyContent: 'flex-end', gap: 8, padding: '10px 16px', borderTop: `1px solid ${theme.colors.border}` },
 };
-
-function buttonStyle(danger: boolean, disabled: boolean): React.CSSProperties {
-  return { border: `1px solid ${danger ? '#a53a43' : theme.colors.borderStrong}`, borderRadius: theme.radius, background: danger ? '#8b2f36' : theme.colors.inputSoft, color: theme.colors.text, padding: '5px 11px', fontSize: 12, cursor: disabled ? 'default' : 'pointer', opacity: disabled ? 0.5 : 1 };
-}

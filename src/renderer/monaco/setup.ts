@@ -48,6 +48,31 @@ export async function initializeMonaco(): Promise<typeof monaco> {
     defaults.setEagerModelSync(true);
   }
 
+  // The built-in themes on the surfaces of global.css (`--color-app`, `--color-selected`).
+  monaco.editor.defineTheme('mongog-dark', {
+    base: 'vs-dark',
+    inherit: true,
+    rules: [],
+    colors: {
+      'editor.background': '#17191a',
+      'editor.lineHighlightBorder': '#25292a',
+      'editorWidget.background': '#25292a',
+      'editorSuggestWidget.selectedBackground': '#213a2c',
+      focusBorder: '#62cf86',
+    },
+  });
+  monaco.editor.defineTheme('mongog-light', {
+    base: 'vs',
+    inherit: true,
+    rules: [],
+    colors: {
+      'editor.background': '#ffffff',
+      'editorSuggestWidget.selectedBackground': '#d5ecdd',
+      'editorSuggestWidget.selectedForeground': '#202733',
+      focusBorder: '#1b7340',
+    },
+  });
+
   await loadMongoTypeLibs();
   registerSchemaCompletions();
   registerSqlCompletions();

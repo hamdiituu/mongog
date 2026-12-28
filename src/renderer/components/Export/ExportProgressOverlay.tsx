@@ -81,10 +81,10 @@ export function ExportProgressOverlay() {
 const notificationCardStyle: React.CSSProperties = {
   pointerEvents: 'auto', padding: '10px 12px', borderRadius: 4,
   border: '1px solid var(--color-border-strong)', background: 'var(--color-panel-raised)',
-  boxShadow: '0 8px 30px rgba(0,0,0,.35)', fontSize: 11,
+  boxShadow: 'var(--shadow-overlay)', fontSize: 12,
 };
 
 const buttonStyle: React.CSSProperties = {
   border: '1px solid var(--color-border-strong)', background: 'var(--color-input-soft)',
-  color: 'var(--color-text)', borderRadius: 2, padding: '3px 9px', cursor: 'pointer', fontSize: 11,
+  color: 'var(--color-text)', borderRadius: 2, padding: '3px 9px', cursor: 'pointer', fontSize: 12,
 };

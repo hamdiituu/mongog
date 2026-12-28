@@ -7,7 +7,7 @@ type MongoGBrandProps = {
 
 const metrics = {
   compact: { icon: 27, font: 18, gap: 7, letterSpacing: -0.6 },
-  hero: { icon: 92, font: 58, gap: 18, letterSpacing: -2.6 },
+  hero: { icon: 44, font: 30, gap: 11, letterSpacing: -1.1 },
 } as const;
 
 export function MongoGBrand({ size = 'compact', testId }: MongoGBrandProps) {
@@ -38,9 +38,6 @@ export function MongoGBrand({ size = 'compact', testId }: MongoGBrandProps) {
           height: value.icon,
           flexShrink: 0,
           objectFit: 'contain',
-          filter: size === 'hero'
-            ? 'drop-shadow(0 16px 28px rgb(0 0 0 / 38%))'
-            : 'drop-shadow(0 3px 7px rgb(0 0 0 / 28%))',
         }}
       />
       <span
@@ -56,10 +53,7 @@ export function MongoGBrand({ size = 'compact', testId }: MongoGBrandProps) {
       >
         <span>Mongo</span>
         <span
-          style={{
-            color: 'var(--color-brand)',
-            textShadow: size === 'hero' ? '0 0 28px rgb(75 211 52 / 48%)' : undefined,
-          }}
+          style={{ color: 'var(--color-brand)' }}
         >
           G
         </span>

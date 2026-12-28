@@ -234,7 +234,7 @@ function FilterBar({
 function Overview({ summary }: { summary: AuditSummary }) {
   const cards = [
     ['Total operations', summary.total, theme.colors.text],
-    ['Queries / reads', summary.reads, theme.colors.accentHover],
+    ['Queries / reads', summary.reads, theme.colors.accentText],
     ['Writes', summary.writes, theme.colors.warning],
     ['Connections', summary.connections, theme.colors.success],
     ['Errors', summary.errors, theme.colors.danger],
@@ -290,7 +290,7 @@ function BarList({ items }: { items: Array<{ label: string; count: number }> }) 
     <div style={{ display: 'grid', gap: 9 }}>
       {items.slice(0, 10).map((item) => (
         <div key={item.label}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, fontSize: 11, marginBottom: 4 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, fontSize: 12, marginBottom: 4 }}>
             <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{item.label}</span>
             <strong>{item.count.toLocaleString()}</strong>
           </div>
@@ -363,7 +363,7 @@ function AuditRow({ entry, expanded, onToggle, onDelete }: { entry: AuditLogEntr
         <td style={styles.td}><StatusBadge status={entry.status} /></td>
         <td style={styles.td}>{entry.connectionName}</td>
         <td style={styles.td} title={namespace}>{namespace || '—'}</td>
-        <td style={{ ...styles.td, fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace' }}>{entry.action}</td>
+        <td style={{ ...styles.td, fontFamily: 'var(--font-mono)' }}>{entry.action}</td>
         <td style={styles.td}>{labelize(entry.origin)}</td>
         <td style={styles.td}>{entry.durationMs === undefined ? '—' : formatDuration(entry.durationMs)}</td>
         <td style={styles.td}>{result === undefined ? '—' : result.toLocaleString()}</td>
@@ -388,7 +388,7 @@ function StatusBadge({ status }: { status: AuditLogEntry['status'] }) {
   const color = status === 'success'
     ? theme.colors.success
     : status === 'running'
-      ? theme.colors.accentHover
+      ? theme.colors.accentText
       : status === 'cancelled'
         ? theme.colors.warning
         : theme.colors.danger;
@@ -429,39 +429,39 @@ function errorMessage(error: unknown): string {
 const styles: Record<string, React.CSSProperties> = {
   root: { flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden', background: theme.colors.app, color: theme.colors.text },
   header: { display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 20, padding: '24px 28px 17px', borderBottom: `1px solid ${theme.colors.border}`, background: theme.colors.panel },
-  eyebrow: { color: theme.colors.success, fontSize: 10, fontWeight: 700, letterSpacing: 1.2, textTransform: 'uppercase' },
+  eyebrow: { color: theme.colors.success, fontSize: 11, fontWeight: 700, letterSpacing: 1.2, textTransform: 'uppercase' },
   title: { margin: '5px 0 4px', fontSize: 23, fontWeight: 650 },
   subtitle: { margin: 0, color: theme.colors.textMuted, fontSize: 12 },
-  healthWarning: { margin: '12px 20px 0', padding: '9px 12px', border: `1px solid ${theme.colors.warning}`, borderRadius: 5, background: theme.colors.inputSoft, color: theme.colors.warning, fontSize: 11 },
+  healthWarning: { margin: '12px 20px 0', padding: '9px 12px', border: `1px solid ${theme.colors.warning}`, borderRadius: 5, background: theme.colors.inputSoft, color: theme.colors.warning, fontSize: 12 },
   viewBar: { minHeight: 41, display: 'flex', alignItems: 'center', gap: 4, padding: '0 20px', borderBottom: `1px solid ${theme.colors.border}`, background: theme.colors.panelRaised },
-  segment: { height: 29, padding: '0 12px', border: '1px solid transparent', borderRadius: 4, background: 'transparent', color: theme.colors.textMuted, cursor: 'pointer', fontSize: 11 },
+  segment: { height: 29, padding: '0 12px', border: '1px solid transparent', borderRadius: 4, background: 'transparent', color: theme.colors.textMuted, cursor: 'pointer', fontSize: 12 },
   segmentActive: { borderColor: theme.colors.borderStrong, background: theme.colors.selected, color: theme.colors.text },
   filters: { display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 7, padding: '10px 20px', borderBottom: `1px solid ${theme.colors.border}`, background: theme.colors.panel },
-  input: { height: 29, boxSizing: 'border-box', border: `1px solid ${theme.colors.borderStrong}`, borderRadius: 4, outline: 0, background: theme.colors.input, color: theme.colors.text, padding: '0 9px', fontSize: 11 },
-  select: { height: 29, maxWidth: 190, border: `1px solid ${theme.colors.borderStrong}`, borderRadius: 4, background: theme.colors.input, color: theme.colors.text, padding: '0 8px', fontSize: 11 },
-  button: { minHeight: 28, border: `1px solid ${theme.colors.borderStrong}`, borderRadius: 4, background: theme.colors.input, color: theme.colors.text, padding: '0 10px', cursor: 'pointer', fontSize: 11 },
-  dangerButton: { minHeight: 28, border: `1px solid ${theme.colors.danger}`, borderRadius: 4, background: 'transparent', color: theme.colors.danger, padding: '0 10px', cursor: 'pointer', fontSize: 11 },
+  input: { height: 29, boxSizing: 'border-box', border: `1px solid ${theme.colors.borderStrong}`, borderRadius: 4, outline: 0, background: theme.colors.input, color: theme.colors.text, padding: '0 9px', fontSize: 12 },
+  select: { height: 29, maxWidth: 190, border: `1px solid ${theme.colors.borderStrong}`, borderRadius: 4, background: theme.colors.input, color: theme.colors.text, padding: '0 8px', fontSize: 12 },
+  button: { minHeight: 28, border: `1px solid ${theme.colors.borderStrong}`, borderRadius: 4, background: theme.colors.input, color: theme.colors.text, padding: '0 10px', cursor: 'pointer', fontSize: 12 },
+  dangerButton: { minHeight: 28, border: `1px solid ${theme.colors.danger}`, borderRadius: 4, background: 'transparent', color: theme.colors.danger, padding: '0 10px', cursor: 'pointer', fontSize: 12 },
   iconButton: { width: 24, height: 24, border: 0, borderRadius: 3, background: 'transparent', color: theme.colors.textMuted, cursor: 'pointer', fontSize: 17 },
-  error: { margin: '10px 20px 0', padding: '8px 10px', borderRadius: 4, background: theme.colors.dangerSurface, color: theme.colors.danger, fontSize: 11 },
+  error: { margin: '10px 20px 0', padding: '8px 10px', borderRadius: 4, background: theme.colors.dangerSurface, color: theme.colors.danger, fontSize: 12 },
   content: { flex: 1, minWidth: 0, minHeight: 0, overflow: 'auto', position: 'relative', padding: 20 },
-  loading: { position: 'absolute', right: 28, top: 10, color: theme.colors.textFaint, fontSize: 10 },
+  loading: { position: 'absolute', right: 28, top: 10, color: theme.colors.textFaint, fontSize: 11 },
   cards: { display: 'grid', gridTemplateColumns: 'repeat(6, minmax(120px, 1fr))', gap: 10 },
   card: { minWidth: 0, padding: '14px 15px', border: `1px solid ${theme.colors.border}`, borderRadius: 6, background: theme.colors.panel },
-  cardLabel: { color: theme.colors.textMuted, fontSize: 10, textTransform: 'uppercase', letterSpacing: 0.55 },
+  cardLabel: { color: theme.colors.textMuted, fontSize: 11, textTransform: 'uppercase', letterSpacing: 0.55 },
   cardValue: { marginTop: 8, fontSize: 22, fontWeight: 650, fontVariantNumeric: 'tabular-nums' },
   chartGrid: { marginTop: 12, display: 'grid', gridTemplateColumns: 'minmax(320px, 2fr) repeat(2, minmax(220px, 1fr))', gap: 12 },
   chartCard: { minWidth: 0, minHeight: 240, padding: '15px 16px', border: `1px solid ${theme.colors.border}`, borderRadius: 6, background: theme.colors.panel },
   sectionTitle: { margin: '0 0 15px', fontSize: 12, fontWeight: 600 },
   timeline: { height: 168, display: 'flex', alignItems: 'flex-end', gap: 3, paddingTop: 8, borderBottom: `1px solid ${theme.colors.borderStrong}` },
   tableCard: { minWidth: 0, border: `1px solid ${theme.colors.border}`, borderRadius: 6, background: theme.colors.panel, overflow: 'hidden' },
-  tableToolbar: { minHeight: 42, display: 'flex', alignItems: 'center', gap: 8, padding: '0 12px', borderBottom: `1px solid ${theme.colors.border}`, fontSize: 11 },
-  table: { width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed', fontSize: 11 },
+  tableToolbar: { minHeight: 42, display: 'flex', alignItems: 'center', gap: 8, padding: '0 12px', borderBottom: `1px solid ${theme.colors.border}`, fontSize: 12 },
+  table: { width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed', fontSize: 12 },
   th: { position: 'sticky', top: 0, zIndex: 1, height: 31, padding: '0 9px', textAlign: 'left', color: theme.colors.textMuted, background: theme.colors.panelRaised, borderBottom: `1px solid ${theme.colors.border}`, fontWeight: 600, whiteSpace: 'nowrap' },
   td: { height: 34, maxWidth: 220, padding: '0 9px', borderBottom: `1px solid ${theme.colors.border}`, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' },
   detailCell: { padding: '12px 18px 15px', borderBottom: `1px solid ${theme.colors.border}`, background: theme.colors.inputSoft },
-  detailGrid: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: 10, fontSize: 11 },
-  detailLabel: { display: 'block', marginBottom: 3, color: theme.colors.textFaint, fontSize: 9, textTransform: 'uppercase', letterSpacing: 0.6 },
-  detailPre: { maxHeight: 260, margin: '12px 0 0', padding: 11, overflow: 'auto', border: `1px solid ${theme.colors.border}`, borderRadius: 4, background: theme.colors.app, color: theme.colors.textMuted, fontSize: 10, lineHeight: 1.5, whiteSpace: 'pre-wrap', wordBreak: 'break-word' },
-  badge: { display: 'inline-flex', alignItems: 'center', minHeight: 18, padding: '0 6px', border: '1px solid', borderRadius: 10, fontSize: 9, fontWeight: 650 },
-  pagination: { minHeight: 40, display: 'flex', alignItems: 'center', gap: 7, padding: '0 12px', borderTop: `1px solid ${theme.colors.border}`, color: theme.colors.textMuted, fontSize: 10 },
+  detailGrid: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: 10, fontSize: 12 },
+  detailLabel: { display: 'block', marginBottom: 3, color: theme.colors.textFaint, fontSize: 11, textTransform: 'uppercase', letterSpacing: 0.6 },
+  detailPre: { maxHeight: 260, margin: '12px 0 0', padding: 11, overflow: 'auto', border: `1px solid ${theme.colors.border}`, borderRadius: 4, background: theme.colors.app, color: theme.colors.textMuted, fontSize: 11, lineHeight: 1.5, whiteSpace: 'pre-wrap', wordBreak: 'break-word' },
+  badge: { display: 'inline-flex', alignItems: 'center', minHeight: 18, padding: '0 6px', border: '1px solid', borderRadius: 10, fontSize: 11, fontWeight: 650 },
+  pagination: { minHeight: 40, display: 'flex', alignItems: 'center', gap: 7, padding: '0 12px', borderTop: `1px solid ${theme.colors.border}`, color: theme.colors.textMuted, fontSize: 11 },
 };

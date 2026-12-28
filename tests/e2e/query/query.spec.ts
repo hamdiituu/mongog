@@ -134,7 +134,7 @@ test('global collection defaults persist and auto-run a new Query collection onc
   await page.getByRole('button', { name: 'Documents', exact: true }).click();
   await expect(documentsPageSize).toHaveValue('25');
 
-  await page.getByRole('button', { name: 'New', exact: true }).click();
+  await page.getByRole('button', { name: 'New document', exact: true }).click();
   await expect(documentsPageSize).toBeDisabled();
   await page.getByRole('button', { name: 'Cancel', exact: true }).click();
   await expect(documentsPageSize).toBeEnabled();

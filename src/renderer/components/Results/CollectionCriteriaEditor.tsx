@@ -27,17 +27,17 @@ interface CollectionCriteriaEditorProps {
 }
 
 const styles: Record<string, React.CSSProperties> = {
-  field: { display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 },
-  label: { color: theme.colors.textMuted, fontSize: 11, fontWeight: 600 },
+  field: { display: 'flex', flex: 1, alignItems: 'flex-start', gap: 8, minWidth: 0 },
+  label: { color: theme.colors.textMuted, fontSize: 12, lineHeight: '34px', minWidth: 32, flexShrink: 0 },
   shell: {
-    display: 'block', position: 'relative', overflow: 'hidden',
+    display: 'block', flex: 1, minWidth: 0, position: 'relative', overflow: 'hidden',
     border: `1px solid ${theme.colors.borderStrong}`, borderRadius: theme.radius,
     background: theme.colors.input, cursor: 'text', transition: 'height 80ms ease-out',
   },
   host: { width: '100%' },
   placeholder: {
     position: 'absolute', left: 11, top: 8, color: theme.colors.textFaint,
-    fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', fontSize: 12,
+    fontFamily: 'var(--font-mono)', fontSize: 12,
     pointerEvents: 'none', zIndex: 1,
   },
 };

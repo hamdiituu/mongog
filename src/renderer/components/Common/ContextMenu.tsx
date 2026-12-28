@@ -50,7 +50,7 @@ export function ContextMenu({
         position: 'fixed', left, top, zIndex: 10_000, width: 220,
         padding: '5px 0', background: theme.colors.panelRaised,
         border: `1px solid ${theme.colors.borderStrong}`, borderRadius: theme.radius,
-        boxShadow: '0 8px 24px rgba(0,0,0,.45)', color: theme.colors.text,
+        boxShadow: 'var(--shadow-overlay)', color: theme.colors.text,
         fontFamily: 'system-ui', fontSize: 12,
       }}
       onPointerDown={(event) => event.stopPropagation()}
@@ -84,7 +84,7 @@ export function ContextMenu({
             onMouseLeave={(event) => { event.currentTarget.style.background = 'transparent'; }}
           >
             <span style={{ flex: 1 }}>{item.label}</span>
-            {item.shortcut && <span style={{ color: theme.colors.textFaint, fontSize: 10 }}>{item.shortcut}</span>}
+            {item.shortcut && <span style={{ color: theme.colors.textMuted, fontSize: 11 }}>{item.shortcut}</span>}
           </button>
         </div>
       ))}

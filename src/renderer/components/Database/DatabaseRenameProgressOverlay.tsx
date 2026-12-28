@@ -47,12 +47,12 @@ function summarize(values: string[]): string {
 
 const styles: Record<string, React.CSSProperties> = {
   root: { position: 'fixed', right: 16, bottom: 16, zIndex: 4100, width: 380, display: 'grid', gap: 8, pointerEvents: 'none' },
-  card: { pointerEvents: 'auto', border: '1px solid var(--color-border)', borderRadius: 7, background: 'var(--color-panel-raised)', boxShadow: '0 10px 28px rgba(0,0,0,.34)', padding: 12, color: 'var(--color-text)', fontSize: 12 },
+  card: { pointerEvents: 'auto', border: '1px solid var(--color-border)', borderRadius: 7, background: 'var(--color-panel-raised)', boxShadow: 'var(--shadow-overlay)', padding: 12, color: 'var(--color-text)', fontSize: 12 },
   header: { display: 'flex', justifyContent: 'space-between', gap: 10 },
   muted: { marginTop: 5, color: 'var(--color-text-muted)' },
   faint: { marginTop: 4, color: 'var(--color-text-faint)' },
   message: { marginTop: 6, color: 'var(--color-text-muted)', lineHeight: 1.4 },
   report: { marginTop: 5, color: 'var(--color-text-faint)', overflowWrap: 'anywhere' },
   actions: { display: 'flex', justifyContent: 'flex-end', marginTop: 8 },
-  button: { border: '1px solid var(--color-border)', borderRadius: 4, padding: '4px 8px', background: 'var(--color-input)', color: 'var(--color-text)', cursor: 'pointer', fontSize: 11 },
+  button: { border: '1px solid var(--color-border)', borderRadius: 4, padding: '4px 8px', background: 'var(--color-input)', color: 'var(--color-text)', cursor: 'pointer', fontSize: 12 },
 };

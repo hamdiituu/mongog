@@ -191,7 +191,7 @@ export const ColumnFilterInput = memo(function ColumnFilterInput({
         draggable={false}
         autoComplete="off"
         spellCheck={false}
-        placeholder="exact, {field}: value, [{field}]: value"
+        placeholder="Filter"
         onFocus={() => {
           syncScroll();
           void useSchemaCache.getState().loadSchema(connectionId, database, collection).catch(() => undefined);

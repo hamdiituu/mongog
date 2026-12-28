@@ -1,3 +1,4 @@
+import { Chevron } from '../Common/Icon.js';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { bulkFieldPathSuggestions } from '../../collection-workspace.js';
 
@@ -130,7 +131,7 @@ export function BulkFieldPathCombobox({
           }
         }}
       >
-        <span aria-hidden="true">▾</span>
+        <Chevron open />
       </button>
       {open && (
         <div

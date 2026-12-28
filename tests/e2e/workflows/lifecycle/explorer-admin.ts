@@ -177,7 +177,7 @@ export async function runExplorerAndAdministration(
   await expect(page.getByLabel('Collection sort')).toBeVisible();
   await expect(page.getByLabel('Collection projection')).toBeVisible();
   const criteriaActions = page.getByRole('group', { name: 'Criteria actions' });
-  await expect(criteriaActions.getByRole('button')).toHaveText(['Clear', 'Apply', 'Refresh']);
+  await expect(criteriaActions.getByRole('button')).toHaveText(['Clear', 'Apply']);
   await expectViewportLocked(page);
   const documentsTable = page.getByTestId('collection-documents-table');
   await expect.poll(() => collectionColumnNames(page))

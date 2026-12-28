@@ -15,7 +15,7 @@ export function DataTransferProgressOverlay() {
         return (
           <div key={job.jobId} style={{
             pointerEvents: 'auto', border: '1px solid var(--color-border)', borderRadius: 7,
-            background: 'var(--color-panel-raised)', boxShadow: '0 10px 28px rgba(0,0,0,.34)',
+            background: 'var(--color-panel-raised)', boxShadow: 'var(--shadow-overlay)',
             padding: 12, color: 'var(--color-text)', fontSize: 12,
           }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10 }}>
@@ -43,7 +43,7 @@ export function DataTransferProgressOverlay() {
 
 const buttonStyle: React.CSSProperties = {
   border: '1px solid var(--color-border)', borderRadius: 4, padding: '4px 8px',
-  background: 'var(--color-input)', color: 'var(--color-text)', cursor: 'pointer', fontSize: 11,
+  background: 'var(--color-input)', color: 'var(--color-text)', cursor: 'pointer', fontSize: 12,
 };
 
 function statusColor(status: string): string {
