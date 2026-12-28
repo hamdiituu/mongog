@@ -19,6 +19,35 @@ export interface ReleaseNote {
  */
 export const RELEASE_NOTES = [
   {
+    version: '1.3.0',
+    releasedAt: '2026-12-28',
+    title: 'Rebuilt in Rust with a new interface',
+    summary: 'MongoG now runs on Tauri and a Rust backend instead of Electron, which makes the downloads several times smaller, and the interface has a new, consistent look. Saved connections, history and settings stay; saved passwords must be entered once more.',
+    sections: [
+      {
+        kind: 'improved',
+        items: [
+          'Installers are much smaller: about 27 MB instead of 166 MB on Windows and 38 MB instead of 196 MB on Linux.',
+          'Buttons, icons and colours are consistent in the dark and light themes, text is larger with stronger contrast, and keyboard focus is visible.',
+          'In Documents, New document is the main action, and editing or deleting appears when documents are selected.',
+          'A failed connection explains in plain language what to check, with the details of the driver below.',
+          'The welcome page opens example queries with one click.',
+          'Cancelling a stuck script stops only that script and keeps the connection open.',
+          'Saved passwords use a new encrypted store. Enter each password once after the update.',
+        ],
+      },
+      {
+        kind: 'fixed',
+        items: [
+          'Connection strings with several hosts and ports can be saved.',
+          'Negative numbers are exported to CSV without a leading apostrophe.',
+          'Dates in imported Excel files are recognised.',
+          'Copying large collections no longer stops at a time limit.',
+        ],
+      },
+    ],
+  },
+  {
     version: '1.2.28',
     releasedAt: '2026-11-15',
     title: 'Tabs that keep their state and a faster Documents table',
