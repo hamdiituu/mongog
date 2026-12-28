@@ -11,6 +11,7 @@ import { orderCatalogEntries } from '../../catalog-order.js';
 import { getMonacoTheme } from '../../theme.js';
 import { SavedActions } from '../Saved/SavedActions.js';
 import { cancelQueryExecution } from '../../query-cancellation.js';
+import { confirmAction } from '../../confirm-action.js';
 
 const s: Record<string, React.CSSProperties> = {
   container: {
@@ -366,12 +367,12 @@ export function QueryEditor({
           aria-label="Execution mode"
           style={s.select}
           value={activeTab?.mode ?? 'query'}
-          onChange={(event) => {
+          onChange={async (event) => {
             if (!activeTab) return;
             const mode = event.target.value as 'query' | 'trusted';
             if (
               mode === 'trusted' &&
-              !window.confirm(
+              !await confirmAction(
                 'Trusted mode is equivalent to running trusted local code; it is not a security sandbox. Continue?',
               )
             ) return;

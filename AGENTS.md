@@ -12,6 +12,7 @@ Plan ADRs: `docs/adr/0001-0014`.
 
 - Official `mongodb` npm package only. Never Mongoose. Never maintain a manual
   list of driver methods — scripts get REAL driver objects in the vm sandbox.
+  The Rust version in `src-tauri` is the exception (`docs/tauri.md`).
 - No DB code or user scripts in the renderer. Ever.
 - No naive semicolon statement splitting — always `src/features/script-analysis`.
 - No auto `toArray()` on user cursors — page with `cursor.next()` via the registry.

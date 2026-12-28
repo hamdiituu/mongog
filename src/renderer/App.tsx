@@ -31,6 +31,7 @@ import { useDatabaseRenameJobsStore } from './stores/database-renames.js';
 import { MONGOG_RELEASES_URL, type MongoGDesktopApi } from '../shared/ipc/index.js';
 import { createFrameBatcher } from './engine-event-batcher.js';
 import { persistedWorkspaceFingerprint } from './workspace-persistence.js';
+import { confirmAction } from './confirm-action.js';
 
 // The collection and data-transfer workspaces pull in the TypeScript compiler
 // (criteria parsing), so they load as chunks instead of delaying the first paint.
@@ -186,22 +187,22 @@ export default function App() {
   // user whether to install it now. Declining just silences the prompt and leaves
   // the sidebar badge + Updates tab available for later (phase stays 'available').
   const consentPromptedRef = useRef(false);
-  const maybePrompt = () => {
+  const maybePrompt = async () => {
     const state = useUpdatesStore.getState();
     if (state.phase === 'available' && state.availableVersion && !consentPromptedRef.current) {
       consentPromptedRef.current = true;
       if (state.delivery === 'website') {
-        if (window.confirm(`A new MongoG version (v${state.availableVersion}) is available. Open the MongoG releases page to download it?`)) {
+        if (await confirmAction(`A new MongoG version (v${state.availableVersion}) is available. Open the MongoG releases page to download it?`)) {
           window.open(MONGOG_RELEASES_URL, '_blank', 'noopener,noreferrer');
         }
-      } else if (window.confirm(`A new MongoG version (v${state.availableVersion}) is available. Download it now? You can choose when to restart.`)) {
+      } else if (await confirmAction(`A new MongoG version (v${state.availableVersion}) is available. Download it now? You can choose when to restart.`)) {
         void useUpdatesStore.getState().install();
       }
     }
   };
   useEffect(() => {
-    maybePrompt();
-    const unsub = useUpdatesStore.subscribe(maybePrompt);
+    void maybePrompt();
+    const unsub = useUpdatesStore.subscribe(() => { void maybePrompt(); });
     return () => {
       unsub();
     };

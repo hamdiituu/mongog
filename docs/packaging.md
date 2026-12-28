@@ -1,5 +1,8 @@
 # Packaging, hardening, and update checklist (Phase 6 area)
 
+> Releases are built with Tauri (`docs/tauri.md`, `docs/RELEASE.md`). This file
+> describes the packages of the Electron version.
+
 Single checklist for the packaged app. Source of truth is code
 (`forge.config.mts`, `src/main/window.ts`, `src/main/services/update-service.ts`,
 `scripts/verify-packaged-app.mjs`); release ceremony is `docs/RELEASE.md`.

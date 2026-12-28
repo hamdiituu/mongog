@@ -14,7 +14,7 @@ const args = parseArguments(process.argv.slice(2));
 const platform = String(args.get('platform') ?? process.platform);
 const arch = String(args.get('arch') ?? process.arch);
 requireTarget(platform, arch);
-const sourceDirectory = path.resolve(String(args.get('source') ?? path.join(rootDirectory, 'out', 'make')));
+const sourceDirectory = path.resolve(String(args.get('source') ?? path.join(rootDirectory, 'src-tauri', 'target', 'release', 'bundle')));
 const outputDirectory = path.resolve(String(args.get('output') ?? path.join(rootDirectory, 'release-artifacts')));
 const unsigned = args.get('unsigned') === true || args.get('unsigned') === 'true';
 if (args.get('clean')) rmSync(outputDirectory, { recursive: true, force: true });
@@ -31,7 +31,7 @@ const sourceFiles = platform === 'darwin'
     ? [
         findSingleFile(
           files,
-          (file) => /^MongoG-Setup-.*-win-x64\.exe$/iu.test(path.basename(file)),
+          (file) => /^MongoG_.*_x64-setup\.exe$/u.test(path.basename(file)),
           'Windows Setup executable',
         ),
       ]

@@ -16,6 +16,7 @@ import { MongoMemoryReplSet } from 'mongodb-memory-server';
 
 import { redactForLog } from '../../../src/shared/redaction/index.js';
 import { closeElectron, removeElectronUserData } from '../helpers/electron-lifecycle.js';
+import { launchTauri, usesTauri } from '../helpers/tauri-app.js';
 import { createTestDatabaseUri, e2eDatabaseName } from './identity.js';
 
 export interface MongoGSession {
@@ -36,7 +37,6 @@ export interface MongoGTestContext {
 
 interface WorkerMongo {
   rootUri: string;
-  server: MongoMemoryReplSet;
 }
 
 interface TestFixtures {
@@ -94,12 +94,17 @@ async function seedDatabase(mongoUri: string, databaseName: string): Promise<voi
 
 export const test = base.extend<TestFixtures, WorkerFixtures>({
   workerMongo: [async ({}, use) => {
+    const external = process.env.MONGOG_TEST_REPLICA_SET_URI;
+    if (external) {
+      await use({ rootUri: external });
+      return;
+    }
     const server = await MongoMemoryReplSet.create({
       replSet: { count: 1, storageEngine: 'wiredTiger' },
       instanceOpts: [{ args: ['--setParameter', 'enableTestCommands=1'] }],
     });
     try {
-      await use({ rootUri: server.getUri(), server });
+      await use({ rootUri: server.getUri() });
     } finally {
       await server.stop();
     }
@@ -125,11 +130,18 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
       const closing = currentApplication;
       currentApplication = null;
       currentPage = null;
+      if (usesTauri) return closing.close();
       await test.step('Quit Electron and wait for its process to exit', () => closeElectron(closing));
     };
 
     const launch = async (extraEnv: Record<string, string> = {}): Promise<MongoGSession> => {
       if (currentApplication) throw new Error('Close the previous Electron application before relaunching.');
+      if (usesTauri) {
+        const session = await launchTauri({ MONGOG_E2E_USER_DATA: userDataPath, ...extraEnv });
+        currentApplication = session.application;
+        currentPage = session.page;
+        return session;
+      }
       const application = await electron.launch({
         executablePath: packagedExecutable(),
         env: {

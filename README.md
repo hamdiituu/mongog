@@ -60,6 +60,8 @@ Windows/Linux. If `electron-forge start` fails with `Could not check npm
 version "undefined"` (known Forge env quirk), run once:
 `touch ~/.skip-forge-system-check` (Forge's own escape hatch).
 
+The Tauri + Rust version of the app is described in [`docs/tauri.md`](docs/tauri.md).
+
 ## Test
 
 ```bash
@@ -87,6 +89,10 @@ the database and removing temporary files. E2E commands require an existing
 package in `out/`, or an explicit `MONGOG_E2E_EXECUTABLE`.
 
 ## Package
+
+Releases are built with Tauri: `npm run tauri build` makes the installer of this
+system (see [`docs/tauri.md`](docs/tauri.md)). The commands below still package
+the Electron version.
 
 ```bash
 npm run package     # → out/MongoG-<platform>-<arch>/ (asar + fuses + unpacked runtime)
@@ -125,29 +131,21 @@ GitHub Actions creates releases only for a version tag matching `package.json`,
 for example `v1.0.0`, or from a manual workflow run that selects an existing
 tag. Branch and pull-request pushes do not start this workflow. The separate
 `quality.yml` workflow gates pull requests and `main` pushes with typecheck,
-lint, area-based unit and integration matrices, and six parallel packaged Linux
-E2E jobs. It builds the unsigned Linux test package once and transfers it as a
-tar artifact so executable permissions and symlinks survive. The tag-based
-release workflow remains focused on release tooling: integration, packaged
-E2E, and smoke tests are intentionally excluded there. Each release platform
-package is built once and shared with the final release job through artifacts.
-
-The workflow uses GitHub-hosted Node.js 22.13.0 and Python 3.12.10 x64 on
-Windows. npm, Electron, and electron-builder download caches are scoped by
-platform and architecture; native `node_modules` are never shared between
-runners.
+lint, area-based unit and integration matrices, the Rust backend's own checks,
+and six parallel E2E jobs that run the interface against that backend.
+`packages.yml` builds unsigned packages of every platform when the packaging
+changes. The tag-based release workflow builds each package once with Tauri,
+starts it, and shares it with the final release job through artifacts.
 
 macOS release artifacts are signed with Apple Developer ID, notarized by Apple,
 and stapled before upload. Windows publishes an explicitly `UNSIGNED` x64 NSIS
 installer; Windows may show a SmartScreen or Unknown Publisher warning. Windows
 updates use HTTPS and SHA-512 verification but do not have Authenticode publisher
-verification. Linux publishes only the x64 RPM. Production Electron fuses remain
-hardened on every platform.
+verification. Linux publishes only the x64 RPM.
 
 Create a protected GitHub environment named `release` and add the Apple secrets
-documented in [docs/RELEASE.md](docs/RELEASE.md). `MONGOG_SIGN_RELEASE=1`
-enables the fail-closed macOS signing/notarization path;
-`MONGOG_RELEASE=1` controls production hardening on every platform.
+documented in [docs/RELEASE.md](docs/RELEASE.md); the macOS jobs stop without
+them.
 
 Release sequence:
 
@@ -166,7 +164,7 @@ draft GitHub Release and uploads all packages and metadata. A manual run from
 the **Actions → Release → Run workflow** screen can rebuild an existing draft
 tag; published release assets are never replaced automatically.
 
-The app uses `electron-updater` with a generic provider pointed at
+The app reads its updates from
 `MONGOG_UPDATE_FEED_URL` (default `https://mongog.com/update`). macOS and
 RPM-based Linux read `/update/latest-mac.yml` or `/update/latest-linux.yml` and
 prompt before downloading. Windows reads `/update/latest.yml` only to detect a

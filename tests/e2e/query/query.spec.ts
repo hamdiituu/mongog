@@ -10,6 +10,7 @@ import { expect, test } from '../fixtures/mongog-test.js';
 import { redirectOpenDialogs, redirectSaveDialogs } from '../helpers/dialogs.js';
 import { removeElectronUserData } from '../helpers/electron-lifecycle.js';
 import { createE2EHarness } from '../helpers/harness.js';
+import { usesTauri } from '../helpers/tauri-app.js';
 import {
   collectionColumnNames,
   dragHorizontalSeparator,
@@ -169,10 +170,12 @@ test('global collection defaults persist and auto-run a new Query collection onc
   await expect(queryLoading).toHaveCount(0);
   await expect(visibleTestId(page, 'query-results-region').getByText('cancelled', { exact: true }).first())
     .toBeVisible();
-  await expect.poll(async () => page.evaluate(async (profileId) => {
+  // The Rust backend stops the script alone, so its connection stays up.
+  const runtimeAfterCancel = expect.poll(async () => page.evaluate(async (profileId) => {
     const state = await window.mongog.connections.getState(profileId);
     return state.status === 'connected' ? state.pid : null;
-  }, defaultsProfileId), { timeout: 15_000 }).not.toBe(runtimePidBeforeCancel);
+  }, defaultsProfileId), { timeout: 15_000 });
+  await (usesTauri ? runtimeAfterCancel : runtimeAfterCancel.not).toBe(runtimePidBeforeCancel);
   await queryFailPointClient.db('admin').command({
     configureFailPoint: 'failCommand',
     mode: 'off',

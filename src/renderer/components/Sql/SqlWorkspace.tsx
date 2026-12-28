@@ -14,6 +14,7 @@ import { getMonacoTheme } from '../../theme.js';
 import { ResultsPanel } from '../Results/ResultsPanel.js';
 import { cancelQueryExecution } from '../../query-cancellation.js';
 import { SavedActions } from '../Saved/SavedActions.js';
+import { confirmAction } from '../../confirm-action.js';
 
 const s: Record<string, React.CSSProperties> = {
   container: {
@@ -261,7 +262,7 @@ export function SqlWorkspace({
       let response = await window.mongog.query.executeSql(request);
       if (response.status === 'confirmation-required') {
         const target = `${database}.${response.preview.collection}`;
-        const accepted = window.confirm(
+        const accepted = await confirmAction(
           `${response.preview.kind.toUpperCase()} targets every document in ${target}.\n\n` +
           'MongoDB multi-document writes are atomic per document, not as one SQL transaction. Continue?',
         );

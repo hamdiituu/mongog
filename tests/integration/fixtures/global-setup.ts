@@ -5,6 +5,12 @@ interface GlobalSetupProject {
 }
 
 export default async function setup(project: GlobalSetupProject): Promise<() => Promise<void>> {
+  // Already running servers, for machines that cannot download mongod.
+  const { MONGOG_TEST_STANDALONE_URI, MONGOG_TEST_REPLICA_SET_URI } = process.env;
+  if (MONGOG_TEST_STANDALONE_URI && MONGOG_TEST_REPLICA_SET_URI) {
+    project.provide('mongoUris', { standalone: MONGOG_TEST_STANDALONE_URI, replicaSet: MONGOG_TEST_REPLICA_SET_URI });
+    return async () => undefined;
+  }
   const [standalone, replicaSet] = await Promise.all([
     MongoMemoryServer.create({
       instance: { args: ['--setParameter', 'enableTestCommands=1'] },

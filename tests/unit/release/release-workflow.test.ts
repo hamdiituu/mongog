@@ -16,10 +16,8 @@ describe('release tooling', () => {
     expect(workflow).toContain('runner: macos-15');
     expect(workflow).toContain('runner: macos-15-intel');
     expect(workflow).toContain('runs-on: windows-2022');
-    expect(workflow).toContain("python-version: '3.12.10'");
-    expect(workflow).toContain('architecture: x64');
+    expect(workflow).toContain('runs-on: ubuntu-22.04');
     expect(workflow).toContain('cache: npm');
-    expect(workflow).toContain('Cache Electron downloads');
     expect(workflow).not.toContain('node_modules\n');
     expect(workflow).toContain('npm run typecheck');
     expect(workflow).toContain('npm run lint');
@@ -28,16 +26,23 @@ describe('release tooling', () => {
     expect(workflow).not.toContain('test:integ');
     expect(workflow).not.toContain('smoke:packaged');
     expect(workflow).not.toContain('playwright install-deps');
-    expect(workflow).not.toContain('xvfb');
-    expect(workflow.match(/npm run package --/gu)).toHaveLength(3);
-    expect(workflow).toContain('--skip-package --platform=darwin');
-    expect(workflow).toContain('--skip-package --platform=linux');
+    expect(workflow).not.toMatch(/npm run (?:package|make)/u);
+    expect(workflow.match(/npm run tauri -- build --bundles (?:app,dmg|nsis|rpm)\n/gu)).toHaveLength(3);
+    expect(workflow.match(/node scripts\/smoke-tauri\.mjs/gu)).toHaveLength(3);
+    // Third-party actions must not run next to the signing secrets.
+    expect(workflow.match(/uses: (?!actions\/)/gu)).toBeNull();
     expect(workflow).toContain('[[ "$SIGNING_IDENTITIES" == *"$MACOS_SIGN_IDENTITY"* ]]');
-    expect(workflow).toContain('node scripts/make-macos-dmg.mjs --arch ${{ matrix.arch }}');
-    expect(workflow).toContain('--targets=@electron-forge/maker-zip');
+    expect(workflow).toContain('ditto -c -k --keepParent');
+    expect(workflow).toContain('xcrun notarytool submit "$DMG_PATH"');
     expect(workflow).toContain('hdiutil verify "$DMG_PATH"');
     expect(workflow).toContain("$signature.Status -ne 'NotSigned'");
     expect(workflow).not.toContain('--no-sandbox');
+
+    const tauriConfig = JSON.parse(readFileSync(path.resolve(process.cwd(), 'src-tauri', 'tauri.conf.json'), 'utf8'));
+    expect(tauriConfig.identifier).toBe('com.mongog.desktop');
+    expect(tauriConfig.version).toBe('../package.json');
+    expect(tauriConfig.bundle.macOS.entitlements).toBe('entitlements.plist');
+    expect(tauriConfig.bundle.linux.rpm.obsoletes).toEqual(['mongog']);
 
     const forgeConfig = readFileSync(path.resolve(process.cwd(), 'forge.config.mts'), 'utf8');
     expect(forgeConfig).toContain('continueOnError: false');

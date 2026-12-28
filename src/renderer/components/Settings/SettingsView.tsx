@@ -6,6 +6,7 @@ import type { BsonDisplayMode } from '../../../shared/ejson/index.js';
 import type { ToolbarAction } from '../../../shared/domain/index.js';
 import { theme, type ThemePreference } from '../../theme.js';
 import { LATEST_RELEASE } from '../../release-notes.js';
+import { confirmAction } from '../../confirm-action.js';
 
 const options: Array<{
   id: ThemePreference;
@@ -231,7 +232,7 @@ export function SettingsView() {
   };
 
   const clearAllLogs = async () => {
-    if (!window.confirm('Permanently delete all MongoDB activity logs? This cannot be undone.')) return;
+    if (!await confirmAction('Permanently delete all MongoDB activity logs? This cannot be undone.')) return;
     try {
       const result = await window.mongog.audit.clear({ scope: 'all' });
       setAuditMessage(`${result.deleted.toLocaleString()} activity log entries deleted.`);

@@ -12,6 +12,7 @@ import { useSchemaCache } from '../../stores/schema-cache.js';
 import { useWorkspaceStore } from '../../stores/workspace.js';
 import { useSettingsStore } from '../../stores/settings.js';
 import { orderCatalogEntries } from '../../catalog-order.js';
+import { confirmAction } from '../../confirm-action.js';
 
 const sections: Array<{ id: AdminSection; label: string }> = [
   { id: 'indexes', label: 'Indexes' },
@@ -192,7 +193,7 @@ function IndexesSection({ connectionId, database, collection, readOnly }: Collec
   };
 
   const drop = async (indexName: string) => {
-    if (!window.confirm(`Drop index "${indexName}"?`)) return;
+    if (!await confirmAction(`Drop index "${indexName}"?`)) return;
     setBusy(true); setError(null);
     try {
       await window.mongog.admin.dropIndex(connectionId, database, collection, indexName);
@@ -392,7 +393,7 @@ function GridFsSection({ connectionId, database, readOnly }: Omit<CollectionCont
     catch (cause) { setError(errorMessage(cause)); }
   };
   const remove = async (file: GridFsFileInfo) => {
-    if (!window.confirm(`Delete GridFS file "${file.filename}"?`)) return;
+    if (!await confirmAction(`Delete GridFS file "${file.filename}"?`)) return;
     setBusy(true); setError(null);
     try { await window.mongog.admin.deleteGridFsFile(connectionId, database, bucketName, file.id.ejson); await refresh(); }
     catch (cause) { setError(errorMessage(cause)); }

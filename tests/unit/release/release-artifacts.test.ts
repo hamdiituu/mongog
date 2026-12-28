@@ -10,7 +10,7 @@ import { cleanupReleaseScratch, scratch, script } from './helpers/release.js';
 afterEach(cleanupReleaseScratch);
 
 describe('release tooling', () => {
-  it('normalizes Forge maker outputs for one platform', () => {
+  it('normalizes Tauri bundles for one platform', () => {
     const directory = scratch();
     const source = path.join(directory, 'make');
     const output = path.join(directory, 'release');
@@ -119,7 +119,7 @@ describe('release tooling', () => {
     const source = path.join(directory, 'make');
     const output = path.join(directory, 'release');
     mkdirSync(source, { recursive: true });
-    writeFileSync(path.join(source, `MongoG-Setup-${packageMetadata.version}-win-x64.exe`), 'exe');
+    writeFileSync(path.join(source, `MongoG_${packageMetadata.version}_x64-setup.exe`), 'exe');
 
     execFileSync(process.execPath, [
       script('collect-release-artifacts.mjs'),

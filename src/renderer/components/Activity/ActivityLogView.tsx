@@ -9,6 +9,7 @@ import type {
 import { AUDIT_CATEGORIES, AUDIT_ORIGINS, AUDIT_STATUSES } from '../../../shared/domain/index.js';
 import { useConnectionStore } from '../../stores/connections.js';
 import { theme } from '../../theme.js';
+import { confirmAction } from '../../confirm-action.js';
 
 const PAGE_SIZE = 75;
 const EMPTY_PAGE: AuditListPage = { entries: [], total: 0, limit: PAGE_SIZE, offset: 0 };
@@ -87,7 +88,7 @@ export function ActivityLogView() {
   };
 
   const deleteEntry = async (entry: AuditLogEntry) => {
-    if (!window.confirm(`Delete the activity log entry "${entry.action}"?`)) return;
+    if (!await confirmAction(`Delete the activity log entry "${entry.action}"?`)) return;
     try {
       await window.mongog.audit.deleteEntry(entry.id);
       if (expandedId === entry.id) setExpandedId(null);
@@ -99,7 +100,7 @@ export function ActivityLogView() {
 
   const clearFiltered = async () => {
     if (page.total === 0) return;
-    if (!window.confirm(`Permanently delete ${page.total.toLocaleString()} log entries matching the active filters?`)) return;
+    if (!await confirmAction(`Permanently delete ${page.total.toLocaleString()} log entries matching the active filters?`)) return;
     try {
       await window.mongog.audit.clear({ scope: 'filtered', filter: effectiveFilter });
       setOffset(0);
@@ -111,7 +112,7 @@ export function ActivityLogView() {
   };
 
   const clearAll = async () => {
-    if (!window.confirm('Permanently delete all MongoDB activity logs? This cannot be undone.')) return;
+    if (!await confirmAction('Permanently delete all MongoDB activity logs? This cannot be undone.')) return;
     try {
       await window.mongog.audit.clear({ scope: 'all' });
       setOffset(0);

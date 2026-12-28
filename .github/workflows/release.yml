@@ -82,14 +82,6 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
-      - name: Cache Electron downloads
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/Library/Caches/electron
-            ~/Library/Caches/electron-builder
-          key: electron-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json', 'forge.config.mts', 'electron-builder.yml') }}
-          restore-keys: electron-${{ runner.os }}-${{ runner.arch }}-
       - name: Install dependencies
         run: npm ci --prefer-offline --no-audit
       - name: Validate signed release tag
@@ -125,32 +117,20 @@ jobs:
           echo "SIGNING_DIRECTORY=$SIGNING_DIRECTORY" >> "$GITHUB_ENV"
           echo "MACOS_KEYCHAIN=$SIGNING_KEYCHAIN" >> "$GITHUB_ENV"
           echo "APPLE_API_KEY_PATH=$SIGNING_DIRECTORY/apple-api-key.p8" >> "$GITHUB_ENV"
-      - name: Build, sign, and notarize production package once
+      - name: Build, sign, and notarize the app and its DMG
         env:
-          MONGOG_RELEASE: '1'
-          MONGOG_SIGN_RELEASE: '1'
-          MACOS_SIGN_IDENTITY: ${{ secrets.MACOS_SIGN_IDENTITY }}
-          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
-          APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
-        run: node scripts/retry-apple-network.mjs npm run package -- --platform=darwin --arch=${{ matrix.arch }}
-      - name: Make macOS ZIP from production package
+          APPLE_SIGNING_IDENTITY: ${{ secrets.MACOS_SIGN_IDENTITY }}
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER_ID }}
+        run: node scripts/retry-apple-network.mjs npm run tauri -- build --bundles app,dmg
+      - name: Make macOS ZIP from the notarized app
+        run: ditto -c -k --keepParent src-tauri/target/release/bundle/macos/MongoG.app src-tauri/target/release/bundle/macos/MongoG.zip
+      - name: Notarize, staple, and verify macOS DMG
         env:
-          MONGOG_RELEASE: '1'
-          MONGOG_SIGN_RELEASE: '1'
-          MACOS_SIGN_IDENTITY: ${{ secrets.MACOS_SIGN_IDENTITY }}
-          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
-          APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
-        run: npm run make -- --skip-package --platform=darwin --arch=${{ matrix.arch }} --targets=@electron-forge/maker-zip
-      - name: Make, notarize, staple, and verify macOS DMG
-        env:
-          MONGOG_RELEASE: '1'
-          MONGOG_SIGN_RELEASE: '1'
-          MACOS_SIGN_IDENTITY: ${{ secrets.MACOS_SIGN_IDENTITY }}
           APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
           APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
         run: |
-          node scripts/make-macos-dmg.mjs --arch ${{ matrix.arch }}
-          DMG_PATH="$(find out/make -type f -name '*.dmg' -print -quit)"
+          DMG_PATH="$(find src-tauri/target/release/bundle/dmg -type f -name '*.dmg' -print -quit)"
           test -n "$DMG_PATH"
           xcrun notarytool submit "$DMG_PATH" \
             --key "$APPLE_API_KEY_PATH" --key-id "$APPLE_API_KEY_ID" \
@@ -160,14 +140,9 @@ jobs:
           hdiutil verify "$DMG_PATH"
       - name: Verify signed package and architecture
         env:
-          MONGOG_RELEASE: '1'
-          MONGOG_SIGN_RELEASE: '1'
           MACOS_SIGN_IDENTITY: ${{ secrets.MACOS_SIGN_IDENTITY }}
-          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
-          APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
         run: |
-          npm run verify:package -- --platform darwin --arch ${{ matrix.arch }} --release
-          APP_PATH="out/MongoG-darwin-${{ matrix.arch }}/MongoG.app"
+          APP_PATH="src-tauri/target/release/bundle/macos/MongoG.app"
           codesign --verify --deep --strict --verbose=4 "$APP_PATH"
           CODESIGN_DETAILS="$(codesign -dv --verbose=4 "$APP_PATH" 2>&1)"
           [[ "$CODESIGN_DETAILS" == *"Authority=$MACOS_SIGN_IDENTITY"* ]]
@@ -175,8 +150,9 @@ jobs:
           node scripts/retry-apple-network.mjs xcrun stapler validate "$APP_PATH"
           EXPECTED_MACHO_ARCH="${{ matrix.arch }}"
           if [[ "$EXPECTED_MACHO_ARCH" == "x64" ]]; then EXPECTED_MACHO_ARCH="x86_64"; fi
-          MACHO_ARCHS="$(lipo -archs "$APP_PATH/Contents/MacOS/MongoG")"
+          MACHO_ARCHS="$(lipo -archs "$APP_PATH/Contents/MacOS/mongog")"
           [[ " $MACHO_ARCHS " == *" $EXPECTED_MACHO_ARCH "* ]]
+          node scripts/smoke-tauri.mjs --executable "$APP_PATH/Contents/MacOS/mongog"
       - name: Normalize macOS artifacts
         run: npm run collect:release -- --platform darwin --arch ${{ matrix.arch }} --output "release-inputs/macos-${{ matrix.arch }}" --clean
       - name: Upload macOS artifacts
@@ -196,9 +172,7 @@ jobs:
   windows:
     name: Windows x64
     runs-on: windows-2022
-    timeout-minutes: 45
-    env:
-      npm_config_msvs_version: '2022'
+    timeout-minutes: 60
     steps:
       - name: Check out release tag
         uses: actions/checkout@v6
@@ -215,35 +189,19 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
-      - name: Use Python
-        uses: actions/setup-python@v6
-        with:
-          python-version: '3.12.10'
-          architecture: x64
-      - name: Cache Electron downloads
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/AppData/Local/electron/Cache
-            ~/AppData/Local/electron-builder/Cache
-          key: electron-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json', 'forge.config.mts', 'electron-builder.yml') }}
-          restore-keys: electron-${{ runner.os }}-${{ runner.arch }}-
       - name: Install dependencies
         run: npm ci --prefer-offline --no-audit
       - name: Validate unsigned release tag
         shell: bash
         run: MONGOG_RELEASE=1 node scripts/validate-release-environment.mjs --platform win32 --tag "$RELEASE_TAG"
-      - name: Build unsigned production package once
+      - name: Build unsigned NSIS installer
         shell: bash
-        run: MONGOG_RELEASE=1 npm run package -- --platform=win32 --arch=x64
-      - name: Make unsigned NSIS installer
-        shell: bash
-        run: MONGOG_RELEASE=1 npm run make:windows:nsis -- --platform win32 --arch x64
+        run: npm run tauri -- build --bundles nsis
       - name: Verify Windows artifacts are unsigned
         shell: powershell
         run: |
-          $targets = @('out\MongoG-win32-x64\MongoG.exe')
-          $installers = @(Get-ChildItem 'out\make\nsis\MongoG-Setup-*-win-x64.exe')
+          $targets = @('src-tauri\target\release\mongog.exe')
+          $installers = @(Get-ChildItem 'src-tauri\target\release\bundle\nsis\MongoG_*_x64-setup.exe')
           if ($installers.Count -ne 1) { throw "Expected one NSIS installer, found $($installers.Count)." }
           $targets += $installers[0].FullName
           foreach ($target in $targets) {
@@ -252,9 +210,9 @@ jobs:
               throw "Expected an unsigned Windows artifact: $target ($($signature.Status))"
             }
           }
-      - name: Verify production package
+      - name: Start the app
         shell: bash
-        run: MONGOG_RELEASE=1 npm run verify:package -- --platform win32 --arch x64 --release
+        run: node scripts/smoke-tauri.mjs --executable src-tauri/target/release/mongog.exe
       - name: Normalize Windows artifacts
         shell: bash
         run: npm run collect:release -- --platform win32 --arch x64 --output release-inputs/windows-x64 --clean --unsigned
@@ -269,8 +227,9 @@ jobs:
 
   linux:
     name: Linux x64
-    runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    # The oldest supported runner, so that the app starts on older systems too.
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
     steps:
       - name: Check out release tag
         uses: actions/checkout@v6
@@ -286,37 +245,23 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
-      - name: Cache Electron downloads
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/.cache/electron
-            ~/.cache/electron-builder
-          key: electron-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json', 'forge.config.mts', 'electron-builder.yml') }}
-          restore-keys: electron-${{ runner.os }}-${{ runner.arch }}-
-      - name: Install RPM packaging tools
+      - name: Install build libraries and RPM tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends fakeroot rpm
+          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev libdbus-1-dev rpm xvfb
       - name: Install dependencies
         run: npm ci --prefer-offline --no-audit
       - name: Validate release tag
         run: MONGOG_RELEASE=1 node scripts/validate-release-environment.mjs --platform linux --tag "$RELEASE_TAG"
-      - name: Build production package once
-        run: MONGOG_RELEASE=1 npm run package -- --platform=linux --arch=x64
-      - name: Make RPM from production package
-        run: MONGOG_RELEASE=1 npm run make -- --skip-package --platform=linux --arch=x64 --targets=@electron-forge/maker-rpm
-      - name: Verify production package
-        run: MONGOG_RELEASE=1 npm run verify:package -- --platform linux --arch x64 --release
-      - name: Normalize and inspect Linux artifacts
+      - name: Build RPM
+        run: npm run tauri -- build --bundles rpm
+      - name: Normalize, inspect, and start Linux artifacts
         run: |
-          PACKAGE_TYPE_PATH="out/MongoG-linux-x64/resources/package-type"
-          test "$(cat "$PACKAGE_TYPE_PATH")" = "rpm"
           npm run collect:release -- --platform linux --arch x64 --output release-inputs/linux-x64 --clean
           RPM_PATH="$(compgen -G 'release-inputs/linux-x64/mongog-*.rpm')"
           rpm -qip "$RPM_PATH"
-          RPM_CONTENTS="$(rpm -qlp "$RPM_PATH")"
-          [[ "$RPM_CONTENTS" == *"/resources/package-type"* ]]
+          sudo rpm --install --nodeps "$RPM_PATH"
+          xvfb-run -a node scripts/smoke-tauri.mjs --executable /usr/bin/mongog
       - name: Upload Linux artifacts
         uses: actions/upload-artifact@v4
         with:

@@ -27,6 +27,7 @@ import {
   setMonacoValue,
   setQueryEditorValue,
 } from '../helpers/ui.js';
+import { usesTauri } from '../helpers/tauri-app.js';
 import { inspectUpdateConfiguration, startUpdateFeed } from '../helpers/updates.js';
 
 test('update available is surfaced in the sidebar after consent is declined', async ({ mongog }) => {
@@ -110,7 +111,7 @@ test('packaged updater follows the platform download policy with a real generic 
       MONGOG_UPDATE_E2E_CACHE_PATH: cachePath,
     });
     page.once('dialog', (dialog) => dialog.dismiss());
-    await inspectUpdateConfiguration(harness.application!, cachePath);
+    if (!usesTauri) await inspectUpdateConfiguration(harness.application!, cachePath);
 
     await expect.poll(() => feed.requests).toContain(`/update/${feed.manifest}`);
     const manifestObservation = feed.observations.find((item) => item.path === `/update/${feed.manifest}`);
@@ -175,7 +176,7 @@ for (const failure of ['checksum', 'http'] as const) {
         MONGOG_UPDATE_E2E_CACHE_PATH: cachePath,
       });
       page.once('dialog', (dialog) => dialog.dismiss());
-      await inspectUpdateConfiguration(harness.application!, cachePath);
+      if (!usesTauri) await inspectUpdateConfiguration(harness.application!, cachePath);
       await page.getByRole('button', { name: 'Update 9.9.9 available' }).click();
       expect(feed.requests).not.toContain(`/update/${feed.artifact}`);
       await page.getByRole('button', { name: 'Download now' }).click();
