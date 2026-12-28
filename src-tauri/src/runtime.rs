@@ -262,7 +262,8 @@ impl Runtime {
         let ops = DriverOps::new(self.server.client.clone());
         let executions = self.executions.clone();
         let emit = move |mut envelope: Value| {
-            executions.event(envelope["executionId"].as_str().unwrap_or_default(), envelope["event"].take());
+            let event = envelope["event"].take();
+            executions.event(envelope["executionId"].as_str().unwrap_or_default(), event);
         };
         let host = ScriptHost::start(HostConfig {
             run_op: Box::new(move |name, payload| Box::pin(ops.clone().run(name, payload))),
