@@ -263,6 +263,7 @@ function ResultCard({
         <Chevron open={!collapsed} />
         <span>Statement {item.index + 1}</span>
         <span style={s.badge}>{item.result.kind}</span>
+        <span style={{ marginLeft: 'auto' }}>{item.durationMs.toFixed(1)} ms</span>
         <ExportResultAction
           connectionId={connectionId}
           database={database}
@@ -270,7 +271,6 @@ function ResultCard({
           displayMode={displayMode}
         />
         <CopyResultAction item={item} displayMode={displayMode} />
-        <span style={{ marginLeft: 'auto' }}>{item.durationMs.toFixed(1)} ms</span>
       </div>
       {!collapsed && <div style={s.cardBody}>
         {item.result.kind === 'documents' ? (
