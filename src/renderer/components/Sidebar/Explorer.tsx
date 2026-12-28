@@ -5,6 +5,7 @@ import { useSettingsStore } from '../../stores/settings.js';
 import { useWorkspaceStore } from '../../stores/workspace.js';
 import { collectionQueryTemplate, sqlQueryTemplate } from '../../collection-workspace.js';
 import type { ConnectionGroup } from '../../../shared/domain/connections.js';
+import { MaintenanceDialog, type MaintenanceAction } from '../Database/MaintenanceDialog.js';
 import { ActionDialog } from '../Common/ActionDialog.js';
 import { Chevron, Icon } from '../Common/Icon.js';
 import { ContextMenu, type ContextMenuItem } from '../Common/ContextMenu.js';
@@ -618,7 +619,7 @@ interface ProfileNodeProps {
 
 type NamespaceAction =
   | { kind: 'rename-collection'; database: string; collection: string }
-  | { kind: 'drop-collection'; database: string; collection: string }
+  | { kind: 'drop-collection'; database: string; collection: string; view: boolean }
   | { kind: 'drop-database'; database: string };
 
 type DatabaseAction =
@@ -675,6 +676,7 @@ function ProfileNode({
   const openDataTransfer = useDataTransferStore((state) => state.open);
   const [connectionBusy, setConnectionBusy] = useState(false);
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number; items: ContextMenuItem[] } | null>(null);
+  const [maintenance, setMaintenance] = useState<MaintenanceAction | null>(null);
   const [namespaceAction, setNamespaceAction] = useState<NamespaceAction | null>(null);
   const [namespaceBusy, setNamespaceBusy] = useState(false);
   const [namespaceError, setNamespaceError] = useState<string | null>(null);
@@ -761,6 +763,15 @@ function ProfileNode({
           onSelect: () => openSql({ connectionId: profile.id, database, title: `${database} SQL` }),
         },
         {
+          label: 'Create Collection…',
+          disabled: profile.readOnly || databaseRenameActive,
+          onSelect: () => setMaintenance({ kind: 'create', database }),
+        },
+        {
+          label: 'Statistics',
+          onSelect: () => openAdmin({ connectionId: profile.id, database, section: 'properties' }),
+        },
+        {
           label: 'Search Database',
           onSelect: () => openAdmin({ connectionId: profile.id, database, section: 'search' }),
         },
@@ -797,6 +808,12 @@ function ProfileNode({
           },
         },
         {
+          label: 'Empty Database…',
+          danger: true,
+          disabled: profile.readOnly || databaseRenameActive || ['admin', 'local', 'config'].includes(database.toLowerCase()),
+          onSelect: () => setMaintenance({ kind: 'empty-database', database }),
+        },
+        {
           label: 'Drop Database…',
           danger: true,
           disabled: profile.readOnly || databaseRenameActive,
@@ -810,6 +827,7 @@ function ProfileNode({
     event: React.MouseEvent,
     database: string,
     collection: string,
+    view: boolean,
   ) => {
     event.preventDefault();
     event.stopPropagation();
@@ -852,18 +870,27 @@ function ProfileNode({
           }),
         },
         {
-          label: 'Indexes',
+          label: 'Properties…',
           separatorBefore: true,
-          onSelect: () => openAdmin({ connectionId: profile.id, database, collection, section: 'indexes' }),
+          onSelect: () => openAdmin({ connectionId: profile.id, database, collection, section: 'properties' }),
         },
+        {
+          label: 'Create View…',
+          disabled: profile.readOnly || databaseRenameActive,
+          onSelect: () => setMaintenance({ kind: 'view', database, collection }),
+        },
+        ...(view ? [] : [{
+          label: 'Indexes',
+          onSelect: () => openAdmin({ connectionId: profile.id, database, collection, section: 'indexes' }),
+        }]),
         {
           label: 'Explain Query',
           onSelect: () => openAdmin({ connectionId: profile.id, database, collection, section: 'explain' }),
         },
-        {
+        ...(view ? [] : [{
           label: 'Watch Changes',
           onSelect: () => openChangeStream({ connectionId: profile.id, database, collection }),
-        },
+        }]),
         {
           label: 'Import / Transfer Data…',
           separatorBefore: true,
@@ -876,16 +903,25 @@ function ProfileNode({
             filterSource: '{}',
           }),
         },
-        {
+        ...(view ? [] : [{
+          label: 'Duplicate Collection…',
+          disabled: profile.readOnly || databaseRenameActive,
+          onSelect: () => setMaintenance({ kind: 'duplicate', database, collection }),
+        }, {
           label: 'Rename Collection…',
           disabled: profile.readOnly || databaseRenameActive,
           onSelect: () => { setNamespaceError(null); setNamespaceAction({ kind: 'rename-collection', database, collection }); },
-        },
-        {
-          label: 'Drop Collection…',
+        }, {
+          label: 'Empty Collection…',
           danger: true,
           disabled: profile.readOnly || databaseRenameActive,
-          onSelect: () => { setNamespaceError(null); setNamespaceAction({ kind: 'drop-collection', database, collection }); },
+          onSelect: () => setMaintenance({ kind: 'empty-collection', database, collection }),
+        }]),
+        {
+          label: view ? 'Drop View…' : 'Drop Collection…',
+          danger: true,
+          disabled: profile.readOnly || databaseRenameActive,
+          onSelect: () => { setNamespaceError(null); setNamespaceAction({ kind: 'drop-collection', database, collection, view }); },
         },
       ],
     });
@@ -1075,7 +1111,7 @@ function ProfileNode({
                         data-tree-parent-key={databaseKey}
                         style={{ ...s.treeItem, fontSize: 12 }}
                         onClick={() => handleCollectionClick(db.name, col.name)}
-                        onContextMenu={(event) => showCollectionMenu(event, db.name, col.name)}
+                        onContextMenu={(event) => showCollectionMenu(event, db.name, col.name, col.type === 'view')}
                         onKeyDown={(event) => handleTreeKeyDown(event, {
                           key: `collection:${profile.id}:${encodeURIComponent(db.name)}:${encodeURIComponent(col.name)}`,
                           parentKey: databaseKey,
@@ -1112,17 +1148,20 @@ function ProfileNode({
           onClose={() => setContextMenu(null)}
         />
       )}
+      {maintenance && (
+        <MaintenanceDialog connectionId={profile.id} action={maintenance} onClose={() => setMaintenance(null)} />
+      )}
       {namespaceAction && (
         <ActionDialog
           title={namespaceAction.kind === 'rename-collection'
             ? 'Rename collection'
             : namespaceAction.kind === 'drop-collection'
-              ? 'Drop collection'
+              ? namespaceAction.view ? 'Drop view' : 'Drop collection'
               : 'Drop database'}
           description={namespaceAction.kind === 'rename-collection'
             ? `Rename ${namespaceAction.database}.${namespaceAction.collection}. Existing open tabs will follow the new namespace.`
             : namespaceAction.kind === 'drop-collection'
-              ? `This permanently deletes ${namespaceAction.database}.${namespaceAction.collection} and closes related tabs.`
+              ? `This permanently deletes ${namespaceAction.view ? 'view ' : ''}${namespaceAction.database}.${namespaceAction.collection} and closes related tabs.`
               : `This permanently deletes database ${namespaceAction.database}, all collections, and related open tabs.`}
           inputLabel={namespaceAction.kind === 'rename-collection'
             ? 'New collection name'

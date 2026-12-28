@@ -60,6 +60,10 @@ drafts survive tab switches. Consequences for tab components:
   `bootMonaco` from there and never import `monaco-editor` at module scope
   outside `src/renderer/monaco/`.
 
+Administration offers Properties, Indexes, Explain, Global Search and GridFS.
+Properties leaves the collection unset for database Statistics. Change streams
+open in their own tabs. See `docs/data-transfer.md` for empty and duplicate.
+
 ## Request flow (query execution)
 
 1. Renderer calls `window.mongog.<area>.<method>` (preload typed facade).

@@ -111,12 +111,12 @@ async function listDatabaseNames(
     .filter(Boolean);
 }
 
-function assertDatabaseName(value: string): void {
+export function assertDatabaseName(value: string): void {
   const message = databaseNameError(value);
   if (message) throw appError('Validation', message);
 }
 
-function assertCollectionNamespace(database: string, collection: string): void {
+export function assertCollectionNamespace(database: string, collection: string): void {
   const message = collectionNameError(collection) ?? namespaceLengthError(database, collection);
   if (message) throw appError('Validation', message);
 }

@@ -35,6 +35,16 @@ typed method in `src/preload/preload.ts`. Sender check lives in
    (`tests/integration/fixtures/global-setup.ts` + `useMongoIntegrationSuite()`).
    Engine behavior changes require BOTH (AGENTS.md testing conventions).
 
+## Namespace maintenance
+
+The shared `admin` API exposes nine strict `mongog:conn:` channels.
+`collection:create` accepts either create options or a view source and pipeline.
+Writes also include `collection:empty`, `database:empty`, `collection:duplicate`,
+`collection:validation`, `view:update`, and `index:hidden`. Reads use
+`collection:properties` and `database:stats`. Both desktop shells share
+`src/shared/ipc/desktop-api.ts`. Register schemas in `src-tauri/js/ipc-schemas.ts`,
+rebuild with `npm run build:script-host`, and update the schema count test.
+
 ## Template
 
 ```ts

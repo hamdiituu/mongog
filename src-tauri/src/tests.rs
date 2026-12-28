@@ -17,7 +17,7 @@ use crate::runtime::{JobKind, Runtime, StreamInput};
 use crate::storage::Database;
 use crate::supervisor::{ENGINE_EVENT, Emit, Supervisor};
 use crate::vault::{SecretVault, tests::MemoryStore};
-use crate::{admin, database, export, rename, schema, transfer};
+use crate::{admin, database, export, maintenance, rename, schema, transfer};
 
 struct Fixture {
     supervisor: Arc<Supervisor>,
@@ -128,6 +128,180 @@ impl Fixture {
 
 const STANDALONE: &str = "MONGOG_TEST_STANDALONE_URI";
 const REPLICA_SET: &str = "MONGOG_TEST_REPLICA_SET_URI";
+
+#[tokio::test]
+async fn maintenance_read_only_and_strict_payloads() {
+    use crate::ipc::{Config, DialogAnswer, Dialogs, Ipc, OpenDialog, SaveDialog};
+    use std::path::PathBuf;
+    struct NoDialogs;
+    impl Dialogs for NoDialogs {
+        fn open(&self, _: OpenDialog) -> DialogAnswer<Vec<PathBuf>> {
+            unreachable!()
+        }
+        fn save(&self, _: SaveDialog) -> DialogAnswer<Option<PathBuf>> {
+            unreachable!()
+        }
+    }
+    let dir = tempfile::tempdir().unwrap();
+    let db = Arc::new(Database::open(&dir.path().join("ipc.db")).unwrap());
+    let ipc = Ipc::new(Config {
+        vault: SecretVault::new(db.clone(), Box::new(MemoryStore::default())),
+        db,
+        emit: Arc::new(|_, _| ()),
+        dialogs: Box::new(NoDialogs),
+        update_source: None,
+        restart: Box::new(|| ()),
+        version: "test".into(),
+    });
+    let profile = ipc
+        .call(
+            "mongog:conn:create-profile",
+            json!({
+                "name": "Read only", "uri": "mongodb://localhost", "readOnly": true,
+            }),
+        )
+        .await;
+    let id = profile["value"]["id"].as_str().unwrap();
+    for (channel, mut payload) in [
+        ("collection:create", json!({})),
+        ("collection:empty", json!({})),
+        ("collection:duplicate", json!({ "newName": "copy", "copyDocuments": true })),
+        (
+            "collection:validation",
+            json!({ "validatorEjson": "", "validationLevel": "strict", "validationAction": "error" }),
+        ),
+        ("view:update", json!({ "viewOn": "source", "pipelineEjson": "[]" })),
+        ("index:hidden", json!({ "name": "tag_1", "hidden": true })),
+        ("database:empty", json!({})),
+    ] {
+        payload["connectionId"] = id.into();
+        payload["database"] = "db".into();
+        if channel != "database:empty" {
+            payload["collection"] = "items".into();
+        }
+        let name = format!("mongog:conn:{channel}");
+        let result = ipc.call(&name, payload.clone()).await;
+        assert_eq!(result["error"]["category"], "ReadOnlyProtection", "{channel} {result}");
+        payload["readOnly"] = false.into();
+        assert_eq!(ipc.call(&name, payload).await["error"]["category"], "Unknown");
+    }
+    ipc.close().await;
+}
+
+#[tokio::test]
+async fn collection_properties_empty_and_duplicate() {
+    let Some(f) = Fixture::new(STANDALONE).await else { return };
+    let server = &f.runtime.server;
+    let ns = f.namespace("items");
+    let db = server.client.database(&f.database);
+    let info = || async {
+        db.run_cursor_command(doc! { "listCollections":1, "filter": { "name": "items" } })
+            .await
+            .unwrap()
+            .try_next()
+            .await
+            .unwrap()
+            .unwrap()
+    };
+    for invalid in [r#"{"create":"other"}"#, "{invalid:1}", "[]"] {
+        assert_eq!(maintenance::create(server, &ns, invalid, None).await.unwrap_err().category, Category::Validation);
+    }
+    let options = r#"{"collation":{"locale":"en","strength":2}}"#;
+    maintenance::create(server, &ns, options, None).await.unwrap();
+    assert_eq!(maintenance::create(server, &ns, options, None).await.unwrap_err().category, Category::Validation);
+    assert!(info().await.get_document("options").unwrap().contains_key("collation"));
+    f.seed("items", vec![doc! { "tag":"legacy" }]).await;
+    db.run_command(doc! { "createIndexes": "items", "indexes": [
+        { "name":"tag_1", "key":{"tag":1}, "unique":true },
+        { "name":"time_1", "key":{"time":1}, "expireAfterSeconds":300 },
+    ] })
+    .await
+    .unwrap();
+    let validator = r#"{"valid":{"$exists":true}}"#;
+    maintenance::set_validation(server, &ns, validator, "strict", "error").await.unwrap();
+    let before = info().await;
+    let indexes = admin::list_indexes(server, &ns).await.unwrap();
+    let properties = maintenance::properties(server, &ns).await.unwrap();
+    assert_eq!(properties["stats"]["documents"], 1);
+    assert_eq!(properties["stats"]["indexes"], 3);
+    assert!(properties["stats"]["dataSize"].as_i64().unwrap() > 0);
+    for (target, copy) in [("full", true), ("structure", false)] {
+        maintenance::duplicate(server, &ns, target, copy).await.unwrap();
+        assert_eq!(maintenance::duplicate(server, &ns, target, copy).await.unwrap_err().category, Category::Validation);
+        let other = f.namespace(target);
+        assert_eq!(admin::list_indexes(server, &other).await.unwrap(), indexes);
+        assert_eq!(f.all(target).await.len(), usize::from(copy));
+        assert!(server.collection(&other).insert_one(doc! { "tag":"bad" }).await.is_err());
+    }
+    for hidden in [true, false] {
+        maintenance::set_index_hidden(server, &ns, "tag_1", hidden).await.unwrap();
+        let list = admin::list_indexes(server, &ns).await.unwrap();
+        assert_eq!(list.as_array().unwrap().iter().find(|i| i["name"] == "tag_1").unwrap()["hidden"], hidden);
+    }
+    assert!(maintenance::set_index_hidden(server, &ns, "_id_", true).await.is_err());
+    assert_eq!(maintenance::empty_collection(server, &ns).await.unwrap()["deletedCount"], 1);
+    assert_eq!(info().await, before);
+    assert_eq!(admin::list_indexes(server, &ns).await.unwrap(), indexes);
+    assert!(f.all("items").await.is_empty());
+    maintenance::set_validation(server, &ns, "", "strict", "error").await.unwrap();
+    f.seed("items", vec![doc! { "tag":"allowed" }]).await;
+    f.finish().await;
+}
+
+#[tokio::test]
+async fn views_database_statistics_and_partial_failures() {
+    let Some(f) = Fixture::new(STANDALONE).await else { return };
+    let uri = std::env::var(STANDALONE).unwrap();
+    let server = &crate::mongo::open_client(&uri, &doc! { "appName": &f.database }).await.unwrap();
+    let db = server.client.database(&f.database);
+    let first = f.namespace("first");
+    let view = f.namespace("report");
+    f.seed("first", vec![doc! { "n":1 }]).await;
+    f.seed("second", vec![doc! { "n":2 }]).await;
+    db.run_command(doc! { "createIndexes":"first","indexes":[{"key":{"n":1},"name":"n_1"}] }).await.unwrap();
+    maintenance::create(server, &view, "", Some(("second", "[]"))).await.unwrap();
+    maintenance::update_view(server, &view, "first", r#"[{"$limit":1}]"#).await.unwrap();
+    let props = maintenance::properties(server, &view).await.unwrap();
+    assert!(props.get("stats").is_none());
+    let options: Value = serde_json::from_str(props["optionsEjson"].as_str().unwrap()).unwrap();
+    assert_eq!(options["viewOn"], "first");
+    assert!(options["pipeline"][0]["$limit"].is_object());
+    assert!(maintenance::update_view(server, &view, "first", r#"[{"$out":"bad"}]"#).await.is_err());
+    assert_eq!(maintenance::empty_collection(server, &view).await.unwrap_err().category, Category::Validation);
+    let system = f.namespace("system.views");
+    assert_eq!(maintenance::empty_collection(server, &system).await.unwrap_err().category, Category::Validation);
+    assert!(maintenance::duplicate(server, &view, "copy", true).await.is_err());
+    let stats = maintenance::database_stats(server, &f.database).await.unwrap();
+    assert_eq!(stats["views"], 1);
+    assert!(stats["indexes"].as_i64().unwrap() >= 3);
+    for name in ["admin", "CONFIG", "local"] {
+        assert_eq!(maintenance::empty_database(server, name).await.unwrap_err().category, Category::Validation);
+    }
+    // Scope the fail point to this test's dedicated client. Other suites share the server.
+    let fail = |command: &'static str| {
+        server.command(
+            "admin",
+            doc! {
+                "configureFailPoint":"failCommand", "mode": { "times":1 },
+                "data": { "failCommands":[command], "errorCode":13, "appName": &f.database },
+            },
+        )
+    };
+    fail("createIndexes").await.unwrap();
+    let error = maintenance::duplicate(server, &first, "broken", true).await.unwrap_err();
+    assert_eq!(error.category, Category::Authorization);
+    assert!(!db.list_collection_names().await.unwrap().iter().any(|n| n == "broken" || n.starts_with("mongog_copy_")));
+    fail("delete").await.unwrap();
+    let result = maintenance::empty_database(server, &f.database).await.unwrap();
+    assert_eq!(result["failedCount"], 1);
+    assert_eq!(result["deletedCount"], 1);
+    assert_eq!(result["results"].as_array().unwrap().len(), 2);
+    assert_eq!(result["results"][0]["collection"], "first");
+    assert_eq!(result["results"][0]["error"]["category"], "Authorization");
+    assert_eq!(f.all("report").await.len(), 1);
+    assert!(f.all("second").await.is_empty());
+    f.finish().await;
+}
 
 fn ids(page: &Value) -> Vec<String> {
     let id = |envelope: &Value| {

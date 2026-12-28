@@ -47,7 +47,7 @@ export function ContextMenu({
       role="menu"
       aria-label="Context menu"
       style={{
-        position: 'fixed', left, top, zIndex: 10_000, width: 220,
+        position: 'fixed', left, top, zIndex: 10_000, width: 220, maxHeight: 'min(408px, calc(100vh - 24px))', overflowY: 'auto',
         padding: '5px 0', background: theme.colors.panelRaised,
         border: `1px solid ${theme.colors.borderStrong}`, borderRadius: theme.radius,
         boxShadow: 'var(--shadow-overlay)', color: theme.colors.text,

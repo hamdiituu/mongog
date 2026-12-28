@@ -178,12 +178,19 @@ export function CollectionBrowser({ tab }: { tab: WorkspaceTab }) {
       setNotice('Connection restarted after query cancellation. Refresh to open a new cursor.');
     },
   });
-  const { totalCount, countLoading, countError, calculateTotalCount } = useTotalCount({
+  const { resetCount, totalCount, countLoading, countError, calculateTotalCount } = useTotalCount({
     connectionId,
     database,
     collection,
     filter: criteria.filter,
   });
+  useEffect(() => useConnectionStore.subscribe((state, previous) => {
+    const change = state.documentsChanged;
+    if (!change || change === previous.documentsChanged || change.connectionId !== connectionId
+      || change.database !== database || !change.collections.has(collection)) return;
+    resetCount();
+    void loadPage();
+  }), [connectionId, database, collection, loadPage, resetCount]);
   const pageNumber = pageNumberOf(pageSkip, cursorPageSize);
   const totalPages = totalPagesOf(totalCount, cursorPageSize);
   const busy = loading || editorBusy;

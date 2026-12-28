@@ -83,6 +83,9 @@ import {
 import {
   collectionNameError,
   databaseNameError,
+  type CollectionProperties,
+  type DatabaseStats,
+  type EmptyDatabaseResult,
   namespaceLengthError,
 } from '../domain/namespaces.js';
 
@@ -133,6 +136,15 @@ export const IpcChannels = {
   // ── Phase 4: Schema / completions ──
   connSampleSchema: 'mongog:conn:sample-schema',
   // ── Phase 5: Administration ──
+  connCollectionCreate: 'mongog:conn:collection:create',
+  connCollectionEmpty: 'mongog:conn:collection:empty',
+  connDatabaseEmpty: 'mongog:conn:database:empty',
+  connCollectionDuplicate: 'mongog:conn:collection:duplicate',
+  connCollectionProperties: 'mongog:conn:collection:properties',
+  connDatabaseStats: 'mongog:conn:database:stats',
+  connCollectionValidation: 'mongog:conn:collection:validation',
+  connViewUpdate: 'mongog:conn:view:update',
+  connIndexHidden: 'mongog:conn:index:hidden',
   connIndexList: 'mongog:conn:index:list',
   connIndexCreate: 'mongog:conn:index:create',
   connIndexDrop: 'mongog:conn:index:drop',
@@ -337,7 +349,7 @@ export const workspaceSaveSchema = z.object({
       }).optional(),
       profileId: z.string().optional(),
       connectionMode: z.enum(['list', 'create', 'edit']).optional(),
-      adminSection: z.enum(['indexes', 'explain', 'search', 'changes', 'gridfs']).optional(),
+      adminSection: z.enum(['properties', 'indexes', 'explain', 'search', 'changes', 'gridfs']).optional(),
       pinned: z.boolean().optional(),
       customTitle: z.boolean().optional(),
       dirty: z.boolean().optional(),
@@ -927,6 +939,36 @@ export const connDatabaseDropSchema = z.object({
 
 // ── Phase 5: Administration schemas ──
 
+const viewFields = {
+  viewOn: z.string().min(1).max(255),
+  pipelineEjson: ejsonSchema,
+};
+export const connCollectionCreateSchema = z.union([
+  z.object({ ...namespaceSchema, optionsEjson: z.string().max(17 * 1024 * 1024).optional() }).strict(),
+  z.object({ ...namespaceSchema, ...viewFields }).strict(),
+]);
+export const connCollectionEmptySchema = z.object(namespaceSchema).strict();
+export const connDatabaseEmptySchema = connDatabaseDropSchema.strict();
+export const connCollectionDuplicateSchema = z.object({
+  ...namespaceSchema,
+  newName: namespaceSchema.collection,
+  copyDocuments: z.boolean(),
+}).strict();
+export const connCollectionPropertiesSchema = z.object(namespaceSchema).strict();
+export const connDatabaseStatsSchema = connDatabaseDropSchema.strict();
+export const connCollectionValidationSchema = z.object({
+  ...namespaceSchema,
+  validatorEjson: z.string().max(17 * 1024 * 1024),
+  validationLevel: z.enum(['strict', 'moderate', 'off']),
+  validationAction: z.enum(['error', 'warn']),
+}).strict();
+export const connViewUpdateSchema = z.object({ ...namespaceSchema, ...viewFields }).strict();
+export const connIndexHiddenSchema = z.object({
+  ...namespaceSchema,
+  name: z.string().min(1),
+  hidden: z.boolean(),
+}).strict();
+
 export const connIndexListSchema = z.object(namespaceSchema);
 
 export const connIndexCreateSchema = z.object({
@@ -1174,6 +1216,15 @@ export interface MongoGDesktopApi {
     ): Promise<SchemaSnapshot>;
   };
   admin: {
+    createCollection(input: z.infer<typeof connCollectionCreateSchema>): Promise<{ collection: string }>;
+    emptyCollection(input: z.infer<typeof connCollectionEmptySchema>): Promise<{ deletedCount: number }>;
+    emptyDatabase(input: z.infer<typeof connDatabaseEmptySchema>): Promise<EmptyDatabaseResult>;
+    duplicateCollection(input: z.infer<typeof connCollectionDuplicateSchema>): Promise<{ collection: string }>;
+    collectionProperties(input: z.infer<typeof connCollectionPropertiesSchema>): Promise<CollectionProperties>;
+    databaseStats(input: z.infer<typeof connDatabaseStatsSchema>): Promise<DatabaseStats>;
+    setValidation(input: z.infer<typeof connCollectionValidationSchema>): Promise<{ updated: true }>;
+    updateView(input: z.infer<typeof connViewUpdateSchema>): Promise<{ updated: true }>;
+    setIndexHidden(input: z.infer<typeof connIndexHiddenSchema>): Promise<{ updated: true }>;
     listIndexes(connectionId: string, database: string, collection: string): Promise<IndexDescription[]>;
     createIndex(input: {
       connectionId: string;

@@ -17,7 +17,7 @@ export type WorkspaceTabKind =
   | 'data-transfer'
   | 'updates';
 
-export type AdminSection = 'indexes' | 'explain' | 'search' | 'changes' | 'gridfs';
+export type AdminSection = 'properties' | 'indexes' | 'explain' | 'search' | 'changes' | 'gridfs';
 
 export interface WorkspaceTab {
   id: string;

@@ -8,7 +8,7 @@ use crate::error::{AppError, Category, Result};
 use crate::names::assert_database_name;
 use crate::storage::FinishAudit;
 use crate::util::now_ms;
-use crate::{admin, database, schema};
+use crate::{admin, database, maintenance, schema};
 
 const SCHEMA_LIFETIME_MS: i64 = 5 * 60 * 1000;
 
@@ -246,6 +246,136 @@ impl Ipc {
         let id = payload.connection();
         let namespace = payload.namespace();
         match name {
+            "collection:create" => {
+                let operation = async {
+                    let runtime = self.writable(id)?;
+                    runtime
+                        .work(maintenance::create(
+                            &runtime.server,
+                            &namespace,
+                            payload.text("optionsEjson"),
+                            payload.optional("viewOn").map(|source| (source, payload.text("pipelineEjson"))),
+                        ))
+                        .await
+                };
+                let context = administration("collection.create", "write", "Create collection");
+                self.audited(payload, context, operation, one).await
+            }
+            "collection:empty" => {
+                let operation = async {
+                    let runtime = self.writable(id)?;
+                    runtime.work(maintenance::empty_collection(&runtime.server, &namespace)).await
+                };
+                let context = administration("collection.empty", "write", "Empty collection");
+                self.audited(payload, context, operation, |value| affected(&value["deletedCount"])).await
+            }
+            "database:empty" => {
+                let operation = async {
+                    let runtime = self.writable(id)?;
+                    runtime.work(maintenance::empty_database(&runtime.server, &namespace.database)).await
+                };
+                let context = administration("database.empty", "write", "Empty database");
+                self.audited(payload, context, operation, |value| {
+                    let mut outcome = affected(&value["deletedCount"]);
+                    let failed = value["failedCount"].as_u64().unwrap_or_default();
+                    if failed > 0 {
+                        outcome.status = "error";
+                        outcome.error_category = Some("BulkPartialFailure".into());
+                        outcome.error_message = Some(format!("{failed} collections failed to empty."));
+                    }
+                    outcome
+                })
+                .await
+            }
+            "collection:duplicate" => {
+                let operation = async {
+                    let runtime = self.writable(id)?;
+                    runtime
+                        .work(maintenance::duplicate(
+                            &runtime.server,
+                            &namespace,
+                            payload.text("newName"),
+                            payload.0["copyDocuments"] == true,
+                        ))
+                        .await
+                };
+                let context = administration(
+                    "collection.duplicate",
+                    "write",
+                    format!("Duplicate collection to \"{}\"", payload.text("newName")),
+                );
+                self.audited(payload, context, operation, one).await
+            }
+            "collection:properties" => {
+                let operation = async {
+                    let runtime = self.supervisor.get(id)?;
+                    runtime.work(maintenance::properties(&runtime.server, &namespace)).await
+                };
+                let context = administration("collection.properties", "admin", "Read collection properties");
+                self.audited(payload, context, operation, no_counts).await
+            }
+            "database:stats" => {
+                let operation = async {
+                    let runtime = self.supervisor.get(id)?;
+                    runtime.work(maintenance::database_stats(&runtime.server, &namespace.database)).await
+                };
+                let context = administration("database.stats", "admin", "Read database statistics");
+                self.audited(payload, context, operation, no_counts).await
+            }
+            "collection:validation" => {
+                let operation = async {
+                    let runtime = self.writable(id)?;
+                    runtime
+                        .work(maintenance::set_validation(
+                            &runtime.server,
+                            &namespace,
+                            payload.text("validatorEjson"),
+                            payload.text("validationLevel"),
+                            payload.text("validationAction"),
+                        ))
+                        .await
+                };
+                let context = administration("collection.validation", "write", "Update collection validation");
+                self.audited(payload, context, operation, one).await
+            }
+            "view:update" => {
+                let operation = async {
+                    let runtime = self.writable(id)?;
+                    runtime
+                        .work(maintenance::update_view(
+                            &runtime.server,
+                            &namespace,
+                            payload.text("viewOn"),
+                            payload.text("pipelineEjson"),
+                        ))
+                        .await
+                };
+                let context = administration("view.update", "write", "Update view");
+                self.audited(payload, context, operation, one).await
+            }
+            "index:hidden" => {
+                let operation = async {
+                    let runtime = self.writable(id)?;
+                    runtime
+                        .work(maintenance::set_index_hidden(
+                            &runtime.server,
+                            &namespace,
+                            payload.text("name"),
+                            payload.0["hidden"] == true,
+                        ))
+                        .await
+                };
+                let context = administration(
+                    "index.hidden",
+                    "write",
+                    format!(
+                        "{} index \"{}\"",
+                        if payload.0["hidden"] == true { "Hide" } else { "Unhide" },
+                        payload.text("name")
+                    ),
+                );
+                self.audited(payload, context, operation, one).await
+            }
             "index:list" => {
                 let list = async {
                     let runtime = self.supervisor.get(id)?;

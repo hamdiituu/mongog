@@ -42,6 +42,7 @@ interface ConnectionState {
   expandedGroupIds: Set<string>;
   expandedProfileIds: Set<string>;
   expandedDatabaseIds: Set<string>;
+  documentsChanged?: { connectionId: string; database: string; collections: Set<string> };
   databases: Record<string, DbInfo[]>;
   collections: Record<string, CollectionInfo[]>;
   collectionsLoading: Record<string, boolean>;

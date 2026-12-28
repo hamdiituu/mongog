@@ -15,6 +15,10 @@ are built from it; the Electron code stays until the first one is confirmed.
 - `src-tauri/js` and `src-tauri/src/script/`: user scripts run in an embedded V8
   whose `db` calls the Rust driver. Driver methods are supported one by one, so
   a method that is missing there needs an entry in both.
+- `src-tauri/src/maintenance.rs` and `src/query-runtime/admin/maintenance.ts`
+  implement Explorer maintenance, Properties and index visibility. Properties
+  shows `dbStats` with no collection, combined `$collStats` rows for collections,
+  and the source and pipeline for views. Validator and view edits use `collMod`.
 - `src-tauri/src/update.rs`: updates from the existing `/update` feed. Windows
   opens the website; macOS and RPM Linux download, check SHA-512 and install on
   restart. macOS also requires the signature of the running app.

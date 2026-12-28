@@ -6,8 +6,10 @@ import type {
   IndexDescription,
   WorkspaceTab,
 } from '../../../shared/domain/index.js';
+import type { CollectionProperties, DatabaseStats } from '../../../shared/domain/namespaces.js';
 import type { EjsonEnvelope } from '../../../shared/ejson/index.js';
 import { useConnectionStore } from '../../stores/connections.js';
+import { useDatabaseRenameJobsStore } from '../../stores/database-renames.js';
 import { useSchemaCache } from '../../stores/schema-cache.js';
 import { useWorkspaceStore } from '../../stores/workspace.js';
 import { useSettingsStore } from '../../stores/settings.js';
@@ -15,6 +17,7 @@ import { orderCatalogEntries } from '../../catalog-order.js';
 import { confirmAction } from '../../confirm-action.js';
 
 const sections: Array<{ id: AdminSection; label: string }> = [
+  { id: 'properties', label: 'Properties' },
   { id: 'indexes', label: 'Indexes' },
   { id: 'explain', label: 'Explain' },
   { id: 'search', label: 'Global Search' },
@@ -55,6 +58,8 @@ export function AdminView({ tab }: { tab: WorkspaceTab }) {
   const connectedIds = useMemo(() => Object.keys(connected), [connected]);
   const firstConnectedId = connectedIds[0];
   const profile = profiles.find((candidate) => candidate.id === connectionId);
+  const renaming = useDatabaseRenameJobsStore((state) => Object.values(state.jobs).some((job) =>
+    job.connectionId === connectionId && job.status !== 'completed' && job.status !== 'failed'));
   const databaseOrder = useSettingsStore((state) => state.settings.catalog.databaseOrder);
   const collectionOrder = useSettingsStore((state) => state.settings.catalog.collectionOrder);
   const databases = useMemo(
@@ -88,8 +93,8 @@ export function AdminView({ tab }: { tab: WorkspaceTab }) {
   }, [connectionId, database, loadCollections]);
 
   useEffect(() => {
-    if (!collection && collections[0]) updateTab(tab.id, { collection: collections[0].name });
-  }, [collection, collections, tab.id, updateTab]);
+    if (section !== 'properties' && !collection && collections[0]) updateTab(tab.id, { collection: collections[0].name });
+  }, [collection, collections, section, tab.id, updateTab]);
 
   const setConnection = (next: string) => updateTab(tab.id, {
     connectionId: next || null,
@@ -110,8 +115,8 @@ export function AdminView({ tab }: { tab: WorkspaceTab }) {
           <option value="">Select database</option>
           {databases.map((item) => <option key={item.name} value={item.name}>{item.name}</option>)}
         </select>
-        <select style={ui.input} value={collection} disabled={!database} onChange={(event) => updateTab(tab.id, { collection: event.target.value })}>
-          <option value="">Select collection</option>
+        <select style={ui.input} value={collection} disabled={!database} onChange={(event) => updateTab(tab.id, { collection: event.target.value || undefined })}>
+          <option value="">{section === 'properties' ? 'Database statistics' : 'Select collection'}</option>
           {collections.map((item) => <option key={item.name} value={item.name}>{item.name}</option>)}
         </select>
         {profile?.readOnly && <span style={{ color: 'var(--color-warning)', fontSize: 12 }}>Read-only connection</span>}
@@ -127,8 +132,11 @@ export function AdminView({ tab }: { tab: WorkspaceTab }) {
       </div>
       <div style={ui.body}>
         <div style={ui.panel}>
-          {!connectionId || !database ? <EmptyContext /> : section === 'indexes' ? (
-            <IndexesSection connectionId={connectionId} database={database} collection={collection} readOnly={profile?.readOnly === true} />
+          {!connectionId || !database ? <EmptyContext /> : section === 'properties' ? (
+            <PropertiesSection key={JSON.stringify([connectionId, database, collection])}
+              connectionId={connectionId} database={database} collection={collection} readOnly={profile?.readOnly === true || renaming} />
+          ) : section === 'indexes' ? (
+            <IndexesSection key={JSON.stringify([connectionId, database, collection])} connectionId={connectionId} database={database} collection={collection} readOnly={profile?.readOnly === true || renaming} />
           ) : section === 'explain' ? (
             <ExplainSection connectionId={connectionId} database={database} collection={collection} />
           ) : section === 'search' ? (
@@ -152,6 +160,117 @@ interface CollectionContextProps {
   connectionId: string;
   database: string;
   collection: string;
+}
+
+function PropertiesSection({ connectionId, database, collection, readOnly }: CollectionContextProps & { readOnly: boolean }) {
+  const [properties, setProperties] = useState<CollectionProperties>();
+  const [stats, setStats] = useState<DatabaseStats>();
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [text, setText] = useState('');
+  const [source, setSource] = useState('');
+  const [level, setLevel] = useState<'strict' | 'moderate' | 'off'>('strict');
+  const [action, setAction] = useState<'error' | 'warn'>('error');
+
+  const refresh = useCallback(async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      if (!collection) {
+        setStats(await window.mongog.admin.databaseStats({ connectionId, database }));
+        return;
+      }
+      const info = await window.mongog.admin.collectionProperties({ connectionId, database, collection });
+      const options = JSON.parse(info.optionsEjson);
+      setProperties(info);
+      setSource(options.viewOn ?? '');
+      setText(info.type === 'view' ? JSON.stringify(options.pipeline ?? [], null, 2)
+        : options.validator && Object.keys(options.validator).length ? JSON.stringify(options.validator, null, 2) : '');
+      setLevel(options.validationLevel ?? 'strict');
+      setAction(options.validationAction ?? 'error');
+    } catch (cause) { setError(errorMessage(cause)); }
+    finally { setBusy(false); }
+  }, [connectionId, database, collection]);
+
+  useEffect(() => { void refresh(); }, [refresh]);
+
+  const view = properties?.type === 'view';
+  const save = async () => {
+    if (!properties || busy || readOnly) return;
+    const namespace = { connectionId, database, collection };
+    setBusy(true);
+    setError(null);
+    try {
+      if (view) {
+        await window.mongog.admin.updateView({ ...namespace, viewOn: source, pipelineEjson: text });
+        useConnectionStore.setState({ documentsChanged: { connectionId, database, collections: new Set([collection]) } });
+      } else {
+        const existing = JSON.parse(properties.optionsEjson).validator;
+        if (existing && Object.keys(existing).length && (!text.trim() || /^\s*\{\s*\}\s*$/.test(text))
+          && !await confirmAction(`Remove the validation rule from ${database}.${collection}?`)) return;
+        await window.mongog.admin.setValidation({
+          ...namespace, validatorEjson: text, validationLevel: level, validationAction: action,
+        });
+      }
+      useSchemaCache.getState().invalidate(connectionId, database, collection);
+      await refresh();
+    } catch (cause) { setError(errorMessage(cause)); }
+    finally { setBusy(false); }
+  };
+
+  const numbers = properties?.stats ?? stats;
+  const labels: Record<string, string> = {
+    collections: 'Collections', views: 'Views', objects: 'Objects', documents: 'Documents',
+    dataSize: 'Data size', avgDocumentSize: 'Average document size', storageSize: 'Storage size',
+    indexes: 'Index count', indexSize: 'Index size', totalIndexSize: 'Total index size',
+  };
+  return <>
+    <SectionTitle title={collection ? 'Properties' : 'Database statistics'} detail={collection ? `${database}.${collection}` : database} />
+    <div style={ui.row}>
+      {properties && <span>Type: {properties.type}</span>}
+      <button style={ui.secondary} disabled={busy} onClick={() => void refresh()}>{busy ? 'Working…' : 'Refresh'}</button>
+    </div>
+    {error && <ErrorBox message={error} />}
+    {numbers && <dl style={{ ...ui.card, display: 'grid', gridTemplateColumns: 'max-content auto', gap: 8 }}>
+      {Object.entries(numbers).map(([key, value]) => (
+        <div key={key} style={{ display: 'contents' }}>
+          <dt style={ui.muted}>{labels[key]}</dt>
+          <dd style={{ margin: 0 }}>{value.toLocaleString()}{key.endsWith('Size') && ' bytes'}</dd>
+        </div>
+      ))}
+    </dl>}
+    {properties && <>
+      <details style={ui.card} open>
+        <summary>Options (Extended JSON)</summary>
+        <pre style={{ ...ui.pre, marginTop: 8 }}>{JSON.stringify(JSON.parse(properties.optionsEjson), null, 2)}</pre>
+      </details>
+      {(view || properties.type === 'collection') && <div style={ui.card}>
+        {view && <label style={ui.label}>Source collection
+          <input style={{ ...ui.input, marginLeft: 8 }} value={source} disabled={busy || readOnly}
+            onChange={(event) => setSource(event.target.value)} />
+        </label>}
+        <label style={ui.label}>{view ? 'Pipeline' : 'Validator'} (Extended JSON)
+          <textarea style={{ ...ui.textarea, marginTop: 5, minHeight: 130 }} value={text} disabled={busy || readOnly}
+            onChange={(event) => setText(event.target.value)} />
+        </label>
+        {!view && <p style={ui.muted}>Leave the validator blank to remove the rule.</p>}
+        <div style={ui.row}>
+          {!view && <>
+            <label>Level <select style={ui.input} value={level} disabled={busy || readOnly}
+              onChange={(event) => setLevel(event.target.value as typeof level)}>
+              {['strict', 'moderate', 'off'].map((item) => <option key={item}>{item}</option>)}
+            </select></label>
+            <label>Action <select style={ui.input} value={action} disabled={busy || readOnly}
+              onChange={(event) => setAction(event.target.value as typeof action)}>
+              {['error', 'warn'].map((item) => <option key={item}>{item}</option>)}
+            </select></label>
+          </>}
+          <button style={ui.button} disabled={busy || readOnly || (view && !source.trim())}
+            onClick={() => void save()}>{view ? 'Save view' : 'Save validation'}</button>
+        </div>
+      </div>}
+    </>}
+  </>;
 }
 
 function IndexesSection({ connectionId, database, collection, readOnly }: CollectionContextProps & { readOnly: boolean }) {
@@ -192,6 +311,15 @@ function IndexesSection({ connectionId, database, collection, readOnly }: Collec
     finally { setBusy(false); }
   };
 
+  const toggleHidden = async (index: IndexDescription) => {
+    setBusy(true); setError(null);
+    try {
+      await window.mongog.admin.setIndexHidden({ connectionId, database, collection, name: index.name, hidden: !index.hidden });
+      await refresh();
+    } catch (cause) { setError(errorMessage(cause)); }
+    finally { setBusy(false); }
+  };
+
   const drop = async (indexName: string) => {
     if (!await confirmAction(`Drop index "${indexName}"?`)) return;
     setBusy(true); setError(null);
@@ -223,7 +351,11 @@ function IndexesSection({ connectionId, database, collection, readOnly }: Collec
     {indexes.map((index) => <div key={index.name} style={ui.card}>
       <div style={{ ...ui.row, justifyContent: 'space-between' }}>
         <strong>{index.name}</strong>
-        <button style={ui.danger} disabled={readOnly || index.name === '_id_'} onClick={() => void drop(index.name)}>Drop</button>
+        <div style={ui.row}>
+          {index.name !== '_id_' && <button style={ui.secondary} disabled={busy || readOnly}
+            onClick={() => void toggleHidden(index)}>{index.hidden ? 'Unhide' : 'Hide'}</button>}
+          <button style={ui.danger} disabled={busy || readOnly || index.name === '_id_'} onClick={() => void drop(index.name)}>Drop</button>
+        </div>
       </div>
       <pre style={{ ...ui.pre, marginTop: 8 }}>{prettyEnvelope(index.key)}</pre>
       <div style={{ ...ui.muted, marginTop: 6 }}>

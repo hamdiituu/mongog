@@ -80,6 +80,15 @@ export function createDesktopApi(invoke: Invoke, subscribe: Subscribe): MongoGDe
         invoke(IpcChannels.connSampleSchema, { connectionId, database, collection, sampleSize }),
     },
     admin: {
+      createCollection: (input) => invoke(IpcChannels.connCollectionCreate, input),
+      emptyCollection: (input) => invoke(IpcChannels.connCollectionEmpty, input),
+      emptyDatabase: (input) => invoke(IpcChannels.connDatabaseEmpty, input),
+      duplicateCollection: (input) => invoke(IpcChannels.connCollectionDuplicate, input),
+      collectionProperties: (input) => invoke(IpcChannels.connCollectionProperties, input),
+      databaseStats: (input) => invoke(IpcChannels.connDatabaseStats, input),
+      setValidation: (input) => invoke(IpcChannels.connCollectionValidation, input),
+      updateView: (input) => invoke(IpcChannels.connViewUpdate, input),
+      setIndexHidden: (input) => invoke(IpcChannels.connIndexHidden, input),
       listIndexes: (connectionId, database, collection) =>
         invoke(IpcChannels.connIndexList, { connectionId, database, collection }),
       createIndex: (input) => invoke(IpcChannels.connIndexCreate, input),
