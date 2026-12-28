@@ -248,7 +248,7 @@ jobs:
       - name: Install build libraries and RPM tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev libdbus-1-dev rpm cpio xvfb
+          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev libdbus-1-dev rpm xvfb
       - name: Install dependencies
         run: npm ci --prefer-offline --no-audit
       - name: Validate release tag
@@ -260,8 +260,8 @@ jobs:
           npm run collect:release -- --platform linux --arch x64 --output release-inputs/linux-x64 --clean
           RPM_PATH="$(compgen -G 'release-inputs/linux-x64/mongog-*.rpm')"
           rpm -qip "$RPM_PATH"
-          mkdir unpacked && rpm2cpio "$RPM_PATH" | (cd unpacked && cpio -id --quiet)
-          xvfb-run -a node scripts/smoke-tauri.mjs --executable unpacked/usr/bin/mongog
+          sudo rpm --install --nodeps "$RPM_PATH"
+          xvfb-run -a node scripts/smoke-tauri.mjs --executable /usr/bin/mongog
       - name: Upload Linux artifacts
         uses: actions/upload-artifact@v4
         with:

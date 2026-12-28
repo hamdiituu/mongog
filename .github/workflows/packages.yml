@@ -51,7 +51,7 @@ jobs:
           cache: npm
       - name: Install Linux libraries
         if: matrix.platform == 'linux'
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev libdbus-1-dev rpm cpio xvfb
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev libdbus-1-dev rpm xvfb
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
@@ -90,8 +90,8 @@ jobs:
       - name: Start the Linux app
         if: matrix.platform == 'linux'
         run: |
-          mkdir unpacked && rpm2cpio src-tauri/target/release/bundle/rpm/*.rpm | (cd unpacked && cpio -id --quiet)
-          xvfb-run -a node scripts/smoke-tauri.mjs --executable unpacked/usr/bin/mongog
+          sudo rpm --install --nodeps src-tauri/target/release/bundle/rpm/*.rpm
+          xvfb-run -a node scripts/smoke-tauri.mjs --executable /usr/bin/mongog
 
       - name: Build the backend for the E2E specs
         if: matrix.platform != 'linux' && matrix.runner != 'macos-15-intel'
