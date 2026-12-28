@@ -25,6 +25,15 @@ export const RELEASE_NOTES = [
     summary: 'MongoG now runs on Tauri and a Rust backend instead of Electron, which makes the downloads several times smaller, and the interface has a new, consistent look. Saved connections, history and settings stay; saved passwords must be entered once more.',
     sections: [
       {
+        kind: 'added',
+        items: [
+          'The database menu can create a collection with options, show statistics and empty the database.',
+          'The collection menu can show properties, create a view, duplicate the collection and empty it. Emptying keeps indexes, options and validation rules, and asks for the name first.',
+          'Properties lists options, sizes and counts, and edits validation rules or the source and pipeline of a view.',
+          'Indexes can be hidden and unhidden.',
+        ],
+      },
+      {
         kind: 'improved',
         items: [
           'Installers are much smaller: about 27 MB instead of 166 MB on Windows and 38 MB instead of 196 MB on Linux.',
