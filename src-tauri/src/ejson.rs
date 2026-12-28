@@ -360,7 +360,7 @@ fn write_mongosh(out: &mut String, value: &Bson) {
 }
 
 /// `DBRef` arguments when a document is one: collection, id, database, fields.
-fn db_ref(document: &Document) -> Option<Vec<Bson>> {
+pub fn db_ref(document: &Document) -> Option<Vec<Bson>> {
     let (Bson::String(collection), id) = (document.get("$ref")?, document.get("$id")?) else { return None };
     let mut arguments = vec![collection.clone().into(), id.clone()];
     let database = document.get("$db").cloned();
@@ -385,7 +385,7 @@ pub fn uuid_text(binary: &Binary) -> Option<String> {
         .map(|uuid| uuid.to_string())
 }
 
-fn is_identifier(key: &str) -> bool {
+pub fn is_identifier(key: &str) -> bool {
     let mut chars = key.chars();
     let word = |c: char| c.is_ascii_alphanumeric() || c == '_' || c == '$';
     chars.next().is_some_and(|c| word(c) && !c.is_ascii_digit()) && chars.all(word)

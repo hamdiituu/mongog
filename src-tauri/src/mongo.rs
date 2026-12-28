@@ -15,7 +15,7 @@ const APP_NAME: &str = "MongoG";
 const DEFAULT_MAX_POOL_SIZE: u32 = 100;
 const DEFAULT_TIMEOUT_MS: u64 = 30_000;
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct Namespace {
     pub database: String,
     pub collection: String,

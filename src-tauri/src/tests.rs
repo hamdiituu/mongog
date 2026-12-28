@@ -3,26 +3,28 @@
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use futures_util::TryStreamExt;
 use mongodb::bson::{Document, doc, oid::ObjectId};
 use serde_json::{Value, json};
 
-use crate::audit::AuditService;
+use crate::audit::{AuditContext, AuditService};
 use crate::collection::{self, BulkChange, FindInput};
 use crate::connections::{Connections, DraftRequest, ProfileUpdate};
 use crate::error::Category;
 use crate::expression::Expressions;
 use crate::mongo::Namespace;
-use crate::runtime::{Runtime, StreamInput};
+use crate::runtime::{JobKind, Runtime, StreamInput};
 use crate::storage::Database;
-use crate::supervisor::{ENGINE_EVENT, Supervisor};
+use crate::supervisor::{ENGINE_EVENT, Emit, Supervisor};
 use crate::vault::{SecretVault, tests::MemoryStore};
-use crate::{admin, database, schema};
+use crate::{admin, database, export, rename, schema, transfer};
 
 struct Fixture {
     supervisor: Arc<Supervisor>,
+    audit: Arc<AuditService>,
     connections: Connections,
     runtime: Arc<Runtime>,
-    expressions: Expressions,
+    expressions: Arc<Expressions>,
     profile_id: String,
     database: String,
     events: Arc<Mutex<Vec<(String, Value)>>>,
@@ -46,7 +48,7 @@ impl Fixture {
         let sink = events.clone();
         let audit = Arc::new(AuditService::new(db.clone(), |_| ()));
         let emit = Arc::new(move |name: &str, payload| sink.lock().unwrap().push((name.to_owned(), payload)));
-        let supervisor = Supervisor::new(audit, emit, 0);
+        let supervisor = Supervisor::new(audit.clone(), emit, 0);
         let vault = SecretVault::new(db.clone(), Box::new(MemoryStore::default()));
         let connections = Connections::new(db.clone(), vault, supervisor.clone());
         let update: ProfileUpdate = input(json!({ "name": "Test", "uri": uri }));
@@ -55,8 +57,9 @@ impl Fixture {
         Some(Self {
             runtime: supervisor.get(&profile_id).unwrap(),
             supervisor,
+            audit,
             connections,
-            expressions: Expressions::default(),
+            expressions: Arc::default(),
             profile_id,
             database: format!("mongog_rust_{}", &ObjectId::new().to_hex()[12..]),
             events,
@@ -80,6 +83,23 @@ impl Fixture {
         let find: FindInput = input(request);
         let (page, more) = collection::find_page(&self.runtime.server, &self.expressions, &find, None).await?;
         Ok(self.runtime.pages.insert("tab", format!("{}.items", self.database), page, more))
+    }
+
+    fn emit(&self) -> Emit {
+        let sink = self.events.clone();
+        Arc::new(move |name: &str, payload| sink.lock().unwrap().push((name.to_owned(), payload)))
+    }
+
+    /// Wait for the last event of a job.
+    async fn finished(&self, name: &str, job_id: &str) -> Value {
+        let ended =
+            |event: &Value| matches!(event["status"].as_str(), Some("completed" | "failed" | "error" | "cancelled"));
+        self.event(name, |event| event["jobId"] == job_id && ended(event)).await
+    }
+
+    async fn all(&self, collection: &str) -> Vec<Document> {
+        let collection = self.runtime.server.collection(&self.namespace(collection));
+        collection.find(doc! {}).sort(doc! { "_id": 1 }).await.unwrap().try_collect().await.unwrap()
     }
 
     /// Wait for an event of one name that matches.
@@ -307,8 +327,8 @@ async fn closing_a_connection_ends_its_work() {
     assert!(!fixture.runtime.is_idle(0));
     assert!(fixture.runtime.cancel_fetch("op").await.unwrap());
     assert_eq!(fetch.await.unwrap().unwrap_err().category, Category::Cancellation);
-    fixture.runtime.lock_job("a").unwrap();
-    assert!(fixture.runtime.lock_job("b").is_err() && fixture.runtime.assert_no_job().is_err());
+    fixture.runtime.lock_job("a", JobKind::Transfer).unwrap();
+    assert!(fixture.runtime.lock_job("b", JobKind::Export).is_err() && fixture.runtime.assert_writable().is_err());
     fixture.runtime.unlock_job("a");
     fixture.supervisor.disconnect(&fixture.profile_id).await;
     assert_eq!(work.await.unwrap().unwrap_err().message, "The connection was closed.");
@@ -371,5 +391,159 @@ async fn drafts_are_tested_before_they_are_saved() {
     assert!(!cleared.has_secret && cleared.color.is_none());
     fixture.connections.delete_profile(&saved.id).await.unwrap();
     assert!(fixture.db.profile(&saved.id).unwrap().is_none());
+    fixture.finish().await;
+}
+
+fn audit_context() -> AuditContext {
+    AuditContext {
+        category: "data-transfer",
+        action: "test",
+        origin: "user",
+        operation_class: "write",
+        summary: "Test".into(),
+        ..Default::default()
+    }
+}
+
+#[tokio::test]
+async fn collections_are_exported() {
+    let Some(fixture) = Fixture::new(STANDALONE).await else { return };
+    fixture.seed("items", vec![doc! { "_id": 1, "a": "x,y" }, doc! { "_id": 2, "b": { "c": true } }]).await;
+    let directory = tempfile::tempdir().unwrap();
+    let exports = export::Exports::new(fixture.expressions.clone(), fixture.audit.clone(), fixture.emit());
+    let destination = directory.path().join("items.csv");
+    let request = |filter: &str| export::Request {
+        rows: export::Rows::Collection {
+            namespace: fixture.namespace("items"),
+            filter: filter.into(),
+            sort: Some("{ _id: 1 }".into()),
+            projection: None,
+        },
+        format: export::FileFormat::Csv,
+        mode: crate::ejson::Mode::Relaxed,
+        column_order: vec![],
+        destination: destination.clone(),
+    };
+    let start = |filter| exports.start(fixture.runtime.clone(), &fixture.profile_id, request(filter), audit_context());
+    let event = fixture.finished(export::PROGRESS_EVENT, &start("{}").unwrap()).await;
+    assert_eq!((&event["status"], &event["processedRows"]), (&json!("completed"), &json!(2)));
+    let text = std::fs::read_to_string(&destination).unwrap();
+    assert_eq!(text, "\u{feff}_id,a,b.c\r\n1,\"x,y\",\r\n2,,true\r\n");
+    let event = fixture.finished(export::PROGRESS_EVENT, &start("{ a: { $bad: 1 } }").unwrap()).await;
+    assert_eq!(event["status"], "error");
+    // A failed export leaves the previous file and nothing else behind.
+    assert_eq!(std::fs::read_to_string(&destination).unwrap(), text);
+    assert_eq!(std::fs::read_dir(directory.path()).unwrap().count(), 1);
+    fixture.finish().await;
+}
+
+#[tokio::test]
+async fn files_are_imported() {
+    let Some(fixture) = Fixture::new(STANDALONE).await else { return };
+    let id = fixture.profile_id.as_str();
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("items.csv");
+    std::fs::write(&path, "_id,n\n1,1\n2,wrong\n3,3\n1,4\n").unwrap();
+    let (expressions, audit) = (fixture.expressions.clone(), fixture.audit.clone());
+    let transfers = transfer::Transfers::new(fixture.supervisor.clone(), expressions, audit, fixture.emit());
+    let files = transfers.add_files(id, vec![path]).await.unwrap();
+    assert!(!files.to_string().contains(&*directory.path().to_string_lossy()));
+    let token = files[0]["token"].as_str().unwrap();
+    let preview = transfers.preview_file(id, token, None, None).await.unwrap();
+    assert_eq!(preview["suggestedMappings"][1]["type"], "string");
+    let import = |mode: &str, policy: &str| {
+        let dataset = json!({
+            "fileToken": token, "targetDatabase": fixture.database, "targetCollection": "items",
+            "mappings": [
+                { "sourceColumn": "_id", "included": true, "targetField": "_id", "type": "int32" },
+                { "sourceColumn": "n", "included": true, "targetField": "a.n", "type": "int32" },
+            ],
+            "emptyCellPolicy": "omit", "conflictMode": mode, "rowErrorPolicy": policy, "upsertFields": ["_id"],
+        });
+        transfers.start_import(id, vec![input(dataset)], audit_context()).unwrap()
+    };
+
+    let job = import("insert-skip", "skip");
+    let event = fixture.finished(transfer::PROGRESS_EVENT, &job).await;
+    assert_eq!(event["status"], "completed", "{event}");
+    assert_eq!([&event["rowsRead"], &event["inserted"], &event["skipped"], &event["errors"]], [4, 2, 2, 1]);
+    assert_eq!(event["hasErrorReport"], true);
+    let report = transfers.error_report(&job).unwrap();
+    let line = format!("items.csv,{}.items,,3,Validation,\"\"\"wrong\"\" is not an Int32.\"\r\n", fixture.database);
+    assert!(report.ends_with(&line), "{report}");
+    assert_eq!(fixture.all("items").await, [doc! { "_id": 1, "a": { "n": 1 } }, doc! { "_id": 3, "a": { "n": 3 } }]);
+
+    let event = fixture.finished(transfer::PROGRESS_EVENT, &import("replace-upsert", "skip")).await;
+    assert_eq!((&event["inserted"], &event["updated"], &event["errors"]), (&json!(0), &json!(1), &json!(1)));
+    let event = fixture.finished(transfer::PROGRESS_EVENT, &import("insert-stop", "stop")).await;
+    assert_eq!((&event["status"], &event["summary"]["errors"]), (&json!("failed"), &json!(1)));
+    fixture.finish().await;
+}
+
+#[tokio::test]
+async fn collections_are_copied_with_their_metadata() {
+    let Some(fixture) = Fixture::new(STANDALONE).await else { return };
+    let id = fixture.profile_id.as_str();
+    fixture.seed("items", (0..1200).map(|n| doc! { "_id": n, "k": { "n": n }, "l": 5i64 }).collect()).await;
+    let server = &fixture.runtime.server;
+    let index = doc! { "createIndexes": "items", "indexes": [{ "key": { "k.n": 1 }, "name": "kn", "unique": true }] };
+    server.command(&fixture.database, index).await.unwrap();
+    let validator = doc! { "collMod": "items", "validator": { "l": { "$type": "long" } } };
+    server.command(&fixture.database, validator).await.unwrap();
+    let (expressions, audit) = (fixture.expressions.clone(), fixture.audit.clone());
+    let transfers = transfer::Transfers::new(fixture.supervisor.clone(), expressions, audit, fixture.emit());
+    let copy = |target: &str, filter: &str, mode: &str, key: &str| {
+        let dataset = json!({
+            "sourceDatabase": fixture.database, "sourceCollection": "items", "filterSource": filter,
+            "targetDatabase": fixture.database, "targetCollection": target, "conflictMode": mode,
+            "rowErrorPolicy": "stop", "upsertFields": [key],
+            "metadata": {
+                "collectionOptions": true, "validationRules": true, "indexes": true,
+                "recreateConflictingIndexes": false, "replaceTargetValidator": false,
+            },
+        });
+        transfers.start_copy(id, id, vec![input(dataset)], audit_context())
+    };
+    assert!(copy("items", "{}", "insert-stop", "_id").is_err());
+    let event = fixture.finished(transfer::PROGRESS_EVENT, &copy("copy", "{}", "insert-stop", "_id").unwrap()).await;
+    assert_eq!(event["status"], "completed", "{event}");
+    assert_eq!(event["summary"]["datasets"][0]["inserted"], 1200);
+    assert_eq!(fixture.all("copy").await, fixture.all("items").await);
+    let indexes = server.collection(&fixture.namespace("copy")).list_index_names().await.unwrap();
+    assert_eq!(indexes, ["_id_", "kn"]);
+    let invalid = server.collection(&fixture.namespace("copy")).insert_one(doc! { "l": "text" }).await;
+    assert!(invalid.is_err());
+
+    // A dotted key matches the path, whatever else the parent holds.
+    let changed = server.collection(&fixture.namespace("copy"));
+    changed.update_one(doc! { "_id": 7 }, doc! { "$set": { "k.extra": 1, "l": 6i64 } }).await.unwrap();
+    let job = copy("copy", "{ _id: 7 }", "merge-upsert", "k.n").unwrap();
+    let event = fixture.finished(transfer::PROGRESS_EVENT, &job).await;
+    assert_eq!((&event["status"], &event["updated"]), (&json!("completed"), &json!(1)), "{event}");
+    let job = copy("other", "{}", "merge-upsert", "l").unwrap();
+    let event = fixture.finished(transfer::PROGRESS_EVENT, &job).await;
+    assert_eq!(event["message"], "No unique target index exactly matches: l.");
+    fixture.finish().await;
+}
+
+#[tokio::test]
+async fn databases_are_renamed_with_their_references() {
+    let Some(mut fixture) = Fixture::new(STANDALONE).await else { return };
+    fixture.seed("a", vec![doc! { "_id": 1 }]).await;
+    fixture.seed("b", vec![doc! { "_id": 2 }]).await;
+    let mut profile = fixture.db.profile(&fixture.profile_id).unwrap().unwrap();
+    profile.default_database = Some(fixture.database.clone());
+    fixture.db.save_profile(&profile).unwrap();
+    let renames = rename::Renames::new(fixture.db.clone(), fixture.audit.clone(), fixture.emit());
+    let (source, target) = (fixture.database.clone(), format!("{}_new", fixture.database));
+    let start =
+        || renames.start(fixture.runtime.clone(), &fixture.profile_id, &source, &target, audit_context()).unwrap();
+    let event = fixture.finished(rename::PROGRESS_EVENT, &start()).await;
+    assert_eq!((&event["status"], &event["movedCollections"]), (&json!("completed"), &json!(["a", "b"])), "{event}");
+    let profile = fixture.db.profile(&fixture.profile_id).unwrap().unwrap();
+    assert_eq!(profile.default_database.as_deref(), Some(target.as_str()));
+    let event = fixture.finished(rename::PROGRESS_EVENT, &start()).await;
+    assert_eq!((&event["status"], &event["error"]["category"]), (&json!("failed"), &json!("NotFound")), "{event}");
+    fixture.database = target;
     fixture.finish().await;
 }

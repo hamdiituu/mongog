@@ -1,6 +1,6 @@
 //! Everything that belongs to one open connection: the client, the script host,
 //! retained pages, change streams and running work.
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::sync::atomic::{AtomicI64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -116,15 +116,22 @@ pub struct Runtime {
     id: String,
     last_used: AtomicI64,
     pending: AtomicUsize,
-    /// Keys of background jobs that keep the connection from going idle.
-    activities: Mutex<HashSet<String>>,
     executions: Arc<Executions>,
     streams: Mutex<HashMap<String, Stream>>,
     fetches: Mutex<HashMap<String, Arc<Notify>>>,
-    /// The one large data job that may use the connection at a time.
-    job: Mutex<Option<String>>,
+    job: Mutex<Option<(String, JobKind)>>,
     host: AsyncMutex<Option<Arc<ScriptHost>>>,
     closed: watch::Sender<bool>,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+pub enum JobKind {
+    /// Reads only, so other work may go on.
+    Export,
+    /// Import or copy: no other write may run beside it.
+    Transfer,
+    /// As a transfer, and the connection must stay open until it has finished.
+    Rename,
 }
 
 /// Counts a request while it runs.
@@ -161,7 +168,6 @@ impl Runtime {
             id: id.into(),
             last_used: AtomicI64::new(now_ms()),
             pending: AtomicUsize::new(0),
-            activities: Mutex::default(),
             executions: Arc::new(Executions { running: Mutex::default(), events }),
             streams: Mutex::default(),
             fetches: Mutex::default(),
@@ -178,21 +184,10 @@ impl Runtime {
     /// Unused for `timeout_ms` with nothing running.
     pub fn is_idle(&self, timeout_ms: i64) -> bool {
         self.pending.load(Ordering::Relaxed) == 0
-            && self.activities.lock().unwrap().is_empty()
             && self.executions.running.lock().unwrap().is_empty()
             && self.streams.lock().unwrap().is_empty()
             && self.job.lock().unwrap().is_none()
             && now_ms() - self.last_used.load(Ordering::Relaxed) >= timeout_ms
-    }
-
-    pub fn set_active(&self, key: &str, active: bool) {
-        let mut activities = self.activities.lock().unwrap();
-        if active {
-            activities.insert(key.into());
-        } else {
-            activities.remove(key);
-        }
-        self.touch();
     }
 
     /// Run work of this connection; closing the connection ends it.
@@ -223,31 +218,43 @@ impl Runtime {
         self.streams.lock().unwrap().retain(|_, stream| stream.touched.elapsed() < STREAM_IDLE_TIMEOUT);
     }
 
-    // Data job lock
+    // One large job may use the connection at a time.
 
-    pub fn lock_job(&self, job_id: &str) -> Result<()> {
+    pub fn lock_job(&self, job_id: &str, kind: JobKind) -> Result<()> {
         let mut job = self.job.lock().unwrap();
-        let exporting = self.activities.lock().unwrap().iter().any(|key| key.starts_with("export:"));
-        if exporting || job.as_deref().is_some_and(|current| current != job_id) {
-            return Err(AppError::validation("Another large data job is already using this connection."));
+        match (&*job, kind) {
+            (None, _) => {}
+            (Some((id, _)), _) if id == job_id => {}
+            (Some((_, JobKind::Export)), JobKind::Export) => {
+                return Err(AppError::validation("Another export is already running for this connection.")
+                    .with_hint("Wait for it to finish or cancel it before starting another export."));
+            }
+            _ => return Err(AppError::validation("Another large data job is already using this connection.")),
         }
-        *job = Some(job_id.into());
+        *job = Some((job_id.into(), kind));
         Ok(())
     }
 
     pub fn unlock_job(&self, job_id: &str) {
         let mut job = self.job.lock().unwrap();
-        if job.as_deref() == Some(job_id) {
+        if job.as_ref().is_some_and(|(id, _)| id == job_id) {
             *job = None;
         }
         self.touch();
     }
 
-    pub fn assert_no_job(&self) -> Result<()> {
-        if self.job.lock().unwrap().is_some() {
+    pub fn assert_writable(&self) -> Result<()> {
+        if self.job.lock().unwrap().as_ref().is_some_and(|(_, kind)| *kind != JobKind::Export) {
             return Err(AppError::validation(
                 "A background data or database rename job is already using this connection.",
             ));
+        }
+        Ok(())
+    }
+
+    pub fn assert_not_renaming(&self) -> Result<()> {
+        if self.job.lock().unwrap().as_ref().is_some_and(|(_, kind)| *kind == JobKind::Rename) {
+            return Err(AppError::validation("A database rename is already using this connection."));
         }
         Ok(())
     }
