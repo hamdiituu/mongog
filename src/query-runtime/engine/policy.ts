@@ -9,7 +9,7 @@
 import ts from 'typescript';
 import type { SourceRange } from '../../shared/errors/index.js';
 import { toRange } from '../../features/script-analysis/parse.js';
-import { READ_ONLY_WRITE_COMMAND_KEYS, READ_ONLY_WRITE_METHODS } from './read-only-guard.js';
+import { READ_ONLY_COMMANDS, READ_ONLY_WRITE_METHODS } from './read-only-guard.js';
 
 export interface PolicyViolation {
   message: string;
@@ -87,34 +87,22 @@ export function scanWriteOperations(sourceFile: ts.SourceFile): PolicyViolation[
   };
 
   const visit = (node: ts.Node): void => {
-    if (ts.isPropertyAccessExpression(node) && READ_ONLY_WRITE_METHODS.has(node.name.text)) {
-      report(node.name, `Read-only connection: write operation "${node.name.text}()" is blocked.`);
-    }
-    // db.collection("x").aggregate([{ $out: ... }]) / $merge
-    if (ts.isCallExpression(node)) {
-      const callee = node.expression;
-      if (ts.isPropertyAccessExpression(callee) && callee.name.text === 'aggregate') {
-        for (const arg of node.arguments) {
-          if (containsPipelineWriteStage(arg)) {
-            report(node, 'Read-only connection: aggregation with $out/$merge is blocked.');
-            break;
-          }
-        }
+    if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
+      const { name } = node.expression;
+      if (READ_ONLY_WRITE_METHODS.has(name.text)) {
+        report(name, `Read-only connection: write operation "${name.text}()" is blocked.`);
       }
-      // db.command({ insert: ... }) style writes
-      if (ts.isPropertyAccessExpression(callee) && callee.name.text === 'command') {
-        const first = node.arguments[0];
-        if (first && ts.isObjectLiteralExpression(first)) {
-          for (const prop of first.properties) {
-            if (ts.isPropertyAssignment(prop)) {
-              const key = ts.isIdentifier(prop.name) || ts.isStringLiteral(prop.name)
-                ? prop.name.text
-                : undefined;
-              if (key && READ_ONLY_WRITE_COMMAND_KEYS.has(key)) {
-                report(prop.name, `Read-only connection: command "${key}" is blocked.`);
-              }
-            }
-          }
+      const command = ['command', 'runCursorCommand', 'runCommand', 'adminCommand'].includes(name.text);
+      if ((command || name.text === 'aggregate' || name.text === 'addStage') &&
+          node.arguments.some(containsPipelineWriteStage)) {
+        report(node, 'Read-only connection: aggregation with $out/$merge is blocked.');
+      }
+      const first = node.arguments[0];
+      if (command && first) {
+        const property = ts.isObjectLiteralExpression(first) ? first.properties[0]?.name : first;
+        if (property && (ts.isStringLiteralLike(property) || (property !== first && ts.isIdentifier(property))) &&
+            !READ_ONLY_COMMANDS.has(property.text)) {
+          report(property, `Read-only connection: command "${property.text}" is blocked.`);
         }
       }
     }

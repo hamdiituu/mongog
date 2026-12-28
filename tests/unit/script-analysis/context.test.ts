@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { detectCompletionContext } from '../../../src/features/script-analysis/index.js';
+import { buildSemanticSuggestions, detectCompletionContext } from '../../../src/features/script-analysis/index.js';
 
 /** offset of the marker █ in the fixture */
 function at(fixture: string): [source: string, offset: number] {
@@ -9,6 +9,33 @@ function at(fixture: string): [source: string, offset: number] {
 }
 
 describe('detectCompletionContext', () => {
+  it.each(['db.█', 'db.ai█'])('offers safe collection access at %s', fixture => {
+    const context = detectCompletionContext(...at(fixture));
+    const suggestions = buildSemanticSuggestions(context, {
+      collectionNames: ['ai_uses', 'app.logs', 'a"b', 'then', '_internal', 'command', 'getName'],
+      dbMembers: ['command'],
+    });
+    expect(suggestions.map(item => item.insertText)).toEqual([
+      'ai_uses', 'getCollection("app.logs")', 'getCollection("a\\"b")', 'getCollection("then")',
+      'getCollection("_internal")', 'getCollection("command")', 'getCollection("getName")',
+    ]);
+  });
+
+  it.each([
+    ['db.ai_uses.find({█})', 'ai_uses', 'filter'],
+    ['db.app.logs.findOne({█})', 'app.logs', 'filter'],
+    ['db["with-dots"].find({█})', 'with-dots', 'filter'],
+    ['db.getCollection("logs").find({}, {█})', 'logs', 'projection'],
+    ['db.getSiblingDB("other").logs.find({}, {}, {█})', 'logs', 'options'],
+    ['const x = db.app.logs; x.find({█})', 'app.logs', 'filter'],
+    ['const x = db.app.logs; x.find({}, {█})', 'app.logs', 'projection'],
+    ['db.inventory.find({ qua█', 'inventory', 'filter'],
+    ['db.app.logs.aggregate({$limit:1}, {$match:{█}})', 'app.logs', 'filter'],
+    ['db.ai_uses.find().projection({█})', 'ai_uses', 'projection'],
+  ])('resolves shell fields for %s', (fixture, collection, docKind) => {
+    expect(detectCompletionContext(...at(fixture))).toMatchObject({ kind: 'document-key', collection, docKind });
+  });
+
   it('detects collection-name position in db.collection("...")', () => {
     const [src, off] = at('db.collection("us█")');
     expect(detectCompletionContext(src, off)).toEqual({ kind: 'collection-name' });

@@ -14,7 +14,7 @@ import { orderCatalogEntries } from '../catalog-order.js';
 
 export function registerSchemaCompletions(): monaco.IDisposable {
   return monaco.languages.registerCompletionItemProvider('typescript', {
-    triggerCharacters: ['"', "'", '{', ',', '$'],
+    triggerCharacters: ['.', '"', "'", '{', ',', '$'],
 
     provideCompletionItems: async (model, position, _completionContext, token) => {
       const source = model.getValue();
@@ -36,6 +36,9 @@ export function registerSchemaCompletions(): monaco.IDisposable {
       }
 
       if (connectionId && semanticContext.kind === 'collection-name') {
+        if (semanticContext.member) {
+          data.dbMembers = (await import('../generated/mongo-types.manifest.json')).default.dbMembers;
+        }
         await useConnectionStore.getState().loadCollections(connectionId, database);
         if (token.isCancellationRequested) return { suggestions: [] };
         data.collectionNames = orderCatalogEntries(

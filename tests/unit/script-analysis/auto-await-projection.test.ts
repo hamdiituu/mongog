@@ -48,6 +48,28 @@ describe('automatic-await language projection', () => {
     service.dispose();
   });
 
+  it('types shell collections, dotted names and chained cursors alongside the driver', () => {
+    const source = `
+      db.ai_uses.find({}, {n:1}, {limit:2}).sort({n:1}).projection({n:1}).pretty().size().toFixed();
+      db.getCollection("x").findOne({}, {n:1}, {sort:{n:1}})?.n;
+      db.getSiblingDB(db.getName()).app.logs.find().skip(1).count(false);
+      db["name with-dots"].aggregate({$match:{}}, {$limit:1}).pretty().itcount();
+      db.getCollectionNames().includes("x");
+      db.runCommand("ping").ok;
+      db.collection("x").find({}, {projection:{n:1}});
+    `;
+    const { service, filename } = languageService(source);
+    expect(messages(service.getSemanticDiagnostics(filename))).toEqual([]);
+    service.dispose();
+  });
+
+  it.each(['db.ai_uses.', 'db.getCollection("x").'])('offers collection methods after %s', source => {
+    const { service, projection, filename } = languageService(source);
+    const list = service.getCompletionsAtPosition(filename, projection.toGenerated(source.length), {});
+    expect(list?.entries.map(entry => entry.name)).toEqual(expect.arrayContaining(['find', 'insert', 'getIndexes', 'updateOne']));
+    service.dispose();
+  });
+
   it('maps each original character through the virtual source without changing source text', () => {
     const source = 'const user = db.collection("users").findOne({});\nuser?.name;';
     const projection = buildAutoAwaitProjection(source);

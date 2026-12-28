@@ -63,6 +63,20 @@ describe('read-only write detection (best-effort)', () => {
     expect(ro('db.command({ dropIndexes: "x", index: "*" });')).toHaveLength(1);
   });
 
+  it.each([
+    'db.logs.insert({})', 'db.logs.update({}, {})', 'db.logs.remove({})', 'db.logs.save({})',
+    'db.getCollection("logs").renameCollection("new")', 'db.logs.findAndModify({remove:true})',
+    'db.runCommand({bulkWrite:1})', 'db.adminCommand("shutdown")', 'db.runCommand({findandmodify:"x"})',
+    'db.runCommand({aggregate:"x",pipeline:[{$merge:"y"}]})',
+    'db.app.logs.aggregate({$match:{}}, {$out:"x"})', 'db.logs.aggregate([]).out("x")',
+  ])('flags shell writes at the source line: %s', source => {
+    expect(ro('const x = 1;\n' + source)[0]?.range.startLine).toBe(2);
+  });
+
+  it('allows shell reads including collections named after write methods', () => {
+    expect(ro('db.update.find(); db.adminCommand("ping"); db.runCommand({count:"items"})')).toEqual([]);
+  });
+
   it('allows read commands via db.command', () => {
     expect(ro('db.command({ ping: 1 });')).toHaveLength(0);
     expect(ro('db.command({ collStats: "x" });')).toHaveLength(0);
