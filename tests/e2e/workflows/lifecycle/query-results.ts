@@ -56,10 +56,11 @@ export async function runQueryResultsAndCleanup(
   await dragVerticalSeparator(page, resultsResizer, -80);
   await expect.poll(() => visibleTestId(page, 'query-results-region').evaluate((element) => element.getBoundingClientRect().height))
     .toBeGreaterThan(initialResultsHeight + 50);
-  const statement = page.getByRole('button', { name: /Statement 1.*documents/ });
-  await statement.click();
+  // The middle of the header can lie on its Copy button, depending on the fonts.
+  const toggle = page.getByRole('button', { name: /Statement 1.*documents/ }).getByText('Statement 1');
+  await toggle.click();
   await expect(visibleTestId(page, 'query-documents-table')).toHaveCount(0);
-  await statement.click();
+  await toggle.click();
   await expect(visibleTestId(page, 'query-documents-table')).toBeVisible();
   await expect.poll(() => queryColumnNames(page))
     .toEqual(['#', '_id', 'sku', 'quantity', 'amenities', 'status']);
