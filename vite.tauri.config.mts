@@ -14,5 +14,6 @@ export default mergeConfig(renderer, {
     },
   }],
   server: { port: 5199, strictPort: true, watch: { ignored: ['**/src-tauri/**'] } },
-  build: { outDir: 'src-tauri/gen/frontend', emptyOutDir: true },
+  // WebKit of macOS 12, the oldest supported version.
+  build: { target: 'safari15', outDir: 'src-tauri/gen/frontend', emptyOutDir: true },
 });

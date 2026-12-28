@@ -1,0 +1,120 @@
+name: Packages
+
+# Builds the unsigned Tauri packages where the packaging changes. macOS and
+# Windows runners are expensive, so ordinary changes do not start it.
+on:
+  push:
+    paths:
+      - '.github/workflows/packages.yml'
+      - 'scripts/collect-release-artifacts.mjs'
+      - 'scripts/smoke-tauri.mjs'
+      - 'src-tauri/tauri.conf.json'
+      - 'src-tauri/entitlements.plist'
+      - 'src-tauri/installer.nsh'
+      - 'src-tauri/Cargo.lock'
+      - 'src-tauri/src/shell.rs'
+      - 'src-tauri/src/update/installer.rs'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: packages-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: '22.13.0'
+  NODE_OPTIONS: --max-old-space-size=8192
+
+jobs:
+  package:
+    name: ${{ matrix.platform }} ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { platform: darwin, arch: arm64, runner: macos-15, bundles: 'app,dmg' }
+          - { platform: darwin, arch: x64, runner: macos-15-intel, bundles: 'app,dmg' }
+          - { platform: win32, arch: x64, runner: windows-2022, bundles: nsis }
+          - { platform: linux, arch: x64, runner: ubuntu-22.04, bundles: rpm }
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - name: Install Linux libraries
+        if: matrix.platform == 'linux'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev libdbus-1-dev rpm cpio xvfb
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: npm ci --prefer-offline --no-audit
+      - name: Build package
+        env:
+          # Signs for this computer only, with the hardened runtime of releases.
+          APPLE_SIGNING_IDENTITY: ${{ matrix.platform == 'darwin' && '-' || '' }}
+        run: npm run tauri -- build --bundles ${{ matrix.bundles }}
+
+      - name: Start the macOS app
+        if: matrix.platform == 'darwin'
+        run: |
+          APP=src-tauri/target/release/bundle/macos/MongoG.app
+          codesign --verify --deep --strict --verbose=2 "$APP"
+          codesign -d --entitlements - "$APP" 2>&1 | grep allow-jit
+          node scripts/smoke-tauri.mjs --executable "$APP/Contents/MacOS/mongog"
+          ditto -c -k --keepParent "$APP" src-tauri/target/release/bundle/macos/MongoG.zip
+      - name: Replace the last Electron version on Windows
+        if: matrix.platform == 'win32'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v1.2.27 --pattern '*.exe' --dir old
+          Start-Process (Get-Item old/*.exe) -ArgumentList '/S' -Wait
+          $key = 'HKCU:\Software\43939119-0517-562b-9217-b4be0765ab86'
+          $old = (Get-ItemProperty $key).InstallLocation
+          if (-not (Test-Path "$old\MongoG.exe")) { throw 'The Electron version was not installed.' }
+          Get-Process MongoG -ErrorAction SilentlyContinue | Stop-Process -Force
+          Start-Process (Get-Item src-tauri/target/release/bundle/nsis/*-setup.exe) -ArgumentList '/S' -Wait
+          if (Test-Path $old) { throw "The Electron version is still there: $(Get-ChildItem $old)" }
+          $app = "$env:LOCALAPPDATA\MongoG\mongog.exe"
+          node scripts/smoke-tauri.mjs --executable $app
+          if ($LASTEXITCODE -ne 0) { throw 'The app did not start.' }
+      - name: Start the Linux app
+        if: matrix.platform == 'linux'
+        run: |
+          mkdir unpacked && rpm2cpio src-tauri/target/release/bundle/rpm/*.rpm | (cd unpacked && cpio -id --quiet)
+          xvfb-run -a node scripts/smoke-tauri.mjs --executable unpacked/usr/bin/mongog
+
+      - name: Build the backend for the E2E specs
+        if: matrix.platform != 'linux' && matrix.runner != 'macos-15-intel'
+        working-directory: src-tauri
+        run: |
+          cargo build --release --features tauri/custom-protocol --example desktop-ipc
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            codesign --force --sign - --options runtime --entitlements entitlements.plist target/release/examples/desktop-ipc
+          fi
+      - name: Run the connection and query E2E specs
+        if: matrix.platform != 'linux' && matrix.runner != 'macos-15-intel'
+        env:
+          MONGOG_E2E_TARGET: tauri
+        run: |
+          npx playwright install chromium
+          export MONGOG_DESKTOP_IPC="$(node -p "require('path').resolve('src-tauri/target/release/examples/desktop-ipc' + (process.platform === 'win32' ? '.exe' : ''))")"
+          npm run test:e2e -- tests/e2e/connections tests/e2e/query
+      - name: Collect the package
+        run: npm run collect:release -- --platform ${{ matrix.platform }} --arch ${{ matrix.arch }} --output package --clean --unsigned
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mongog-${{ matrix.platform }}-${{ matrix.arch }}
+          path: package
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7

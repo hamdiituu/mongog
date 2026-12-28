@@ -42,3 +42,6 @@ v8 = "158.1.0"
 
 [dev-dependencies]
 tempfile = "3.27.0"
+
+[profile.release]
+strip = true

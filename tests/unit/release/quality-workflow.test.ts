@@ -14,7 +14,7 @@ describe('PR quality workflow', () => {
   const parsed = loadYaml(workflow) as { jobs: Record<string, unknown> };
 
   it('runs static, area unit, and area integration checks', () => {
-    expect(Object.keys(parsed.jobs)).toEqual(['static', 'unit', 'integration', 'e2e-package', 'e2e']);
+    expect(Object.keys(parsed.jobs)).toEqual(['static', 'unit', 'integration', 'rust', 'e2e']);
     expect(workflow).toContain('pull_request:');
     expect(workflow).toContain("- main");
     expect(workflow).toContain('npm run typecheck');
@@ -28,16 +28,18 @@ describe('PR quality workflow', () => {
     expect(workflow.match(/~\/\.cache\/mongodb-binaries/gu)).toHaveLength(2);
   });
 
-  it('packages Linux once and fans out six single-worker E2E areas', () => {
-    expect(workflow.match(/npm run package --/gu)).toHaveLength(1);
-    expect(workflow).toContain('tar -C out -czf mongog-linux-x64.tar.gz MongoG-linux-x64');
+  it('checks the Rust backend once and fans out six E2E areas against it', () => {
+    expect(workflow).toContain('cargo clippy --all-targets -- -D warnings');
+    expect(workflow).toContain('run: cargo test');
+    expect(workflow).toContain('npm run test:integ:tauri');
     expect(workflow).toContain('actions/upload-artifact@v4');
     expect(workflow).toContain('compression-level: 0');
-    expect(workflow).toContain('needs: e2e-package');
+    expect(workflow).toContain('needs: rust');
     expect(workflow).toContain('area: [app, connections, query, collections, workflows, updates]');
-    expect(workflow).toContain('xvfb-run -a npm run test:e2e:${{ matrix.area }}');
-    expect(workflow).toContain('MONGOG_E2E_EXECUTABLE: ${{ github.workspace }}/out/MongoG-linux-x64/MongoG');
+    expect(workflow).toContain('MONGOG_E2E_TARGET: tauri');
+    expect(workflow).toContain('npm run test:e2e:${{ matrix.area }}');
     expect(workflow).toContain('if: failure()');
+    expect(workflow).not.toContain('npm run package --');
     expect(workflow).not.toContain('retry');
   });
 });

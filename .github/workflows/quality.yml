@@ -72,39 +72,57 @@ jobs:
       - run: npm ci --prefer-offline --no-audit
       - run: npm run test:integ:${{ matrix.area }}
 
-  e2e-package:
-    name: Package unsigned Linux E2E app
+  rust:
+    name: Rust backend
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
+    env:
+      # Keeps the test programs small enough to pass them on.
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      MONGOG_TEST_STANDALONE_URI: mongodb://127.0.0.1:27117/
+      MONGOG_TEST_REPLICA_SET_URI: mongodb://127.0.0.1:27118/?replicaSet=rs0
+      MONGOG_DRIVER_OPS: ${{ github.workspace }}/src-tauri/target/debug/examples/driver-ops
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
-      - name: Cache Electron downloads
-        uses: actions/cache@v4
+      - name: Install Linux libraries
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev libdbus-1-dev
+      - uses: Swatinem/rust-cache@v2
         with:
-          path: |
-            ~/.cache/electron
-            ~/.cache/electron-builder
-          key: electron-${{ runner.os }}-${{ hashFiles('package-lock.json', 'forge.config.mts') }}
-          restore-keys: electron-${{ runner.os }}-
+          workspaces: src-tauri
       - run: npm ci --prefer-offline --no-audit
-      - run: npm run package -- --platform=linux --arch=x64
-      - name: Archive package with permissions and symlinks
-        run: tar -C out -czf mongog-linux-x64.tar.gz MongoG-linux-x64
+      - run: npm run build:frontend
+      - name: Start MongoDB
+        run: |
+          docker run -d --network host mongo:8.0 --port 27117 --bind_ip 127.0.0.1
+          docker run -d --network host --name replica-set mongo:8.0 --port 27118 --bind_ip 127.0.0.1 --replSet rs0 --setParameter enableTestCommands=1
+          for _ in $(seq 30); do
+            docker exec replica-set mongosh --quiet --port 27118 --eval "rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: '127.0.0.1:27118' }] })" && break
+            sleep 1
+          done
+      - run: cargo fmt --check
+        working-directory: src-tauri
+      - run: cargo clippy --all-targets -- -D warnings
+        working-directory: src-tauri
+      - run: cargo test
+        working-directory: src-tauri
+      - run: npm run test:integ:tauri
+      - name: Archive the E2E app
+        run: tar -czf mongog-e2e.tar.gz src-tauri/gen/frontend src-tauri/target/debug/examples/desktop-ipc
       - uses: actions/upload-artifact@v4
         with:
-          name: mongog-linux-e2e-package
-          path: mongog-linux-x64.tar.gz
+          name: mongog-e2e-app
+          path: mongog-e2e.tar.gz
           if-no-files-found: error
           compression-level: 0
           retention-days: 2
 
   e2e:
     name: E2E / ${{ matrix.area }}
-    needs: e2e-package
+    needs: rust
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
@@ -124,18 +142,20 @@ jobs:
           key: mongodb-binaries-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
           restore-keys: mongodb-binaries-${{ runner.os }}-
       - run: npm ci --prefer-offline --no-audit
-      - name: Install Electron runtime dependencies
-        run: npx playwright install-deps chromium
+      - name: Install Chromium and the libraries of the app
+        run: |
+          npx playwright install --with-deps chromium
+          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-0
       - uses: actions/download-artifact@v5
         with:
-          name: mongog-linux-e2e-package
+          name: mongog-e2e-app
           path: .
-      - name: Restore packaged app
-        run: mkdir -p out && tar -C out -xzf mongog-linux-x64.tar.gz
-      - name: Run functional package
+      - run: tar -xzf mongog-e2e.tar.gz
+      - name: Run the interface against the Rust backend
         env:
-          MONGOG_E2E_EXECUTABLE: ${{ github.workspace }}/out/MongoG-linux-x64/MongoG
-        run: xvfb-run -a npm run test:e2e:${{ matrix.area }}
+          MONGOG_E2E_TARGET: tauri
+          MONGOG_DESKTOP_IPC: ${{ github.workspace }}/src-tauri/target/debug/examples/desktop-ipc
+        run: npm run test:e2e:${{ matrix.area }}
       - name: Upload failure diagnostics
         if: failure()
         uses: actions/upload-artifact@v4

@@ -1,6 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "MongoG",
+  "version": "../package.json",
   "identifier": "com.mongog.desktop",
   "build": {
     "beforeDevCommand": "npm run dev:frontend",
@@ -17,10 +18,18 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["dmg", "nsis", "rpm"],
+    "targets": ["app", "dmg", "nsis", "rpm"],
+    "publisher": "Hamdis Project",
+    "homepage": "https://mongog.com",
+    "license": "MIT",
+    "shortDescription": "MongoDB desktop IDE",
     "category": "DeveloperTool",
     "copyright": "MIT",
     "icon": ["../assets/mongog-icon.png", "../assets/mongog-icon.icns", "../assets/windows/mongog-icon.ico"],
+    "macOS": { "minimumSystemVersion": "12.0", "entitlements": "entitlements.plist" },
+    "windows": {
+      "nsis": { "installerIcon": "../assets/windows/mongog-icon.ico", "installerHooks": "installer.nsh" }
+    },
     "linux": { "rpm": { "obsoletes": ["mongog"] } }
   }
 }

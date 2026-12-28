@@ -73,6 +73,7 @@ async fn main() {
         Some(Source::Feed(Feed { url, device_id: device_id(&db), cache: cache.clone() }))
     };
     let update_source = variable("MONGOG_UPDATE_E2E_VERSION").map(Source::Fixed).or_else(feed);
+    let package: Value = serde_json::from_str(include_str!("../../package.json")).unwrap();
     let ipc = Arc::new(Ipc::new(Config {
         vault: SecretVault::new(db.clone(), Box::new(FileKeyStore(directory.join("vault-key")))),
         db,
@@ -80,7 +81,7 @@ async fn main() {
         dialogs: Box::new(dialogs.clone()),
         update_source,
         restart: Box::new(|| ()),
-        version: env!("CARGO_PKG_VERSION").into(),
+        version: package["version"].as_str().unwrap().into(),
     }));
     let (service, runtime) = (ipc.clone(), tokio::runtime::Handle::current());
     let reader = move || {
