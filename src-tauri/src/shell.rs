@@ -1,10 +1,13 @@
 //! The desktop window around the interface.
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use rfd::{AsyncFileDialog, AsyncMessageDialog, MessageButtons, MessageDialogResult, MessageLevel};
 use serde_json::{Value, json};
+use tauri::utils::config::BundleType;
+use tauri::utils::platform::bundle_type;
 use tauri::webview::NewWindowResponse;
 use tauri::{
     AppHandle, Context, Emitter, LogicalPosition, LogicalSize, Manager, RunEvent, State, Url, WebviewUrl,
@@ -14,7 +17,7 @@ use tokio::sync::{Notify, oneshot};
 
 use crate::ipc::{Config, DialogAnswer, Dialogs, Ipc, OpenDialog, SaveDialog};
 use crate::storage::Database;
-use crate::update::{self, DEFAULT_FEED, Source};
+use crate::update::{self, DEFAULT_FEED, Feed, Source};
 use crate::vault::{OsKeyStore, SecretVault};
 
 const WINDOW: &str = "main";
@@ -23,6 +26,10 @@ const WINDOW_SAVE_DELAY: Duration = Duration::from_millis(500);
 /// Asks the page to save its last changes; it answers with `close_window`.
 const CLOSING: &str = "window:closing";
 const CLOSE_LIMIT: Duration = Duration::from_secs(5);
+
+/// Whether to start again after closing.
+#[derive(Default)]
+struct Restart(AtomicBool);
 
 type SetupResult<T> = Result<T, Box<dyn std::error::Error>>;
 
@@ -36,6 +43,9 @@ pub fn run(context: Context) {
             if let RunEvent::Exit = event {
                 let ipc = app.state::<Arc<Ipc>>().inner().clone();
                 let _ = async_runtime::block_on(async { tokio::time::timeout(CLOSE_LIMIT, ipc.close()).await });
+                if app.state::<Restart>().0.load(Ordering::Relaxed) {
+                    tauri::process::restart(&app.env());
+                }
             }
         });
 }
@@ -56,11 +66,15 @@ fn setup(app: &AppHandle) -> SetupResult<()> {
 
     // Only an isolated test run may pretend that there is an update.
     let pretended = test_data.and_then(|_| variable("MONGOG_UPDATE_E2E_VERSION")).map(Source::Fixed);
-    let feed = || Source::Feed {
+    // On Linux only the RPM package can be updated.
+    let updatable = !tauri::is_dev() && (!cfg!(target_os = "linux") || bundle_type() == Some(BundleType::Rpm));
+    let feed = Feed {
         url: variable("MONGOG_UPDATE_FEED_URL").unwrap_or_else(|| DEFAULT_FEED.into()),
-        device_id: update::device_id(&db),
+        device_id: updatable.then(|| update::device_id(&db)).flatten(),
+        cache: app.path().cache_dir()?,
     };
-    let update_source = pretended.or_else(|| (!tauri::is_dev()).then(feed));
+    let update_source = pretended.or_else(|| updatable.then_some(Source::Feed(feed)));
+    let updated = app.clone();
     let sender = app.clone();
     let config = Config {
         vault: SecretVault::new(db.clone(), Box::new(OsKeyStore)),
@@ -70,8 +84,15 @@ fn setup(app: &AppHandle) -> SetupResult<()> {
         }),
         dialogs: Box::new(NativeDialogs(app.clone())),
         update_source,
+        restart: Box::new(move || {
+            updated.state::<Restart>().0.store(true, Ordering::Relaxed);
+            if let Some(window) = updated.get_webview_window(WINDOW) {
+                let _ = window.close();
+            }
+        }),
         version: app.package_info().version.to_string(),
     };
+    app.manage(Restart::default());
     // The services start tasks, which needs the runtime around them.
     app.manage(Arc::new(async_runtime::block_on(async { Ipc::new(config) })));
     open_window(app, db)

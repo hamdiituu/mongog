@@ -11,7 +11,7 @@ use std::sync::{Arc, Mutex};
 
 use mongog_lib::ipc::{Config, DialogAnswer, Dialogs, Ipc, OpenDialog, SaveDialog};
 use mongog_lib::storage::Database;
-use mongog_lib::update::{Source, device_id};
+use mongog_lib::update::{Feed, Source, device_id};
 use mongog_lib::vault::{KeyStore, SecretVault};
 use serde_json::{Value, json};
 use tokio::sync::oneshot;
@@ -67,7 +67,11 @@ async fn main() {
     let directory = PathBuf::from(variable("MONGOG_E2E_USER_DATA").expect("MONGOG_E2E_USER_DATA is set"));
     let db = Arc::new(Database::open(&directory.join("mongog.db")).unwrap());
     let dialogs = TestDialogs::default();
-    let feed = || variable("MONGOG_UPDATE_FEED_URL").map(|url| Source::Feed { url, device_id: device_id(&db) });
+    let cache = variable("MONGOG_UPDATE_E2E_CACHE_PATH").map_or_else(|| directory.clone(), PathBuf::from);
+    let feed = || {
+        let url = variable("MONGOG_UPDATE_FEED_URL")?;
+        Some(Source::Feed(Feed { url, device_id: device_id(&db), cache: cache.clone() }))
+    };
     let update_source = variable("MONGOG_UPDATE_E2E_VERSION").map(Source::Fixed).or_else(feed);
     let ipc = Arc::new(Ipc::new(Config {
         vault: SecretVault::new(db.clone(), Box::new(FileKeyStore(directory.join("vault-key")))),
@@ -75,6 +79,7 @@ async fn main() {
         emit: Arc::new(|name, payload| send(json!({ "event": name, "payload": payload }))),
         dialogs: Box::new(dialogs.clone()),
         update_source,
+        restart: Box::new(|| ()),
         version: env!("CARGO_PKG_VERSION").into(),
     }));
     let (service, runtime) = (ipc.clone(), tokio::runtime::Handle::current());

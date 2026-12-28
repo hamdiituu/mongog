@@ -55,7 +55,7 @@ impl Ipc {
                 // Without a filter, that is for the scope "all", everything goes.
                 "audit:clear" => self.audit.clear(&input["filter"]).map(|count| json!({ "deleted": count })),
                 "updates:check" => Ok(self.updates.check().await),
-                "updates:install" => self.updates.install().map(|()| Value::Null),
+                "updates:install" => self.updates.install().await.map(|()| Value::Null),
                 "updates:dismiss" => {
                     self.updates.dismiss();
                     Ok(Value::Null)

@@ -59,7 +59,7 @@ pub struct Ipc {
     exports: Arc<Exports>,
     transfers: Arc<Transfers>,
     renames: Arc<Renames>,
-    updates: Updates,
+    updates: Arc<Updates>,
     version: String,
     dialogs: Box<dyn Dialogs>,
     confirmations: query::Confirmations,
@@ -71,6 +71,8 @@ pub struct Config {
     pub emit: Emit,
     pub dialogs: Box<dyn Dialogs>,
     pub update_source: Option<Source>,
+    /// Closes the app and starts it again after an update.
+    pub restart: Box<dyn Fn() + Send + Sync>,
     pub version: String,
 }
 
@@ -123,7 +125,7 @@ fn no_counts(_: &Value) -> FinishAudit {
 impl Ipc {
     /// Must run inside the async runtime.
     pub fn new(config: Config) -> Self {
-        let Config { db, vault, emit, dialogs, update_source, version } = config;
+        let Config { db, vault, emit, dialogs, update_source, restart, version } = config;
         let changed = emit.clone();
         let audit = Arc::new(AuditService::new(db.clone(), move |event| changed(AUDIT_EVENT, event)));
         let settings = normalize_settings(&db.app_settings());
@@ -137,7 +139,7 @@ impl Ipc {
             exports: Exports::new(expressions.clone(), audit.clone(), emit.clone()),
             transfers: Transfers::new(supervisor.clone(), expressions.clone(), audit.clone(), emit.clone()),
             renames: Renames::new(db.clone(), audit.clone(), emit.clone()),
-            updates: Updates::new(update_source, &version, emit),
+            updates: Updates::new(update_source, &version, emit, restart),
             version,
             confirmations: query::Confirmations::default(),
             db,

@@ -20,6 +20,7 @@
     "targets": ["dmg", "nsis", "rpm"],
     "category": "DeveloperTool",
     "copyright": "MIT",
-    "icon": ["../assets/mongog-icon.png", "../assets/mongog-icon.icns", "../assets/windows/mongog-icon.ico"]
+    "icon": ["../assets/mongog-icon.png", "../assets/mongog-icon.icns", "../assets/windows/mongog-icon.ico"],
+    "linux": { "rpm": { "obsoletes": ["mongog"] } }
   }
 }

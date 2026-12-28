@@ -20,6 +20,10 @@ const api = createDesktopApi(
 );
 api.system.confirm = (message) => invoke<boolean>('confirm', { message });
 window.mongog = api;
+// WebKit, the webview of macOS and Linux, has no idle callbacks.
+window.requestIdleCallback ??= (callback) =>
+  window.setTimeout(() => callback({ didTimeout: false, timeRemaining: () => 0 }), 200);
+window.cancelIdleCallback ??= (handle) => window.clearTimeout(handle);
 // Webviews block windows opened without a click, such as after a question.
 window.open = (url) => {
   void invoke('open_link', { url: String(url) });
