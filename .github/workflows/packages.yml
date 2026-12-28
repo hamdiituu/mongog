@@ -98,23 +98,38 @@ jobs:
         timeout-minutes: 15
         env:
           MONGOG_ELECTRON_DATA: ${{ runner.temp }}/electron-data
+          KEYCHAIN: ${{ runner.temp }}/ci.keychain
         run: |
           mkdir -p "$MONGOG_ELECTRON_DATA"
+          TEST=$(cd src-tauri && cargo test --release --features tauri/custom-protocol --lib --no-run --message-format=json \
+            | jq -r 'select(.executable != null and .profile.test).executable' | tr -d '\r')
           if [[ "$RUNNER_OS" == macOS ]]; then
-            # Neither program is signed, so the key must be open to all of them.
-            security create-keychain -p ci "$RUNNER_TEMP/ci.keychain"
-            security default-keychain -s "$RUNNER_TEMP/ci.keychain"
-            security list-keychains -d user -s "$RUNNER_TEMP/ci.keychain"
-            security unlock-keychain -p ci "$RUNNER_TEMP/ci.keychain"
-            security add-generic-password -a MongoG -s 'MongoG Safe Storage' -w "$(openssl rand -base64 16)" -A "$RUNNER_TEMP/ci.keychain"
+            # Released versions share a signature. These programs have none, so
+            # the key is opened to both or macOS would ask for permission.
+            security create-keychain -p ci "$KEYCHAIN"
+            security default-keychain -s "$KEYCHAIN"
+            security list-keychains -d user -s "$KEYCHAIN"
+            security unlock-keychain -p ci "$KEYCHAIN"
+            security add-generic-password -a 'MongoG Key' -s 'MongoG Safe Storage' -w "$(openssl rand -base64 16)" -A "$KEYCHAIN"
+            codesign --force --sign - "$TEST"
+            PARTITIONS=apple-tool:,apple:,unsigned:
+            npx electron --version
+            for program in "$TEST" node_modules/electron/dist/Electron.app; do
+              PARTITIONS+=",cdhash:$(codesign -dvvv "$program" 2>&1 | sed -n 's/^CDHash=//p')"
+            done
+            security set-generic-password-partition-list -s 'MongoG Safe Storage' -S "$PARTITIONS" -k ci "$KEYCHAIN" > /dev/null
           fi
           if [[ "$RUNNER_OS" == Linux ]]; then
             xvfb-run -a npx electron --no-sandbox scripts/write-electron-secret.cjs
           else
             npx electron scripts/write-electron-secret.cjs
           fi
-          if [[ "$RUNNER_OS" == macOS ]]; then security dump-keychain | grep -A20 'Safe Storage' | grep 'acct\|svce\|keychain:' || true; fi
-          cd src-tauri && cargo test --release --features tauri/custom-protocol --lib electron_wrote_here -- --ignored
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            # A question for permission would wait forever.
+            perl -e 'alarm 60; exec @ARGV' "$TEST" electron_wrote_here --ignored
+          else
+            "$TEST" electron_wrote_here --ignored
+          fi
       - name: Build the backend for the E2E specs
         if: matrix.platform != 'linux' && matrix.runner != 'macos-15-intel'
         working-directory: src-tauri
