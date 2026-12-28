@@ -475,9 +475,11 @@ async fn scripts_run_page_and_cancel_through_the_runtime() {
     let finished = |run: &'static str| {
         move |payload: &Value| payload["runId"] == run && payload["event"]["type"] == "execution-finished"
     };
-    let stuck = fixture.runtime.execute(request("while (true) {}", "r2")).await.unwrap();
+    let stuck = fixture.runtime.execute(request("console.log('in'); while (true) {}", "r2")).await.unwrap();
+    // Scripts start in no fixed order, so the second one waits for the loop of the first.
+    let looping = |payload: &Value| payload["executionId"] == json!(stuck) && payload["event"]["type"] == "console";
+    fixture.event(ENGINE_EVENT, looping).await;
     let waiting = fixture.runtime.execute(request("1", "r3")).await.unwrap();
-    fixture.event(ENGINE_EVENT, |payload| payload["executionId"] == json!(stuck)).await;
     assert!(!fixture.runtime.is_idle(0) && waiting != stuck);
     assert_eq!(fixture.runtime.cancel_execution(&stuck).await, "runtime-restarted");
     assert_eq!(fixture.event(ENGINE_EVENT, finished("r2")).await["event"]["status"], "cancelled");
