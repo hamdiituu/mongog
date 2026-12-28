@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 
 use futures_util::future::BoxFuture;
 use serde_json::Value;
-use tokio::sync::oneshot;
+use tokio::sync::{oneshot, watch};
 use tokio::task::JoinSet;
 
 use crate::error::{AppError, Category, Result};
@@ -45,6 +45,7 @@ pub struct ScriptHost {
     next_call: AtomicU64,
     isolate: v8::IsolateHandle,
     status: Arc<Status>,
+    ended: watch::Receiver<()>,
 }
 
 #[derive(Default)]
@@ -84,13 +85,17 @@ impl ScriptHost {
             started: Instant::now(),
         };
         let thread_status = status.clone();
+        let (alive, ended) = watch::channel(());
         std::thread::Builder::new()
             .name("mongog-script".into())
             .stack_size(THREAD_STACK_BYTES)
-            .spawn(move || run_isolate(state, inbox, thread_status, ready))
+            .spawn(move || {
+                let _alive = alive;
+                run_isolate(state, inbox, thread_status, ready);
+            })
             .map_err(|error| crash(format!("The script engine could not start: {error}")))?;
         let isolate = started.await.map_err(|_| crash("The script engine could not start."))?;
-        Ok(Arc::new(Self { messages, replies, next_call: AtomicU64::new(1), isolate, status }))
+        Ok(Arc::new(Self { messages, replies, next_call: AtomicU64::new(1), isolate, status, ended }))
     }
 
     /// Call a method of `js/entry.ts` and wait for its JSON result.
@@ -108,6 +113,15 @@ impl ScriptHost {
 
     pub fn is_alive(&self) -> bool {
         !self.status.stopped()
+    }
+
+    /// Wait until the engine has stopped and return the reason.
+    pub fn stopped(&self) -> impl Future<Output = AppError> + Send + use<> {
+        let (mut ended, status) = (self.ended.clone(), self.status.clone());
+        async move {
+            while ended.changed().await.is_ok() {}
+            status.error()
+        }
     }
 
     /// Stop everything at once, including a script stuck in a loop.

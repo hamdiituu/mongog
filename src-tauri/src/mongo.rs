@@ -1,13 +1,25 @@
 //! Opening MongoDB clients from a connection string plus option overrides.
-use mongodb::Client;
+use std::future::IntoFuture;
+use std::time::Duration;
+
 use mongodb::bson::{self, Bson, Document, doc};
-use mongodb::error::Result;
+use mongodb::error::Result as DriverResult;
 use mongodb::options::{ClientOptions, SelectionCriteria, Tls};
+use mongodb::{Client, Collection};
+use serde::Deserialize;
+
+use crate::error::{DriverError, Result};
 
 const APP_NAME: &str = "MongoG";
 /// The JavaScript driver's pool size, which the connection form documents.
 const DEFAULT_MAX_POOL_SIZE: u32 = 100;
 const DEFAULT_TIMEOUT_MS: u64 = 30_000;
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct Namespace {
+    pub database: String,
+    pub collection: String,
+}
 
 pub struct Opened {
     pub client: Client,
@@ -16,7 +28,31 @@ pub struct Opened {
     pub hosts: Vec<String>,
 }
 
+/// Run one driver operation within a time budget; `None` means unlimited.
+pub async fn within<T>(timeout_ms: Option<u64>, operation: impl IntoFuture<Output = DriverResult<T>>) -> Result<T> {
+    match timeout_ms {
+        Some(ms) => match tokio::time::timeout(Duration::from_millis(ms), operation.into_future()).await {
+            Ok(result) => Ok(result?),
+            Err(_) => Err(DriverError::timeout(ms).into()),
+        },
+        None => Ok(operation.into_future().await?),
+    }
+}
+
 impl Opened {
+    pub fn collection(&self, namespace: &Namespace) -> Collection<Document> {
+        self.client.database(&namespace.database).collection(&namespace.collection)
+    }
+
+    /// Run one driver operation within the connection's default time budget.
+    pub async fn run<T>(&self, operation: impl IntoFuture<Output = DriverResult<T>>) -> Result<T> {
+        within(self.timeout_ms, operation).await
+    }
+
+    pub async fn command(&self, database: &str, command: Document) -> Result<Document> {
+        self.run(self.client.database(database).run_command(command)).await
+    }
+
     /// Defaults the script driver's classes inherit from the connection.
     pub fn info(&self) -> Document {
         let mut info = doc! { "hosts": &self.hosts };
@@ -40,7 +76,7 @@ impl Opened {
 
 /// Build a client. `overrides` uses connection-string option names and wins
 /// over the same option inside `uri`. No connection is made yet.
-pub async fn open_client(uri: &str, overrides: &Document) -> Result<Opened> {
+pub async fn open_client(uri: &str, overrides: &Document) -> DriverResult<Opened> {
     let (base, query) = uri.split_once('?').unwrap_or((uri, ""));
     let mut options: Vec<(String, String)> = query
         .split('&')
@@ -116,7 +152,7 @@ fn percent_decode(text: &str) -> Vec<u8> {
 }
 
 /// Server version from `buildInfo`; `hello` does not carry it.
-pub async fn server_version(client: &Client) -> Result<String> {
+pub async fn server_version(client: &Client) -> DriverResult<String> {
     let info = client.database("admin").run_command(doc! { "buildInfo": 1 }).await?;
     Ok(info.get_str("version").unwrap_or("unknown").to_owned())
 }
