@@ -70,10 +70,11 @@ impl Supervisor {
             runtime.close_idle_handles();
             if timeout_ms > 0 && runtime.is_idle(timeout_ms) {
                 let generation = self.cancellation(&id);
-                if let Ok(next) = self.detach(&id, Some(generation)).await {
-                    if !next.has_changed().unwrap_or(true) && !self.is_connected(&id) {
-                        self.report_idle_disconnect(&id, timeout_ms);
-                    }
+                if let Ok(next) = self.detach(&id, Some(generation)).await
+                    && !next.has_changed().unwrap_or(true)
+                    && !self.is_connected(&id)
+                {
+                    self.report_idle_disconnect(&id, timeout_ms);
                 }
             }
         }
