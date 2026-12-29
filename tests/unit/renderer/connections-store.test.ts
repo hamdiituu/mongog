@@ -280,3 +280,27 @@ describe('renderer connections store collection loading', () => {
     expect(useWorkspaceStore.getState().tabs.find((tab) => tab.id === tabId)?.database).toBe('source');
   });
 });
+
+it('ignores late status and refresh responses even when disconnect IPC rejects', async () => {
+  const store = useConnectionStore.getState;
+  const id = 'disconnect-race';
+  let resolve!: (value: unknown) => void;
+  const delayed = new Promise(done => { resolve = done; });
+  vi.stubGlobal('window', { mongog: { connections: {
+    connect: vi.fn(), disconnect: vi.fn().mockRejectedValue(new Error('lost reply')),
+    getState: () => delayed, listConnected: async () => [id],
+  } } });
+  try {
+    const opening = store().connect(id);
+    const refresh = store().refreshConnected();
+    await Promise.resolve();
+    await expect(store().disconnect(id)).rejects.toThrow('lost reply');
+    resolve({ status: 'connected', pid: 1 });
+    await Promise.all([opening, refresh]);
+    store().applyRuntimeState({ connectionId: id, status: 'connected', runtimePid: 1, connectedAt: 1, serverVersion: '8' });
+    expect(store().connected[id]).toBeUndefined();
+    expect(store().connecting[id]).toBe(false);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});

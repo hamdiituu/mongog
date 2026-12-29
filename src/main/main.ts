@@ -194,6 +194,12 @@ void app.whenReady().then(async () => {
       });
     }
   });
+  supervisor.on('runtime-disposed', (connectionId) => {
+    const message = 'Connection closed before the operation completed.';
+    audit?.failQueriesForConnection(connectionId, message);
+    audit?.failExportsForConnection(connectionId, message);
+    audit?.failDataTransfersForConnection(connectionId, message);
+  });
   supervisor.on('runtime-exit', (connectionId) => {
     audit?.failQueriesForConnection(connectionId, 'Query runtime exited before execution completed.');
     audit?.failExportsForConnection(connectionId, 'Query runtime exited before export completed.');

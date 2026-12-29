@@ -155,39 +155,9 @@ export async function dragHorizontalSeparator(page: Page, separator: ReturnType<
 }
 
 export async function dragWorkspaceTabBefore(page: Page, sourceId: string, targetId: string): Promise<void> {
-  await page.evaluate(({ sourceId: source, targetId: target }) => {
-    const sourceElement = document.querySelector<HTMLElement>(
-      `[data-tab-id="${CSS.escape(source)}"] [data-tab-drag-handle]`,
-    );
-    const targetElement = document.querySelector<HTMLElement>(`[data-tab-id="${CSS.escape(target)}"]`);
-    if (!sourceElement || !targetElement) throw new Error('Workspace tab drag target is missing');
-    const dataTransfer = new DataTransfer();
-    const targetRect = targetElement.getBoundingClientRect();
-    sourceElement.dispatchEvent(new DragEvent('dragstart', {
-      bubbles: true,
-      cancelable: true,
-      dataTransfer,
-    }));
-    targetElement.dispatchEvent(new DragEvent('dragover', {
-      bubbles: true,
-      cancelable: true,
-      clientX: targetRect.left + 2,
-      clientY: targetRect.top + targetRect.height / 2,
-      dataTransfer,
-    }));
-    targetElement.dispatchEvent(new DragEvent('drop', {
-      bubbles: true,
-      cancelable: true,
-      clientX: targetRect.left + 2,
-      clientY: targetRect.top + targetRect.height / 2,
-      dataTransfer,
-    }));
-    sourceElement.dispatchEvent(new DragEvent('dragend', {
-      bubbles: true,
-      cancelable: true,
-      dataTransfer,
-    }));
-  }, { sourceId, targetId });
+  const source = page.locator('[data-tab-id="' + sourceId + '"] [data-tab-drag-handle]');
+  const target = page.locator('[data-tab-id="' + targetId + '"]');
+  await source.dragTo(target, { targetPosition: { x: 3, y: 14 } });
 }
 
 export async function expectViewportLocked(page: Page): Promise<void> {

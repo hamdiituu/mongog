@@ -520,6 +520,7 @@ export function registerIpcHandlers(ctx: HandlerContext, validateSender: SenderV
       // underlying script settled. Kill its sockets, then reconnect from the
       // supervisor's in-memory connection configuration.
       try {
+        if (supervisor.get(connectionId) !== client) return { cancelled: false, outcome: 'not-found' };
         await supervisor.restart(connectionId, {
           executionId,
           ...(executionContext?.runId ? { runId: executionContext.runId } : {}),
@@ -1252,7 +1253,7 @@ export function registerIpcHandlers(ctx: HandlerContext, validateSender: SenderV
       sidebarWidth: state.sidebarWidth,
       expandedNodeKeys: [],
       tabs: state.tabs,
-      activeTabId: state.activeTabId,
+      activeTabId: state.activeTabId, groups: state.groups,
     });
   }, validateSender);
 
@@ -1261,7 +1262,7 @@ export function registerIpcHandlers(ctx: HandlerContext, validateSender: SenderV
     if (!ws) return null;
     return {
       tabs: ws.tabs,
-      activeTabId: ws.activeTabId,
+      activeTabId: ws.activeTabId, groups: ws.groups,
       sidebarWidth: normalizeSidebarWidth(ws.sidebarWidth),
     };
   }, validateSender);

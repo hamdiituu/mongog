@@ -474,8 +474,11 @@ export class CursorRegistry {
 
   async dispose(): Promise<void> {
     this.stopSweeper();
-    for (const id of [...this.cursors.keys()]) await this.close(id);
-    for (const id of [...this.streams.keys()]) await this.closeStream(id);
+    // Detach every handle synchronously, even if the first killCursors stalls.
+    await Promise.all([
+      ...Array.from(this.cursors.keys(), id => this.close(id)),
+      ...Array.from(this.streams.keys(), id => this.closeStream(id)),
+    ]);
   }
 
   private getOpen(cursorId: string): CursorEntry {

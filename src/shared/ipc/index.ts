@@ -330,6 +330,9 @@ export const sampleSchemaSchema = z.object({
 
 export const workspaceSaveSchema = z.object({
   state: z.object({
+    groups: z.array(z.object({
+      ids: z.array(z.string()).min(1), active: z.string(), weight: z.number().positive().max(1),
+    })).optional(),
     sidebarWidth: z.number().int().min(180).max(520),
     tabs: z.array(z.object({
       id: z.string(),
@@ -1283,8 +1286,8 @@ export interface MongoGDesktopApi {
     deleteGridFsFile(connectionId: string, database: string, bucketName: string, idEjson: string): Promise<{ deleted: true }>;
   };
   workspace: {
-    save(state: { tabs: WorkspaceTab[]; activeTabId: string | null; sidebarWidth: number }): Promise<void>;
-    load(): Promise<{ tabs: WorkspaceTab[]; activeTabId: string | null; sidebarWidth: number } | null>;
+    save(state: { tabs: WorkspaceTab[]; activeTabId: string | null; groups?: import('../domain/workspace.js').EditorGroup[]; sidebarWidth: number }): Promise<void>;
+    load(): Promise<{ tabs: WorkspaceTab[]; activeTabId: string | null; groups?: import('../domain/workspace.js').EditorGroup[]; sidebarWidth: number } | null>;
   };
   settings: {
     save(settings: ApplicationSettings): Promise<void>;

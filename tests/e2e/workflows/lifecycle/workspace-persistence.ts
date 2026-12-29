@@ -45,7 +45,7 @@ export async function runWorkspacePersistence(
   if (!queryTabId || !collectionTabId) throw new Error('Expected query and collection tab ids');
 
   await expect(queryTab).not.toHaveAttribute('draggable', 'true');
-  await expect(queryTab.locator('[data-tab-drag-handle]')).toHaveAttribute('draggable', 'true');
+  await expect(queryTab).toHaveCSS('touch-action', 'none');
   const queryCloseButton = queryTab.locator('[data-tab-close]');
   await expect(queryCloseButton).toBeVisible();
   const queryCloseBox = await queryCloseButton.boundingBox();

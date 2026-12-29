@@ -134,6 +134,10 @@ impl PageStore {
         self.0.lock().unwrap().retain(|_, page| page.tab_id != tab_id);
     }
 
+    pub fn clear(&self) {
+        self.0.lock().unwrap().clear();
+    }
+
     pub fn close_idle(&self) {
         self.0.lock().unwrap().retain(|_, page| page.touched.elapsed() < IDLE_TIMEOUT);
     }

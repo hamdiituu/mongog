@@ -29,6 +29,7 @@ const input: React.CSSProperties = {
 export function ConnectionsView({ tab }: { tab: WorkspaceTab }) {
   const profiles = useConnectionStore((state) => state.profiles);
   const groups = useConnectionStore((state) => state.groups);
+  const connecting = useConnectionStore(state => state.connecting);
   const connected = useConnectionStore((state) => state.connected);
   const connectionErrors = useConnectionStore((state) => state.errors);
   const testDraft = useConnectionStore((state) => state.testDraft);
@@ -142,7 +143,7 @@ export function ConnectionsView({ tab }: { tab: WorkspaceTab }) {
   const toggleConnection = async (profile: ConnectionProfile) => {
     setMessage(null);
     try {
-      if (connected[profile.id]) await disconnect(profile.id);
+      if (connected[profile.id] || connecting[profile.id]) await disconnect(profile.id);
       else await connect(profile.id);
     } catch (cause) {
       // The form of this connection then asks for the password.
@@ -189,7 +190,7 @@ export function ConnectionsView({ tab }: { tab: WorkspaceTab }) {
                 </span>
                 <span style={{ display: 'block', color: connectionError ? c.danger : c.textMuted, fontSize: 11, marginTop: 4, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={connectionError}>{connectionError ?? profile.uriRedacted}</span>
               </button>
-              <button type="button" className="btn btn-quiet" style={{ fontSize: 11, padding: '3px 6px' }} onClick={() => void toggleConnection(profile)}>{online ? 'Disconnect' : 'Connect'}</button>
+              <button type="button" className="btn btn-quiet" style={{ fontSize: 11, padding: '3px 6px' }} onClick={() => void toggleConnection(profile)}>{online || connecting[profile.id] ? 'Disconnect' : 'Connect'}</button>
             </div>;
           })}
           {filteredProfiles.length === 0 && <div style={{ color: c.textFaint, textAlign: 'center', fontSize: 12, padding: 28 }}>{profiles.length === 0 ? 'No saved connections yet.' : 'No connections match this search.'}</div>}

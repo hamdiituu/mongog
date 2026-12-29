@@ -190,10 +190,14 @@ impl Connections {
     }
 
     pub async fn connect(&self, id: &str) -> Result<()> {
+        self.connect_current(id, self.supervisor.cancellation(id)).await
+    }
+
+    pub async fn connect_current(&self, id: &str, generation: tokio::sync::watch::Receiver<()>) -> Result<()> {
         let profile = self.profile(id)?;
         let secret = if profile.has_secret { self.stored_secret(id)? } else { Secret::default() };
         let uri = with_credentials(&profile.uri_redacted, &profile.options, secret);
-        self.supervisor.connect(id, &uri, &driver_options(&profile.options)).await.map(|_| ())
+        self.supervisor.connect(id, &uri, &driver_options(&profile.options), generation).await.map(|_| ())
     }
 
     pub fn state(&self, id: &str) -> Value {

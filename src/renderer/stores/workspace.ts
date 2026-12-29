@@ -1,3 +1,5 @@
+import type { EditorGroup } from '../../shared/domain/workspace.js';
+import { moveTab, reconcile, restoreGroups, type Destination } from './editor-groups.js';
 import { create } from 'zustand';
 import type {
   ConsoleEntry,
@@ -75,6 +77,9 @@ export interface TabExecutionState {
 }
 
 interface WorkspaceState {
+  groups: EditorGroup[];
+  moveTab: (id: string, destination: Destination) => void;
+  resizeGroups: (groups: EditorGroup[]) => void;
   tabs: WorkspaceTab[];
   activeTabId: string | null;
   sidebarWidth: number;
@@ -130,7 +135,7 @@ interface WorkspaceState {
   failExecutionsForConnection: (connectionId: string, message: string) => void;
   handleRuntimeRestart: (connectionId: string, executionId: string, message: string) => void;
   clearResults: (tabId: string) => void;
-  restore: (state: { tabs: WorkspaceTab[]; activeTabId: string | null; sidebarWidth?: number }) => void;
+  restore: (state: { tabs: WorkspaceTab[]; activeTabId: string | null; sidebarWidth?: number; groups?: EditorGroup[] }) => void;
 }
 
 let tabCounter = 0;
@@ -214,7 +219,15 @@ function cleanupTabResources(tab: WorkspaceTab, execution: TabExecutionState | u
   }
 }
 
-export const useWorkspaceStore = create<WorkspaceState>()((set, get) => {
+export const useWorkspaceStore = create<WorkspaceState>()((commit, get) => {
+  const set = (change: Partial<WorkspaceState> | ((state: WorkspaceState) => Partial<WorkspaceState>)) =>
+    commit(state => {
+      const patch = typeof change === 'function' ? change(state) : change;
+      if (patch.groups || (!patch.tabs && patch.activeTabId === undefined)) return patch;
+      if (patch.activeTabId === undefined && patch.tabs?.length === state.tabs.length
+        && patch.tabs.every((t, i) => t.id === state.tabs[i]!.id)) return patch;
+      return { ...patch, ...reconcile(state, patch) };
+    });
   /**
    * Activate the only tab of `kind`, creating it when missing. Duplicates left
    * by older workspaces are dropped; `resetTitle` restores the default title.
@@ -240,6 +253,9 @@ export const useWorkspaceStore = create<WorkspaceState>()((set, get) => {
 
   return {
   tabs: [],
+  groups: [],
+  moveTab: (id, destination) => commit(state => moveTab(state, id, destination)),
+  resizeGroups: (groups) => set({ groups }),
   activeTabId: null,
   sidebarWidth: SIDEBAR_DEFAULT_WIDTH,
   results: {},
@@ -633,9 +649,11 @@ export const useWorkspaceStore = create<WorkspaceState>()((set, get) => {
       if (!current || !!current.pinned === pinned) return state;
       const updated = { ...current, pinned, ...(current.savedItemId ? { dirty: true } : {}) };
       const tabs = state.tabs.filter((tab) => tab.id !== tabId);
-      const firstUnpinnedIndex = tabs.findIndex((tab) => !tab.pinned);
+      const group = state.groups.find(g => g.ids.includes(tabId));
+      const within = (tab: WorkspaceTab) => !group || group.ids.includes(tab.id);
+      const firstUnpinnedIndex = tabs.findIndex((tab) => within(tab) && !tab.pinned);
       // Pinning appends to the pinned group; unpinning leads the unpinned group.
-      const insertIndex = firstUnpinnedIndex < 0 ? tabs.length : firstUnpinnedIndex;
+      const insertIndex = firstUnpinnedIndex < 0 ? tabs.filter(within).length + Math.max(0, tabs.findIndex(within)) : firstUnpinnedIndex;
       tabs.splice(insertIndex, 0, updated);
       return { tabs };
     });
@@ -922,7 +940,10 @@ export const useWorkspaceStore = create<WorkspaceState>()((set, get) => {
     const seenReleaseNotes = new Set<string>();
     let retainedReleaseNotesId: string | null = null;
     let activeReleaseNotesWasDuplicate = false;
+    const seenIds = new Set<string>();
     const normalizedTabs = state.tabs.filter((tab) => {
+      if (!tab?.id || seenIds.has(tab.id)) return false;
+      seenIds.add(tab.id);
       if (tab.kind === 'history') {
         if (seenHistory.size) return false;
         seenHistory.add(tab.id);
@@ -962,7 +983,8 @@ export const useWorkspaceStore = create<WorkspaceState>()((set, get) => {
         ? useSettingsStore.getState().settings.collection.criteriaOpenByDefault
         : undefined,
     }));
-    const tabs = [
+    const layout = restoreGroups(normalizedTabs, state.activeTabId, state.groups);
+    const tabs = layout.length > 1 ? normalizedTabs : [
       ...normalizedTabs.filter((tab) => tab.pinned),
       ...normalizedTabs.filter((tab) => !tab.pinned),
     ];
@@ -980,6 +1002,7 @@ export const useWorkspaceStore = create<WorkspaceState>()((set, get) => {
     set({
       tabs,
       activeTabId,
+      groups: layout.length > 1 ? layout : restoreGroups(tabs, activeTabId, null),
       sidebarWidth: normalizeSidebarWidth(state.sidebarWidth),
       results,
     });

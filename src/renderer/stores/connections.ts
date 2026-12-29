@@ -1,3 +1,6 @@
+import { useExportJobsStore } from './exports.js';
+import { useDataTransferStore } from './data-transfer.js';
+import { isDatabaseRenameActive } from './database-renames.js';
 import { create } from 'zustand';
 import type {
   ConnectionGroup,
@@ -32,6 +35,8 @@ interface IdleDisconnectInfo {
 }
 
 interface ConnectionState {
+  connecting: Record<string, boolean>;
+  disconnected: Record<string, boolean>;
   groups: ConnectionGroup[];
   profiles: ConnectionProfile[];
   connected: Record<string, ConnectedInfo>;
@@ -87,10 +92,20 @@ interface ConnectionState {
   applyRuntimeState: (state: RuntimeConnectionState & { connectionId: string }) => void;
 }
 
+// A request may complete after a later user action or runtime replacement.
+const generations = new Map<string, number>();
+function advance(id: string) {
+  const next = (generations.get(id) ?? 0) + 1;
+  generations.set(id, next);
+  return next;
+}
+
 export const useConnectionStore = create<ConnectionState>()((set, get) => ({
   groups: [],
   profiles: [],
   connected: {},
+  connecting: {},
+  disconnected: {},
   runtimeEpochs: {},
   errors: {},
   unreadableSecrets: {},
@@ -106,6 +121,7 @@ export const useConnectionStore = create<ConnectionState>()((set, get) => ({
   loading: false,
 
   load: async () => {
+    const snapshot = get().connected;
     set({ loading: true });
     try {
       const [groups, profiles, connectedIds] = await Promise.all([
@@ -116,14 +132,14 @@ export const useConnectionStore = create<ConnectionState>()((set, get) => ({
       const connected: Record<string, ConnectedInfo> = {};
       for (const id of connectedIds) {
         const state = await window.mongog.connections.getState(id);
-        if (state.status === 'connected') {
+        if (!get().disconnected[id] && state.status === 'connected') {
           connected[id] = { pid: state.pid, serverVersion: state.serverVersion };
         }
       }
       set({
         groups,
         profiles,
-        connected,
+        connected: get().connected === snapshot ? connected : get().connected,
         expandedGroupIds: new Set(groups.filter((group) => !group.collapsed).map((group) => group.id)),
       });
     } finally {
@@ -184,9 +200,12 @@ export const useConnectionStore = create<ConnectionState>()((set, get) => ({
   },
 
   loadDatabases: async (connId) => {
+    if (get().disconnected[connId]) return;
+    const generation = generations.get(connId);
     if (get().databases[connId]) return;
     try {
       const dbs = await window.mongog.query.listDatabases(connId);
+      if (generation !== generations.get(connId)) return;
       set((s) => ({ databases: { ...s.databases, [connId]: dbs } }));
     } catch {
       // Connection may have been disconnected.
@@ -194,6 +213,8 @@ export const useConnectionStore = create<ConnectionState>()((set, get) => ({
   },
 
   loadCollections: async (connId, dbName) => {
+    if (get().disconnected[connId]) return;
+    const generation = generations.get(connId);
     const key = `${connId}:${dbName}`;
     if (Object.hasOwn(get().collections, key) || get().collectionsLoading[key]) return;
     set((state) => ({
@@ -201,6 +222,7 @@ export const useConnectionStore = create<ConnectionState>()((set, get) => ({
     }));
     try {
       const cols = await window.mongog.query.listCollections(connId, dbName);
+      if (generation !== generations.get(connId)) return;
       set((s) => ({ collections: { ...s.collections, [key]: cols } }));
     } catch {
       // Connection may have been disconnected.
@@ -214,17 +236,23 @@ export const useConnectionStore = create<ConnectionState>()((set, get) => ({
   },
 
   refreshDatabases: async (connId) => {
+    if (get().disconnected[connId]) return;
+    const generation = generations.get(connId);
     const dbs = await window.mongog.query.listDatabases(connId);
+    if (generation !== generations.get(connId)) return;
     set((state) => ({ databases: { ...state.databases, [connId]: dbs } }));
   },
 
   refreshCollections: async (connId, dbName) => {
+    if (get().disconnected[connId]) return;
+    const generation = generations.get(connId);
     const key = `${connId}:${dbName}`;
     set((state) => ({
       collectionsLoading: { ...state.collectionsLoading, [key]: true },
     }));
     try {
       const values = await window.mongog.query.listCollections(connId, dbName);
+      if (generation !== generations.get(connId)) return;
       set((state) => ({ collections: { ...state.collections, [key]: values } }));
     } finally {
       set((state) => {
@@ -474,9 +502,15 @@ export const useConnectionStore = create<ConnectionState>()((set, get) => ({
   testDraft: (input) => window.mongog.connections.testDraft(input),
 
   saveAndConnect: async (input) => {
+    const generation = input.profileId ? advance(input.profileId) : undefined;
+    if (input.profileId) set({ disconnected: { ...get().disconnected, [input.profileId]: false } });
     const result = await window.mongog.connections.saveAndConnect(input);
     if (!result.profile) return result;
     const profile = result.profile;
+    const state = result.connected ? await window.mongog.connections.getState(profile.id) : null;
+    if (get().disconnected[profile.id] || (input.profileId && generations.get(profile.id) !== generation)) {
+      return { ...result, connected: false };
+    }
     const unreadableSecrets = { ...get().unreadableSecrets };
     delete unreadableSecrets[profile.id];
     const exists = get().profiles.some((candidate) => candidate.id === profile.id);
@@ -497,8 +531,7 @@ export const useConnectionStore = create<ConnectionState>()((set, get) => ({
     const expandedProfileIds = new Set(get().expandedProfileIds);
     useSchemaCache.getState().invalidateConnection(profile.id);
     if (result.connected) {
-      const state = await window.mongog.connections.getState(profile.id);
-      if (state.status === 'connected') {
+      if (state?.status === 'connected') {
         connected[profile.id] = { pid: state.pid, serverVersion: state.serverVersion };
       }
       delete errors[profile.id];
@@ -525,79 +558,89 @@ export const useConnectionStore = create<ConnectionState>()((set, get) => ({
   },
 
   connect: async (profileId) => {
+    const generation = advance(profileId);
+    set({
+      connecting: { ...get().connecting, [profileId]: true },
+      disconnected: { ...get().disconnected, [profileId]: false },
+    });
     try {
-      await window.mongog.connections.connect(profileId);
-    } catch (error) {
-      if (!isUnreadableSecret(error)) throw error;
-      set((current) => ({ unreadableSecrets: { ...current.unreadableSecrets, [profileId]: true } }));
-      useWorkspaceStore.getState().openConnections({ mode: 'edit', profileId });
-      throw { ...error, message: UNREADABLE_SECRET };
-    }
-    const state = await window.mongog.connections.getState(profileId);
-    const connected = { ...get().connected };
-    const idleDisconnects = { ...get().idleDisconnects };
-    delete idleDisconnects[profileId];
-    if (state.status === 'connected') {
-      connected[profileId] = { pid: state.pid, serverVersion: state.serverVersion };
-      const errors = { ...get().errors };
-      const expandedProfileIds = new Set(get().expandedProfileIds);
-      expandedProfileIds.add(profileId);
-      delete errors[profileId];
-      set({ connected, errors, idleDisconnects, expandedProfileIds });
-      void get().loadDatabases(profileId);
-    } else {
-      delete connected[profileId];
-      set({ connected, idleDisconnects });
+      try {
+        await window.mongog.connections.connect(profileId);
+      } catch (error) {
+        if (generation !== generations.get(profileId)) return;
+        if (!isUnreadableSecret(error)) throw error;
+        set((current) => ({ unreadableSecrets: { ...current.unreadableSecrets, [profileId]: true } }));
+        useWorkspaceStore.getState().openConnections({ mode: 'edit', profileId });
+        throw { ...error, message: UNREADABLE_SECRET };
+      }
+      if (generation !== generations.get(profileId)) return;
+      const state = await window.mongog.connections.getState(profileId);
+      if (generation !== generations.get(profileId)) return;
+      const connected = { ...get().connected };
+      const idleDisconnects = { ...get().idleDisconnects };
+      delete idleDisconnects[profileId];
+      if (state.status === 'connected') {
+        connected[profileId] = { pid: state.pid, serverVersion: state.serverVersion };
+        const errors = { ...get().errors };
+        const expandedProfileIds = new Set(get().expandedProfileIds);
+        expandedProfileIds.add(profileId);
+        delete errors[profileId];
+        set({ connected, errors, idleDisconnects, expandedProfileIds });
+        void get().loadDatabases(profileId);
+      } else {
+        delete connected[profileId];
+        set({ connected, idleDisconnects });
+      }
+    } finally {
+      if (generation === generations.get(profileId)) set({ connecting: { ...get().connecting, [profileId]: false } });
     }
   },
 
   disconnect: async (profileId) => {
-    await window.mongog.connections.disconnect(profileId);
-    const next = { ...get().connected };
-    delete next[profileId];
+    if (isDatabaseRenameActive(profileId)) throw new Error('A database rename is in progress on this connection.');
+    advance(profileId);
+    useSchemaCache.getState().invalidateConnection(profileId);
+    get().applyRuntimeState({ connectionId: profileId, status: 'disconnected' });
     const errors = { ...get().errors };
     delete errors[profileId];
-    const idleDisconnects = { ...get().idleDisconnects };
-    delete idleDisconnects[profileId];
-    const databases = { ...get().databases };
-    delete databases[profileId];
-    const collections = Object.fromEntries(
-      Object.entries(get().collections).filter(([key]) => !key.startsWith(`${profileId}:`)),
-    );
-    const collectionsLoading = Object.fromEntries(
-      Object.entries(get().collectionsLoading).filter(([key]) => !key.startsWith(`${profileId}:`)),
-    );
-    const expandedProfileIds = new Set(get().expandedProfileIds);
-    expandedProfileIds.delete(profileId);
-    const expandedDatabaseIds = new Set(
-      [...get().expandedDatabaseIds].filter((key) => !key.startsWith(`${profileId}:`)),
-    );
     set({
-      connected: next,
-      databases,
-      collections,
-      collectionsLoading,
-      expandedProfileIds,
-      expandedDatabaseIds,
       errors,
-      idleDisconnects,
+      connecting: { ...get().connecting, [profileId]: false },
+      disconnected: { ...get().disconnected, [profileId]: true },
     });
+    const message = 'Connection closed before the operation completed.';
+    useWorkspaceStore.getState().handleRuntimeRestart(profileId, '', message);
+    useExportJobsStore.getState().failConnection(profileId, message);
+    useDataTransferStore.getState().failConnection(profileId, message);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      await Promise.race([
+        window.mongog.connections.disconnect(profileId),
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(() => reject(new Error('Disconnect was not acknowledged.')), 2500);
+        }),
+      ]);
+    } finally {
+      clearTimeout(timer);
+    }
   },
 
   refreshConnected: async () => {
+    const snapshot = get().connected;
     const connectedIds = await window.mongog.connections.listConnected();
     const connected: Record<string, ConnectedInfo> = {};
     for (const id of connectedIds) {
       const state = await window.mongog.connections.getState(id);
-      if (state.status === 'connected') {
+      if (!get().disconnected[id] && state.status === 'connected') {
         connected[id] = { pid: state.pid, serverVersion: state.serverVersion };
       }
     }
-    set({ connected });
+    if (get().connected === snapshot) set({ connected });
   },
 
   applyRuntimeState: (state) => {
     const { connectionId } = state;
+    if (get().disconnected[connectionId]) return;
     const connected = { ...get().connected };
     const idleDisconnects = { ...get().idleDisconnects };
     const runtimeEpochs = { ...get().runtimeEpochs };
@@ -621,7 +664,7 @@ export const useConnectionStore = create<ConnectionState>()((set, get) => ({
       return;
     }
 
-    if (state.status === 'restarting') {
+    if (state.status === 'restarting' || state.status === 'disconnected') {
       runtimeEpochs[connectionId] = (runtimeEpochs[connectionId] ?? 0) + 1;
     }
 

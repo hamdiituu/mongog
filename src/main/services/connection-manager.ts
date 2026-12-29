@@ -28,6 +28,7 @@ export interface ConnectionSecretStore {
 }
 
 export class ConnectionManager {
+  private disconnects = new Map<string, number>();
   private db: Database;
   private supervisor: RuntimeSupervisor;
   private secrets: ConnectionSecretStore;
@@ -222,12 +223,16 @@ export class ConnectionManager {
   async connect(profileId: string): Promise<void> {
     const profile = this.db.profiles.byId(profileId);
     if (!profile) throw appError('NotFound', `Connection profile not found: ${profileId}`);
+    const generation = this.disconnects.get(profileId);
     const uri = await this.resolveUri(profileId);
+    if (generation !== this.disconnects.get(profileId)) throw appError('Cancellation', 'Connection closed.');
     // Strip non-driver options (username is already embedded in the resolved URI).
     await this.supervisor.ensure(profileId, uri, toDriverOptions(profile.options ?? {}));
+    if (generation !== this.disconnects.get(profileId)) throw appError('Cancellation', 'Connection closed.');
   }
 
   async disconnect(profileId: string): Promise<void> {
+    this.disconnects.set(profileId, (this.disconnects.get(profileId) ?? 0) + 1);
     await this.supervisor.dispose(profileId);
   }
 
@@ -300,6 +305,7 @@ export class ConnectionManager {
       connect: (profile: ConnectionProfile, operation: () => Promise<void>) => Promise<void>;
     },
   ): Promise<SaveAndConnectResult> {
+    const generation = input.profileId && this.disconnects.get(input.profileId);
     const testOperation = () => this.testDraft(input);
     const test = steps ? await steps.test(testOperation) : await testOperation();
     if (!test.ok) return { test, saved: false, connected: false };
@@ -343,8 +349,13 @@ export class ConnectionManager {
 
     // Do not disturb an active runtime until the draft has passed its isolated
     // test and its profile/vault update has succeeded.
-    await this.supervisor.dispose(profile.id).catch(() => undefined);
     try {
+      const check = () => {
+        if (input.profileId && generation !== this.disconnects.get(input.profileId)) throw appError('Cancellation', 'Connection closed.');
+      };
+      check();
+      await this.supervisor.dispose(profile.id);
+      check();
       const connectOperation = () => this.connect(profile.id);
       if (steps) await steps.connect(profile, connectOperation);
       else await connectOperation();

@@ -58,6 +58,7 @@ export class DataTransferCoordinator extends EventEmitter {
       if (job && isTerminal(event.status)) this.releaseJob(event.jobId);
       this.emit('progress', event);
     });
+    supervisor.on('runtime-disposed', (connectionId: string) => this.failJobsForConnection(connectionId));
     supervisor.on('runtime-exit', (connectionId: string) => this.failJobsForConnection(connectionId));
   }
 
@@ -446,7 +447,7 @@ export class DataTransferCoordinator extends EventEmitter {
 
   private failJobsForConnection(connectionId: string): void {
     for (const [jobId, job] of this.jobs) {
-      if (!job.connectionIds.includes(connectionId) || job.cancelled) continue;
+      if (!job.connectionIds.includes(connectionId)) continue;
       job.cancelled = true;
       this.emit('progress', {
         jobId,

@@ -749,12 +749,13 @@ async function shutdown(code: number): Promise<never> {
     process.exit(code);
   }
   shuttingDown = true;
-  await exportsManager.dispose().catch(() => undefined);
-  await fileImportManager.dispose().catch(() => undefined);
-  await copySourceManager.dispose().catch(() => undefined);
-  await fetchOperations.dispose().catch(() => undefined);
-  await registry.dispose().catch(() => undefined);
-  if (client) await client.close(true).catch(() => undefined);
+  // SIGTERM can arrive with blocked driver operations or an active export.
+  // The utility process owns all these resources and can safely exit on timeout.
+  setTimeout(() => process.exit(code), 750).unref();
+  await Promise.allSettled([
+    exportsManager.dispose(), fileImportManager.dispose(), copySourceManager.dispose(),
+    fetchOperations.dispose(), registry.dispose(), client?.close(true),
+  ]);
   process.exit(code);
 }
 

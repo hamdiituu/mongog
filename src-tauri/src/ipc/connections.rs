@@ -114,6 +114,7 @@ impl Ipc {
         let outer =
             context("connection.save-connect", profile_id.as_deref(), format!("Test, save and connect \"{name}\""));
         let steps = async {
+            let cancellation = profile_id.as_ref().map(|id| self.supervisor.cancellation(id));
             let summary = format!("Validate connection draft \"{name}\"");
             let testing = context("connection.save-connect.test", profile_id.as_deref(), summary);
             let test = async { Ok(self.connections.test_draft(&request).await) };
@@ -126,12 +127,15 @@ impl Ipc {
                 let error = AppError::validation("A new connection must provide an explicit credential state.");
                 return Ok(unsaved(json!({ "ok": false, "error": error })));
             }
+            if cancellation.as_ref().is_some_and(|rx| rx.has_changed().unwrap_or(true)) {
+                return Err(AppError::cancelled("Connection cancelled."));
+            }
             let profile = self.connections.save_draft(request)?;
             // The old connection stays until the new settings are tested and stored.
-            self.supervisor.disconnect(&profile.id).await;
+            let generation = self.supervisor.detach(&profile.id, cancellation).await?;
             let summary = format!("Connect saved profile \"{}\"", profile.name);
             let connecting = context("connection.save-connect.connect", Some(&profile.id), summary);
-            let connect = self.connections.connect(&profile.id);
+            let connect = self.connections.connect_current(&profile.id, generation);
             let connected = self.audit.run(connecting, connect, |()| FinishAudit::default()).await;
             let mut result = json!({ "test": test, "saved": true, "connected": connected.is_ok(), "profile": profile });
             if let Err(error) = connected {

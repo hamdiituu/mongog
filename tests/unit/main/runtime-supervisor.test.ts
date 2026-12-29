@@ -283,3 +283,14 @@ function databaseRenameEvent(status: DatabaseRenameProgressEvent['status']): Dat
     status, collectionCount: 1, movedCount: status === 'completed' ? 1 : 0,
   };
 }
+
+it('disconnect invalidates an outstanding start before it can publish ready', async () => {
+  const supervisor = new RuntimeSupervisor();
+  const ready = vi.fn();
+  supervisor.on('runtime-ready', ready);
+  const opening = supervisor.ensure('slow', 'mongodb://localhost').catch(() => null);
+  await supervisor.dispose('slow');
+  await opening;
+  expect(ready).not.toHaveBeenCalled();
+  expect(supervisor.get('slow')).toBeNull();
+});

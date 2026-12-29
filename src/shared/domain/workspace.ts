@@ -59,7 +59,10 @@ export interface WorkspaceTab {
   dirty?: boolean;
 }
 
+export interface EditorGroup { ids: string[]; active: string; weight: number }
+
 export interface WorkspaceState {
+  groups?: EditorGroup[];
   version: 1;
   sidebarWidth: number;
   /** e.g. "conn:<id>", "conn:<id>/db:<name>", "conn:<id>/db:<name>/cols" */

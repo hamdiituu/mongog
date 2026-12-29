@@ -16,7 +16,7 @@ function CollectionTabView({ tab, active }: { tab: WorkspaceTab; active: boolean
   // Query/SQL editors mount on first use and are then only hidden, so their
   // text, undo history and results survive view and tab switches.
   const [editorViewsMounted, setEditorViewsMounted] = useState({ query: false, sql: false });
-  if (active && view !== 'documents' && !editorViewsMounted[view]) {
+  if (view !== 'documents' && !editorViewsMounted[view]) {
     setEditorViewsMounted({ ...editorViewsMounted, [view]: true });
   }
 
