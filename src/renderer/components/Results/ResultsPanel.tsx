@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { Fragment, memo, useMemo, useRef, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import {
   parseEjson,
@@ -23,11 +23,12 @@ import { extractCollectionColumns } from '../../collection-workspace.js';
 import { Chevron } from '../Common/Icon.js';
 import { LoadingOverlay } from '../Common/LoadingOverlay.js';
 import { cancelQueryExecution } from '../../query-cancellation.js';
-import { formatConsoleEntry, formatConsoleOutput } from '../../console-output.js';
+import { BsonSyntaxText } from '../Common/BsonSyntaxText.js';
+import { envelopeParts } from '../../envelope-output.js';
+import { formatConsoleOutput } from '../../console-output.js';
 import {
   formatQueryErrorOutput,
   formatQueryResultOutput,
-  renderQueryEnvelope,
 } from '../../query-output.js';
 import { explainSummary } from '../../explain-summary.js';
 import { useToastStore } from '../../stores/toasts.js';
@@ -177,7 +178,9 @@ export function ResultsPanel({ tabId }: { tabId: string }) {
             </div>
             {execution.consoleEntries.map((entry, index) => (
               <pre key={`${entry.statementIndex}:${index}`} style={{ ...s.code, ...s.consoleCode }}>
-                {formatConsoleEntry(entry, displayMode)}
+                console.{entry.level}{entry.args.map((value, i) => (
+                  <Fragment key={i}> <QueryValue value={value} mode={displayMode} target="console" /></Fragment>
+                ))}
               </pre>
             ))}
           </div>
@@ -574,7 +577,7 @@ function DocumentsResult({
       {selectedEnvelope && (
         <>
           <pre style={{ ...s.code, marginTop: 7 }}>
-            {renderQueryEnvelope(selectedFullEnvelope ?? selectedEnvelope, displayMode, true)}
+            <QueryValue value={selectedFullEnvelope ?? selectedEnvelope} mode={displayMode} />
           </pre>
           {selectedEnvelope.truncated && !selectedFullEnvelope && (
             <div style={s.controls}>
@@ -638,12 +641,21 @@ function DocumentsResult({
   );
 }
 
+const QueryValue = memo(function QueryValue({ value, mode, target = 'result' }: {
+  value: EjsonEnvelope;
+  mode: BsonDisplayMode;
+  target?: 'result' | 'console';
+}) {
+  const { text, highlight, suffix } = envelopeParts(value, mode, target);
+  return <>{highlight ? <BsonSyntaxText text={text} /> : text}{suffix}</>;
+});
+
 function NonDocumentResult({ result, displayMode }: { result: QueryResult; displayMode: BsonDisplayMode }) {
   switch (result.kind) {
     case 'scalar':
       return <ScalarResult value={result.value} displayMode={displayMode} />;
     case 'command':
-      return <pre style={s.code}>{renderQueryEnvelope(result.value, displayMode, true)}</pre>;
+      return <pre style={s.code}><QueryValue value={result.value} mode={displayMode} /></pre>;
     case 'write':
       return (
         <>
@@ -653,7 +665,7 @@ function NonDocumentResult({ result, displayMode }: { result: QueryResult; displ
               <span key={label}>{label}: {value}</span>
             ))}
           </div>
-          {result.raw && <pre style={s.code}>{renderQueryEnvelope(result.raw, displayMode, true)}</pre>}
+          {result.raw && <pre style={s.code}><QueryValue value={result.raw} mode={displayMode} /></pre>}
         </>
       );
     case 'opaque':
@@ -681,7 +693,7 @@ function ScalarResult({ value, displayMode }: { value: EjsonEnvelope; displayMod
   return (
     <>
       {summary && <p data-testid="explain-summary" style={{ margin: '0 0 7px', fontWeight: 600 }}>{summary}</p>}
-      <pre style={s.code}>{renderQueryEnvelope(value, displayMode, true)}</pre>
+      <pre style={s.code}><QueryValue value={value} mode={displayMode} /></pre>
     </>
   );
 }

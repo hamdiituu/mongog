@@ -113,7 +113,7 @@ const DocumentTableRow = memo(function DocumentTableRow({
       ) : columns.map((column) => (
         <td key={column.label} tabIndex={-1}
           className={pinned.has(column.label) ? 'documents-cell pinned-cell' : 'documents-cell'}
-          style={{ ...s.td, userSelect: 'text', left: pinned.get(column.label) }}
+          style={{ ...s.td, fontFamily: 'var(--font-mono)', userSelect: 'text', left: pinned.get(column.label) }}
           data-field-path={column.label}
           onDoubleClick={onEdit && (() => onEdit(row, column))}
           onContextMenu={(event) => {

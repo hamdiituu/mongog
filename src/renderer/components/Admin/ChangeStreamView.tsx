@@ -3,6 +3,7 @@ import type { WorkspaceTab } from '../../../shared/domain/index.js';
 import type { EjsonEnvelope } from '../../../shared/ejson/index.js';
 import { theme } from '../../theme.js';
 import { useConnectionStore } from '../../stores/connections.js';
+import { EjsonText } from '../Common/BsonSyntaxText.js';
 
 const PIPELINE_PRESETS = [
   { label: 'All events', value: '[]' },
@@ -195,21 +196,13 @@ export function ChangeStreamView({ tab }: { tab: WorkspaceTab }) {
           {events.length === 0 && streamId && <div style={{ ...ui.card, ...ui.muted }}>Waiting for matching changes…</div>}
           {events.map((event, index) => (
             <div key={`${event.byteSize}:${index}`} style={ui.card}>
-              <pre style={ui.pre}>{prettyEnvelope(event)}</pre>
+              <pre style={ui.pre}><EjsonText ejson={event.ejson} /></pre>
             </div>
           ))}
         </div>
       </div>
     </div>
   );
-}
-
-function prettyEnvelope(envelope: EjsonEnvelope): string {
-  try {
-    return JSON.stringify(JSON.parse(envelope.ejson), null, 2);
-  } catch {
-    return envelope.ejson;
-  }
 }
 
 function errorMessage(error: unknown): string {

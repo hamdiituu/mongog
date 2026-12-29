@@ -11,6 +11,7 @@ import { useConnectionStore } from '../../stores/connections.js';
 import { theme } from '../../theme.js';
 import { historySource, openHistoryEntry } from '../Editor/QueryHistory.js';
 import { confirmAction } from '../../confirm-action.js';
+import { BsonSyntaxText } from '../Common/BsonSyntaxText.js';
 
 const PAGE_SIZE = 75;
 const EMPTY_PAGE: AuditListPage = { entries: [], total: 0, limit: PAGE_SIZE, offset: 0 };
@@ -381,7 +382,7 @@ function AuditRow({ entry, expanded, onToggle, onDelete }: { entry: AuditLogEntr
           {historySource(entry) && (
             <button type="button" style={{ ...styles.button, marginTop: 8 }} onClick={() => openHistoryEntry(entry)}>Open in query editor</button>
           )}
-          {entry.detail && <pre style={styles.detailPre}>{JSON.stringify(entry.detail, null, 2)}</pre>}
+          {entry.detail && <pre style={styles.detailPre}><BsonSyntaxText text={JSON.stringify(entry.detail, null, 2)} /></pre>}
         </td></tr>
       )}
     </>

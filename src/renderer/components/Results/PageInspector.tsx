@@ -138,7 +138,8 @@ export function PageInspector({ view, rows: pageRows, mode, fetchFull, query }: 
 
   const renderNode = (node: TreeNode, index: number, start: number) => {
     const open = isExpanded(expansion, node.id);
-    const container = node.expandable || node.row || Array.isArray(node.value);
+    const container = node.expandable || !!node.row || Array.isArray(node.value);
+    const plain = node.row ? !node.row.value || !Object.hasOwn(node.row.value, '_id') : container;
     return (
       <div key={node.id} id={optionId(index)} role="treeitem" aria-level={node.depth + 1}
         aria-posinset={node.position} aria-setsize={node.siblings} aria-selected={node.id === focusedId}
@@ -160,7 +161,7 @@ export function PageInspector({ view, rows: pageRows, mode, fetchFull, query }: 
           flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis',
           ...(container ? { color: 'var(--color-text-muted)' } : {}),
         }}>
-          <NodeValue text={nodeText(node, mode)} plain={!node.row && !!container} />
+          <NodeValue text={nodeText(node, mode)} plain={plain} />
         </span>
         {node.row?.envelope.truncated && loadButton(node.row)}
         <span style={{ width: 80, flexShrink: 0, color: 'var(--color-text-faint)' }}>
@@ -171,7 +172,7 @@ export function PageInspector({ view, rows: pageRows, mode, fetchFull, query }: 
   };
   const renderLine = (line: JsonLine, start: number) => (
     <div key={line.id} style={{ ...rowStyle(start), padding: '0 10px', ...highlight(line.id) }}>
-      <NodeValue text={line.text} plain={!!line.shortened} />
+      <NodeValue text={line.text} plain={line.text.startsWith('/*')} />
       {line.shortened && <> {loadButton(line.shortened)}</>}
     </div>
   );
@@ -237,8 +238,7 @@ export function PageInspector({ view, rows: pageRows, mode, fetchFull, query }: 
   );
 }
 
-/** Highlighting creates one element per token, so very long values stay plain. */
 function NodeValue({ text, plain }: { text: string; plain: boolean }) {
-  if (plain || text.length > 2_000) return <>{text}</>;
+  if (plain) return <>{text}</>;
   return <BsonSyntaxText text={text} />;
 }

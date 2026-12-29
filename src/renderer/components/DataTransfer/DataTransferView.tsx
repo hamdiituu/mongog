@@ -12,6 +12,7 @@ import type {
 import { useConnectionStore } from '../../stores/connections.js';
 import { useDataTransferStore } from '../../stores/data-transfer.js';
 import { CollectionCriteriaEditor } from '../Results/CollectionCriteriaEditor.js';
+import { BsonSyntaxText, EjsonText } from '../Common/BsonSyntaxText.js';
 import { parseEjson, renderBson } from '../../../shared/ejson/index.js';
 import { useSettingsStore } from '../../stores/settings.js';
 import { orderCatalogNames } from '../../catalog-order.js';
@@ -62,6 +63,9 @@ export function DataTransferView() {
   const [fileDatasets, setFileDatasets] = useState<FileDatasetDraft[]>([]);
   const [activeFileIndex, setActiveFileIndex] = useState(0);
   const [previewDocuments, setPreviewDocuments] = useState<string[]>([]);
+  const previews = useMemo(() => previewDocuments.map((ejson) =>
+    renderBson(parseEjson({ ejson, byteSize: ejson.length, truncated: false }), bsonMode, true)
+  ), [previewDocuments, bsonMode]);
   const [exactCount, setExactCount] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -348,7 +352,9 @@ export function DataTransferView() {
                 {filterError && <div style={styles.error}>{filterError}</div>}
                 <div style={{ display: 'flex', gap: 8 }}><button style={styles.secondaryButton} disabled={busy || Boolean(filterError)} onClick={() => void previewCopy()}>Preview 20</button><button style={styles.secondaryButton} disabled={busy || Boolean(filterError)} onClick={() => void previewCopy(true)}>Calculate count</button>{exactCount !== null && <span style={styles.count}>{exactCount.toLocaleString()} matching document(s)</span>}</div>
                 <TransferOptions dataset={activeCopy} onChange={updateCopy} />
-                <div style={styles.previewBox}>{previewDocuments.length ? previewDocuments.map((document, index) => <pre key={index} style={styles.documentPreview}>{renderBson(parseEjson({ ejson: document, byteSize: document.length, truncated: false }), bsonMode, true)}</pre>) : <span style={styles.muted}>Preview is optional. Projection is never applied; all BSON fields are copied losslessly.</span>}</div>
+                <div style={styles.previewBox}>{previews.length ? previews.map((text, index) => (
+                  <pre key={index} style={styles.documentPreview}><BsonSyntaxText text={text} /></pre>
+                )) : <span style={styles.muted}>Preview is optional. Projection is never applied; all BSON fields are copied losslessly.</span>}</div>
               </div>
             ) : <Empty message="Add one or more source collections. You can switch databases and keep adding collections." />}
           </section>
@@ -359,6 +365,7 @@ export function DataTransferView() {
 }
 
 function FileDatasetEditor({ draft, busy, onChange, onPreview }: { draft: FileDatasetDraft; busy: boolean; onChange: (patch: Partial<FileDatasetDraft>) => void; onPreview: () => void }) {
+  const jsonColumns = new Set(draft.mappings.filter((m) => m.type === 'json-ejson').map((m) => m.sourceColumn));
   return <div style={{ display: 'grid', gap: 14 }}>
     <div style={styles.twoColumns}>
       <Field label="Target database"><input style={styles.input} value={draft.targetDatabase} onChange={(event) => onChange({ targetDatabase: event.target.value })} /></Field>
@@ -376,7 +383,10 @@ function FileDatasetEditor({ draft, busy, onChange, onPreview }: { draft: FileDa
         <div style={styles.mappingHeader}><span>Use</span><span>Source</span><span>Target field</span><span>BSON type</span><span>Literal</span></div>
         {draft.mappings.map((mapping, index) => <div key={mapping.sourceColumn} style={styles.mappingRow}><input type="checkbox" checked={mapping.included} onChange={(event) => onChange({ mappings: updateAt(draft.mappings, index, { included: event.target.checked }) })} /><code>{mapping.sourceColumn}</code><input style={styles.input} value={mapping.targetField} onChange={(event) => onChange({ mappings: updateAt(draft.mappings, index, { targetField: event.target.value }) })} /><select style={styles.input} value={mapping.type} onChange={(event) => onChange({ mappings: updateAt(draft.mappings, index, { type: event.target.value as FileColumnMapping['type'] }) })}>{['string','boolean','int32','long','double','decimal128','date','objectId','json-ejson'].map((type) => <option key={type}>{type}</option>)}</select><input type="checkbox" checked={Boolean(mapping.literalFieldName)} title="Keep dots as literal field-name characters" onChange={(event) => onChange({ mappings: updateAt(draft.mappings, index, { literalFieldName: event.target.checked }) })} /></div>)}
       </div>
-      <div style={styles.previewTable}><table><thead><tr>{draft.preview.headers.map((header) => <th key={header}>{header}</th>)}</tr></thead><tbody>{draft.preview.rows.slice(0, 8).map((row, index) => <tr key={index}>{draft.preview!.headers.map((header) => <td key={header}>{String(row[header] ?? '')}</td>)}</tr>)}</tbody></table></div>
+      <div style={styles.previewTable}><table><thead><tr>{draft.preview.headers.map((header) => <th key={header}>{header}</th>)}</tr></thead><tbody>{draft.preview.rows.slice(0, 8).map((row, index) => <tr key={index}>{draft.preview!.headers.map((header) => {
+        const text = String(row[header] ?? '');
+        return <td key={header}>{jsonColumns.has(header) ? <EjsonText ejson={text} pretty={false} /> : text}</td>;
+      })}</tr>)}</tbody></table></div>
     </>}
   </div>;
 }

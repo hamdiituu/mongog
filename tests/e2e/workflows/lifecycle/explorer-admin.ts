@@ -142,7 +142,7 @@ export async function runExplorerAndAdministration(
   }
   await changeStreamTab.click();
   await expect(page.getByRole('status', { name: 'Change stream live' })).toBeVisible();
-  await expect(page.getByText(/changed-while-hidden/)).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText(/changed-while-hidden/).first()).toBeVisible({ timeout: 15_000 });
   await page.getByRole('button', { name: 'Stop stream' }).click();
   await expect(page.getByRole('status', { name: 'Change stream stopped' })).toBeVisible();
 
@@ -172,7 +172,7 @@ export async function runExplorerAndAdministration(
 
   await page.getByTitle(`Open ${databaseName}.inventory`).click();
   await expect(page.getByRole('button', { name: 'Documents', exact: true })).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByText('"alpha"', { exact: true })).toBeVisible();
+  await expect(page.getByTestId('collection-documents-table').getByText('"alpha"', { exact: true })).toBeVisible();
   await expect(page.getByLabel('Collection filter')).toBeVisible();
   await expect(page.getByLabel('Collection sort')).toBeVisible();
   await expect(page.getByLabel('Collection projection')).toBeVisible();
