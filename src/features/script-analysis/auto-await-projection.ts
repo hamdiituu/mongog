@@ -28,8 +28,9 @@ export function isPromiseContinuation(node: ts.Expression): boolean {
  * overloads, generic arguments and contextual typing without exposing runtime
  * temporaries to the editor. Insertions leave every original character mapped.
  */
-export function buildAutoAwaitProjection(source: string): AutoAwaitProjection {
-  const { sourceFile, diagnostics } = parseScript(source);
+export function buildAutoAwaitProjection(script: string): AutoAwaitProjection {
+  const { sourceFile, diagnostics } = parseScript(script);
+  const source = sourceFile.text;
   let name = '__mongogAwait';
   while (source.includes(name)) name += '_';
   const insertions = new Map<number, string[]>();

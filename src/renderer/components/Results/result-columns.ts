@@ -73,3 +73,44 @@ export function fitColumn(
   }
   return Math.min(720, Math.ceil(width));
 }
+
+/** An array opened as its own table: of one document, or of every document on the page. */
+export interface OpenedArray {
+  path: string[];
+  rowKey?: string;
+}
+
+export const PARENT_ID_COLUMN = 'document _id';
+export const ELEMENT_COLUMN = 'value';
+
+export function hasArray(rows: DocumentRow[], path: string[]): boolean {
+  return rows.some((row) => Array.isArray(tableField(row.value, path).value));
+}
+
+/** One row for each element. Elements that are not objects get a single value column. */
+export function arrayRows(rows: DocumentRow[], { path, rowKey }: OpenedArray): DocumentRow[] {
+  const result: DocumentRow[] = [];
+  for (const row of rows) {
+    if (rowKey !== undefined && row.key !== rowKey) continue;
+    const { value } = tableField(row.value, path);
+    if (!Array.isArray(value)) continue;
+    value.forEach((element: unknown, index) => {
+      result.push({
+        key: `${row.key}:${index}`,
+        absoluteIndex: rowKey === undefined ? result.length : index,
+        envelope: { ejson: '', byteSize: 0, truncated: false },
+        value: {
+          ...(rowKey === undefined ? { [PARENT_ID_COLUMN]: row.value?._id } : {}),
+          ...(isEmbedded(element) ? element : { [ELEMENT_COLUMN]: element }),
+        },
+      });
+    });
+  }
+  return result;
+}
+
+export function arrayColumns(rows: DocumentRow[]): string[] {
+  const names = new Set<string>();
+  for (const row of rows) for (const name of Object.keys(row.value ?? {})) names.add(name);
+  return [...names];
+}

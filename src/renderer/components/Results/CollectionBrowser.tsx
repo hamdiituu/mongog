@@ -72,6 +72,9 @@ import {
   type DocumentRow,
   type EditorMode,
 } from './document-rows.js';
+import { CellEditor } from './CellEditor.js';
+import { duplicateSource } from './cell-edit.js';
+import { useCellEditing } from './useCellEditing.js';
 import { useColumnFilters } from './useColumnFilters.js';
 import { useDocumentPanelResize } from './useDocumentPanelResize.js';
 import { useDocumentsPage } from './useDocumentsPage.js';
@@ -147,6 +150,7 @@ export function CollectionBrowser({ tab }: { tab: WorkspaceTab }) {
     loading,
     loadPage,
     reloadCurrentPage,
+    refreshRow,
     fetchPage,
     restartWithPageSize,
     cancelFetch,
@@ -467,7 +471,7 @@ export function CollectionBrowser({ tab }: { tab: WorkspaceTab }) {
     return completeRows;
   };
 
-  const openBulkEditor = async () => {
+  const openBulkEditor = async (fieldPath?: string) => {
     if (selectedRows.length === 0 || readOnly || projectionActive || !isConnected || busy) return;
     setEditorBusy(true);
     setError(null);
@@ -482,7 +486,7 @@ export function CollectionBrowser({ tab }: { tab: WorkspaceTab }) {
       setBulkEditor({
         originals: completeRows,
         mode: 'field',
-        fieldPath: columns.find((column) => column !== '_id') ?? '',
+        fieldPath: fieldPath ?? columns.find((column) => column !== '_id') ?? '',
         fieldOperation: 'set',
         fieldValueText: 'null',
         fullDocumentsText: renderBson(editableDocuments, displayMode, true, 'editable'),
@@ -626,13 +630,13 @@ export function CollectionBrowser({ tab }: { tab: WorkspaceTab }) {
     }
   };
 
-  const openNewDocument = () => {
+  const openNewDocument = (source = '{\n  \n}') => {
     setSelected(null);
     setSelectedRowKeys(new Set());
     setBulkEditor(null);
     setBulkFailure(null);
     setEditorMode('new');
-    setEditorText('{\n  \n}');
+    setEditorText(source);
     setEditorValidationError(null);
     setError(null);
     setNotice(null);
@@ -711,6 +715,24 @@ export function CollectionBrowser({ tab }: { tab: WorkspaceTab }) {
   };
 
 
+  const { editing, edit, closeEdit, write } = useCellEditing({
+    namespace: { connectionId, database, collection },
+    blocked: readOnly ? 'This connection is read-only.'
+      : !isConnected ? 'Connect to change documents.'
+        : projectionActive ? 'Clear the projection to change documents. It hides fields that must be checked first.'
+          : bulkEditor || editorMode !== 'view' ? 'Save or cancel the open editor first.'
+            : busy ? 'Wait for the current operation to finish.' : null,
+    fetchFull: (envelope) => fetchFullEnvelope(
+      envelope,
+      'The complete document is too large and is no longer retained. Refresh to try again.',
+    ),
+    refreshRow,
+    onWritten: (row) => setSelected((current) => current?.key === row.key ? row : current),
+    onDuplicate: (document) => openNewDocument(duplicateSource(document, displayMode)),
+    selectedCount: selectedRows.length,
+    onEditSelected: (path) => void openBulkEditor(path.join('.')),
+  });
+
   const patchBulkEditor = (partial: Partial<BulkEditorState>) => {
     setBulkEditor((current) => {
       if (!current) return current;
@@ -786,7 +808,7 @@ export function CollectionBrowser({ tab }: { tab: WorkspaceTab }) {
             </button>
           </>
         ) : (
-          <ToolbarButton onClick={openNewDocument} disabled={readOnly || busy || !!bulkEditor}>New document</ToolbarButton>
+          <ToolbarButton onClick={() => openNewDocument()} disabled={readOnly || busy || !!bulkEditor}>New document</ToolbarButton>
         )}
         {!isConnected && connectionId && (
           <ToolbarButton secondary onClick={() => void connect(connectionId)} disabled={busy}>Connect</ToolbarButton>
@@ -1001,7 +1023,11 @@ export function CollectionBrowser({ tab }: { tab: WorkspaceTab }) {
             )}
             view={view}
             onView={setView}
+            editing={editing}
           />
+        )}
+        {edit && (
+          <CellEditor edit={edit} onSave={(change) => write(edit.row, change)} onClose={closeEdit} />
         )}
         {fetchState && (
           <LoadingOverlay

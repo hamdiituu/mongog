@@ -29,6 +29,7 @@ import {
   formatQueryResultOutput,
   renderQueryEnvelope,
 } from '../../query-output.js';
+import { explainSummary } from '../../explain-summary.js';
 import { useToastStore } from '../../stores/toasts.js';
 import { createDocumentRow, isDocumentValue, type DocumentRow } from './document-rows.js';
 import { DocumentsTable } from './DocumentsTable.js';
@@ -106,6 +107,7 @@ export function ResultsPanel({ tabId }: { tabId: string }) {
     execution.statementErrors.length > 0 ||
     execution.consoleEntries.length > 0 ||
     execution.skippedStatements.length > 0 ||
+    execution.pinnedResults.length > 0 ||
     execution.error !== null;
   const executionBusy = execution.status === 'starting' ||
     execution.status === 'running' || execution.status === 'cancelling';
@@ -186,6 +188,18 @@ export function ResultsPanel({ tabId }: { tabId: string }) {
             Statement {item.index + 1} skipped ({item.reason})
           </div>
         ))}
+        {execution.pinnedResults.map((item) => (
+          <ResultCard
+            key={item.pinned!.id}
+            tabId={tabId}
+            connectionId={execution.connectionId}
+            database={item.pinned!.database}
+            item={item}
+            displayMode={displayMode}
+            tableColumnOrder={tableColumnOrder}
+            earlier
+          />
+        ))}
         {executionBusy && (
           <LoadingOverlay
             label={executionLoadingLabel}
@@ -211,6 +225,7 @@ function ResultCard({
   item,
   displayMode,
   tableColumnOrder,
+  earlier = false,
 }: {
   tabId: string;
   connectionId: string | null;
@@ -218,7 +233,10 @@ function ResultCard({
   item: StatementResultState;
   displayMode: BsonDisplayMode;
   tableColumnOrder: TableColumnOrder;
+  /** A pinned result of a run before the current one. */
+  earlier?: boolean;
 }) {
+  const { togglePinnedResult, removePinnedResult } = useWorkspaceStore.getState();
   const [collapsed, setCollapsed] = useState(false);
   return (
     <div style={s.card}>
@@ -236,15 +254,40 @@ function ResultCard({
         }}
       >
         <Chevron open={!collapsed} />
-        <span>Statement {item.index + 1}</span>
+        {earlier ? (
+          <>
+            <span style={{ whiteSpace: 'nowrap' }}>Pinned {new Date(item.pinned!.at).toLocaleTimeString()}</span>
+            <code
+              title={item.pinned!.source}
+              style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }}
+            >
+              {item.pinned!.source.replace(/\s+/g, ' ')}
+            </code>
+          </>
+        ) : <span>Statement {item.index + 1}</span>}
         <span style={s.badge}>{item.result.kind}</span>
         <span style={{ marginLeft: 'auto' }}>{item.durationMs.toFixed(1)} ms</span>
-        <ExportResultAction
+        <button
+          type="button"
+          className="btn"
+          aria-pressed={Boolean(item.pinned)}
+          title={item.pinned ? 'Drop this result on the next run' : 'Keep this result when the script runs again'}
+          onClick={(event) => {
+            event.stopPropagation();
+            if (earlier) removePinnedResult(tabId, item.pinned!.id);
+            else togglePinnedResult(tabId, item.index, database);
+          }}
+          onKeyDown={(event) => event.stopPropagation()}
+        >
+          {item.pinned ? 'Unpin' : 'Pin'}
+        </button>
+        {/* The export reads documents through the cursor, which an earlier run no longer has. */}
+        {!(earlier && item.result.kind === 'documents') && <ExportResultAction
           connectionId={connectionId}
           database={database}
           item={item}
           displayMode={displayMode}
-        />
+        />}
         <CopyResultAction item={item} displayMode={displayMode} />
       </div>
       {!collapsed && <div style={s.cardBody}>
@@ -598,7 +641,7 @@ function DocumentsResult({
 function NonDocumentResult({ result, displayMode }: { result: QueryResult; displayMode: BsonDisplayMode }) {
   switch (result.kind) {
     case 'scalar':
-      return <pre style={s.code}>{renderQueryEnvelope(result.value, displayMode, true)}</pre>;
+      return <ScalarResult value={result.value} displayMode={displayMode} />;
     case 'command':
       return <pre style={s.code}>{renderQueryEnvelope(result.value, displayMode, true)}</pre>;
     case 'write':
@@ -624,6 +667,23 @@ function NonDocumentResult({ result, displayMode }: { result: QueryResult; displ
     case 'documents':
       return null;
   }
+}
+
+function ScalarResult({ value, displayMode }: { value: EjsonEnvelope; displayMode: BsonDisplayMode }) {
+  const summary = useMemo(() => {
+    if (value.truncated) return null;
+    try {
+      return explainSummary(parseEjson(value));
+    } catch {
+      return null;
+    }
+  }, [value]);
+  return (
+    <>
+      {summary && <p data-testid="explain-summary" style={{ margin: '0 0 7px', fontWeight: 600 }}>{summary}</p>}
+      <pre style={s.code}>{renderQueryEnvelope(value, displayMode, true)}</pre>
+    </>
+  );
 }
 
 function ErrorCard({ item }: { item: StatementErrorState }) {

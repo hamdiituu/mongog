@@ -4,11 +4,16 @@ import type { ColumnSortDirection } from '../../collection-column-sort.js';
 import { BsonTableCell } from '../Common/BsonTableCell.js';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { ContextMenu } from '../Common/ContextMenu.js';
-import { tableField, type ResultColumn } from './result-columns.js';
+import {
+  arrayColumns, arrayRows, ELEMENT_COLUMN, fieldPath, hasArray, PARENT_ID_COLUMN, tableField,
+  type OpenedArray, type ResultColumn,
+} from './result-columns.js';
 import { filteredFields, simplePath } from './document-query.js';
 import { useTableLayout } from './useTableLayout.js';
 import type { FetchDocument } from './table-clipboard.js';
-import { ColumnChooser, CopySelected, copyCell, tableMenuItems, type CellFilter, type TableMenu } from './TableActions.js';
+import {
+  ColumnChooser, CopySelected, copyCell, tableMenuItems, type CellEditing, type CellFilter, type TableMenu,
+} from './TableActions.js';
 import { PageInspector, type PageView } from './PageInspector.js';
 import { ColumnFilterInput } from './ColumnFilterInput.js';
 import {
@@ -21,6 +26,22 @@ import { columnSortLabel, type DocumentRow } from './document-rows.js';
 
 const COLUMN_DRAG_MIME = 'application/x-mongog-collection-column';
 const ROW_NUMBER_WIDTH = 70;
+// Opening a document shows a panel that can cover the clicked cell, so the
+// first click of a double-click must not open it.
+const OPEN_DELAY_MS = 250;
+
+const ARROWS: Record<string, [row: number, column: number]> = {
+  ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1],
+};
+
+function focusNeighbour(cell: HTMLTableCellElement, [rows, columns]: [number, number]) {
+  const row = cell.parentElement as HTMLTableRowElement;
+  const target = rows < 0 ? row.previousElementSibling : rows > 0 ? row.nextElementSibling : row;
+  const next = (target as HTMLTableRowElement | null)?.cells?.[cell.cellIndex + columns];
+  if (!next?.dataset.fieldPath) return;
+  next.focus({ preventScroll: true });
+  next.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+}
 
 function columnWidthOf(widths: Record<string, number>, column: string): number {
   return Object.hasOwn(widths, column) ? widths[column]! : (column === '_id' ? 220 : 180);
@@ -42,6 +63,8 @@ const DocumentTableRow = memo(function DocumentTableRow({
   selectionDisabled,
   onOpen,
   onToggle,
+  onEdit,
+  pinned,
 }: {
   row: DocumentRow;
   columns: ResultColumn[];
@@ -51,21 +74,26 @@ const DocumentTableRow = memo(function DocumentTableRow({
   open: boolean;
   selected: boolean;
   selectionDisabled: boolean;
-  onOpen: (row: DocumentRow) => void;
+  onOpen: (row: DocumentRow, clicks?: number) => void;
   onToggle: (row: DocumentRow) => void;
+  onEdit?: (row: DocumentRow, column: ResultColumn) => void;
+  /** Left offset of every pinned column. */
+  pinned: Map<string, number>;
 }) {
   return (
     <tr
       className="documents-row"
       aria-selected={selected}
+      aria-current={open || undefined}
       style={{
         ...s.row, height: 27,
         ...(open ? s.selectedRow : {}),
         ...(selected ? s.bulkSelectedRow : {}),
       }}
-      onClick={() => onOpen(row)}
+      onClick={(event) => onOpen(row, event.detail)}
     >
-      <td style={{ ...s.td, ...s.rowNumber, width: ROW_NUMBER_WIDTH }}>
+      <td className={pinned.size ? 'pinned-cell' : undefined}
+        style={{ ...s.td, ...s.rowNumber, width: ROW_NUMBER_WIDTH, ...(pinned.size ? { left: 0 } : {}) }}>
         <div style={s.selectionCell}>
           <input
             type="checkbox"
@@ -83,8 +111,11 @@ const DocumentTableRow = memo(function DocumentTableRow({
           {row.envelope.truncated ? 'Truncated preview · open to load full document' : 'Document unavailable'}
         </td>
       ) : columns.map((column) => (
-        <td key={column.label} style={{ ...s.td, userSelect: 'text' }} tabIndex={-1}
+        <td key={column.label} tabIndex={-1}
+          className={pinned.has(column.label) ? 'documents-cell pinned-cell' : 'documents-cell'}
+          style={{ ...s.td, userSelect: 'text', left: pinned.get(column.label) }}
           data-field-path={column.label}
+          onDoubleClick={onEdit && (() => onEdit(row, column))}
           onContextMenu={(event) => {
             event.preventDefault();
             event.currentTarget.focus({ preventScroll: true });
@@ -94,6 +125,14 @@ const DocumentTableRow = memo(function DocumentTableRow({
             if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'c' && !window.getSelection()?.toString()) {
               event.preventDefault();
               onCopy(row, column);
+            } else if (event.metaKey || event.ctrlKey || event.altKey) {
+              return;
+            } else if (ARROWS[event.key]) {
+              event.preventDefault();
+              focusNeighbour(event.currentTarget, ARROWS[event.key]!);
+            } else if (onEdit && (event.key === 'Enter' || event.key === 'F2')) {
+              event.preventDefault();
+              onEdit(row, column);
             }
           }}>
           <BsonTableCell field={tableField(row.value, column.path)} mode={displayMode} />
@@ -106,7 +145,8 @@ const DocumentTableRow = memo(function DocumentTableRow({
 /** One page of documents with sortable, filterable, resizable and reorderable columns. */
 export function DocumentsTable({
   browser, columns: names, rows, loading, displayMode, openRowKey, selectedRowKeys,
-  selectionDisabled, onOpenRow, onToggleRow, onToggleAllRows, fetchFull, view, onView,
+  selectionDisabled, onOpenRow, onToggleRow, onToggleAllRows, fetchFull, view, onView, editing,
+  fill = !!browser, copyPath = fieldPath, breadcrumb,
 }: {
   browser?: {
     connectionId: string;
@@ -137,7 +177,13 @@ export function DocumentsTable({
   fetchFull: FetchDocument;
   view: PageView;
   onView: (view: PageView) => void;
+  editing?: CellEditing;
+  /** Use the whole height. Query results sit in cards with a fixed height. */
+  fill?: boolean;
+  copyPath?: (path: string[]) => string;
+  breadcrumb?: React.ReactNode;
 }) {
+  const [array, setArray] = useState<OpenedArray | null>(null);
   const layout = useTableLayout(names, rows, displayMode, browser?.onMoveColumn, browser?.onReset);
   const { widths: columnWidths, setWidths: setColumnWidths, visible: columns } = layout;
   const [menu, setMenu] = useState<TableMenu | null>(null);
@@ -156,14 +202,37 @@ export function DocumentsTable({
   );
   const [draggedColumn, setDraggedColumn] = useState<string | null>(null);
   const widthOf = (column: string) => columnWidthOf(columnWidths, column);
+  const pinned = useMemo(() => {
+    const offsets = new Map<string, number>();
+    let left = ROW_NUMBER_WIDTH;
+    for (const { label } of columns) {
+      if (!layout.pinned.has(label)) break;
+      offsets.set(label, left);
+      left += columnWidthOf(columnWidths, label);
+    }
+    return offsets;
+  }, [columns, columnWidths, layout.pinned]);
   const allRowsSelected = rows.length > 0 && rows.every((row) => selectedRowKeys.has(row.key));
 
   // Rows and filter inputs are memoized; give them handlers whose identity never changes.
-  const handlers = useRef({ onOpenRow, onToggleRow, browser, fetchFull, displayMode });
+  const handlers = useRef({ onOpenRow, onToggleRow, browser, fetchFull, displayMode, editing, openRowKey });
   useEffect(() => {
-    handlers.current = { onOpenRow, onToggleRow, browser, fetchFull, displayMode };
+    handlers.current = { onOpenRow, onToggleRow, browser, fetchFull, displayMode, editing, openRowKey };
   });
-  const openRow = useCallback((row: DocumentRow) => handlers.current.onOpenRow(row), []);
+  const opening = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(opening.current), []);
+  const openRow = useCallback((row: DocumentRow, clicks = 1) => {
+    const { editing: edits, openRowKey: open } = handlers.current;
+    if (!edits) return handlers.current.onOpenRow(row);
+    if (clicks > 1) return;
+    clearTimeout(opening.current);
+    if (open !== null) return handlers.current.onOpenRow(row);
+    opening.current = setTimeout(() => handlers.current.onOpenRow(row), OPEN_DELAY_MS);
+  }, []);
+  const editCell = useCallback((row: DocumentRow, column: ResultColumn) => {
+    clearTimeout(opening.current);
+    handlers.current.editing?.start('value', row, column.path);
+  }, []);
   const toggleRow = useCallback((row: DocumentRow) => handlers.current.onToggleRow(row), []);
   const changeColumnFilter = useCallback(
     (column: string, value: string) => handlers.current.browser?.onColumnFilterChange(column, value),
@@ -192,8 +261,16 @@ export function DocumentsTable({
     window.addEventListener('pointerup', onUp, { once: true });
   };
 
+  if (array && (array.rowKey === undefined || rows.some((row) => row.key === array.rowKey))) {
+    return (
+      <ArrayTable array={array} rows={rows} displayMode={displayMode} fetchFull={fetchFull}
+        copyPath={copyPath} breadcrumb={breadcrumb} fill={fill} onClose={() => setArray(null)} />
+    );
+  }
+
   return (
     <>
+      {breadcrumb}
       <div style={{ ...s.toolbar, minHeight: 32, padding: '2px 8px', flexWrap: 'wrap' }}>
         {(['Table', 'Tree', 'JSON'] as const).map((name) => (
           <button key={name} aria-pressed={view === name}
@@ -207,12 +284,15 @@ export function DocumentsTable({
         ]} />}
       </div>
       {view !== 'Table' ? (
-        <PageInspector view={view} rows={rows} mode={displayMode} fetchFull={fetchFull} query={!browser} />
+        <PageInspector view={view} rows={rows} mode={displayMode} fetchFull={fetchFull} query={!fill} />
       ) : (
     <div ref={scroll} data-testid={browser ? undefined : 'query-documents-table-wrap'}
-      style={browser ? s.tableWrap : { ...s.tableWrap, maxHeight: 300, border: '1px solid var(--color-border)' }}>
+      style={fill ? s.tableWrap : { ...s.tableWrap, maxHeight: 300, border: '1px solid var(--color-border)' }}>
       {menu && <ContextMenu x={menu.x} y={menu.y} onClose={() => setMenu(null)}
-        items={tableMenuItems(menu, layout, displayMode, fetchFull, browser?.onCellFilter)} />}
+        items={tableMenuItems(menu, {
+          layout, mode: displayMode, fetchFull, filter: browser?.onCellFilter, editing, copyPath,
+          openArray: hasArray(rows, menu.column.path) ? setArray : undefined,
+        })} />}
       <table
         data-testid={browser ? 'collection-documents-table' : 'query-documents-table'}
         style={{
@@ -228,7 +308,7 @@ export function DocumentsTable({
         </colgroup>
         <thead>
           <tr>
-            <th style={s.th}>
+            <th style={pinned.size ? { ...s.th, left: 0, zIndex: 3 } : s.th}>
               <div style={s.columnTitle}>
                 <SelectionCheckbox
                   ariaLabel="Select all documents on this page"
@@ -254,7 +334,8 @@ export function DocumentsTable({
                 key={column}
                 className="collection-column-header"
                 data-dragging={draggedColumn === column ? 'true' : 'false'}
-                style={s.th}
+                style={pinned.has(column) ? { ...s.th, left: pinned.get(column), zIndex: 3 } : s.th}
+                data-pinned={pinned.has(column) || undefined}
                 aria-sort={indicator?.direction === 1
                   ? 'ascending'
                   : indicator?.direction === -1
@@ -366,6 +447,8 @@ export function DocumentsTable({
               selectionDisabled={selectionDisabled}
               onOpen={openRow}
               onToggle={toggleRow}
+              onEdit={editing && editCell}
+              pinned={pinned}
             />
           ))}
             {spacer(rows.length - first - shown.length)}
@@ -375,5 +458,66 @@ export function DocumentsTable({
     </div>
       )}
     </>
+  );
+}
+
+/** The elements of an array as rows. Nested arrays open the same way. */
+function ArrayTable({ array, rows, displayMode, fetchFull, copyPath, breadcrumb, fill, onClose }: {
+  array: OpenedArray;
+  rows: DocumentRow[];
+  displayMode: BsonDisplayMode;
+  fetchFull: FetchDocument;
+  copyPath: (path: string[]) => string;
+  breadcrumb?: React.ReactNode;
+  fill: boolean;
+  onClose: () => void;
+}) {
+  const elements = useMemo(() => arrayRows(rows, array), [rows, array]);
+  const names = useMemo(() => arrayColumns(elements), [elements]);
+  const [view, setView] = useState<PageView>('Table');
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const label = copyPath(array.path);
+  const parent = rows.find((row) => row.key === array.rowKey);
+  const toggle = (row: DocumentRow) => {
+    const next = new Set(selected);
+    if (!next.delete(row.key)) next.add(row.key);
+    setSelected(next);
+  };
+  return (
+    <DocumentsTable
+      columns={names}
+      rows={elements}
+      loading={false}
+      fill={fill}
+      displayMode={displayMode}
+      openRowKey={null}
+      selectedRowKeys={selected}
+      selectionDisabled={false}
+      onOpenRow={() => undefined}
+      onToggleRow={toggle}
+      onToggleAllRows={() => setSelected(new Set(selected.size === elements.length ? [] : elements.map(({ key }) => key)))}
+      fetchFull={fetchFull}
+      view={view}
+      onView={setView}
+      copyPath={(path) => {
+        if (path[0] === PARENT_ID_COLUMN) return '_id';
+        const element = path[0] === ELEMENT_COLUMN && !elements.some((row) => Object.keys(row.value!).some(
+          (name) => name !== ELEMENT_COLUMN && name !== PARENT_ID_COLUMN,
+        ));
+        return element ? label : `${label}.${fieldPath(path)}`;
+      }}
+      breadcrumb={(
+        <>
+          {breadcrumb}
+          <div role="navigation" aria-label="Opened array" style={{ ...s.toolbar, minHeight: 30, padding: '2px 8px' }}>
+            <button type="button" className="btn btn-quiet" onClick={onClose}>← Back</button>
+            <span style={{ fontFamily: 'var(--font-mono)' }}>{label}</span>
+            <span style={{ color: 'var(--color-text-muted)' }}>
+              {parent ? `of row ${parent.absoluteIndex + 1}` : 'of every document on this page'} · {elements.length} {elements.length === 1 ? 'element' : 'elements'}
+            </span>
+          </div>
+        </>
+      )}
+    />
   );
 }

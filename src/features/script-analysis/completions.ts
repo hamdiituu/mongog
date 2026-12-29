@@ -101,7 +101,8 @@ const AGGREGATION_STAGES = [
 
 const SHELL_DB_MEMBERS = new Set([
   'getCollection', 'getSiblingDB', 'getName', 'getCollectionNames', 'getCollectionInfos',
-  'runCommand', 'adminCommand', 'then', 'client', 'scope', 's',
+  'runCommand', 'adminCommand', 'version', 'hello', 'hostInfo', 'serverStatus', 'currentOp', 'killOp',
+  'getUsers', 'getRoles', 'createView', 'then', 'client', 'scope', 's',
 ]);
 
 function collectionMember(name: string, dbMembers?: string[]): string {

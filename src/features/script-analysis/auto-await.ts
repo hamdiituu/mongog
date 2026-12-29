@@ -342,7 +342,7 @@ export function lowerAutoAwait(source: string, parsed: ParsedScript): AutoAwaitP
       return f.updateSourceFile(file, [statement(f.createCallExpression(f.createParenthesizedExpression(wrapper), undefined, []))]);
     };
   };
-  const output = ts.transpileModule(source, {
+  const output = ts.transpileModule(parsed.sourceFile.text, {
     compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.None, esModuleInterop: true },
     transformers: { before: [transformer] },
   });
