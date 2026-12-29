@@ -81,6 +81,18 @@ impl Ipc {
                     self.audited(payload, context.detail(criteria(payload)), find, count).await
                 }
                 "collection:count" => self.count(payload).await,
+                "collection:paste" => {
+                    let sources = texts(&payload.0["documentsEjson"]);
+                    let policy = payload.text("onDuplicateId");
+                    let context = documents("documents.paste", "write", "Paste documents")
+                        .detail(json!({ "requestedCount": sources.len(), "onDuplicateId": policy }));
+                    let paste = async {
+                        let runtime = self.writable(id)?;
+                        runtime.work(collection::paste(&runtime.server, &namespace, &sources, policy)).await
+                    };
+                    let outcome = |result: &Value| bulk_outcome(result, "insertedCount", "paste");
+                    self.audited(payload, context, paste, outcome).await
+                }
                 "collection:insert" => {
                     let insert = async {
                         let (runtime, document) = (self.writable(id)?, payload.text("documentEjson"));

@@ -30,6 +30,7 @@ import {
   connListCollectionsSchema,
   connCollectionFindSchema,
   connCollectionCountSchema,
+  connCollectionPasteSchema,
   connCollectionInsertSchema,
   connCollectionReplaceSchema,
   connCollectionBulkUpdateSchema,
@@ -99,6 +100,7 @@ import {
   normalizeSidebarWidth,
 } from '../../shared/domain/workspace.js';
 import type {
+  CollectionPasteResult,
   CollectionBulkDeleteResult,
   CollectionBulkUpdateResult,
   CollectionDocumentsPage,
@@ -597,6 +599,28 @@ export function registerIpcHandlers(ctx: HandlerContext, validateSender: SenderV
         { timeoutMS: queryRequestTimeoutMS(timeoutMS) },
       );
     }, (result) => ({ resultCount: result.count }));
+  }, validateSender);
+
+  registerChannel(IpcChannels.connCollectionPaste, connCollectionPasteSchema, async (payload) => {
+    return ctx.audit.run(auditContext(payload.connectionId, {
+      database: payload.database, collection: payload.collection,
+      category: 'documents', action: 'documents.paste', origin: 'user', operationClass: 'write',
+      summary: 'Paste documents',
+      detail: { requestedCount: payload.documentsEjson.length, onDuplicateId: payload.onDuplicateId },
+    }), async () => {
+      requireWritableConnection(payload.connectionId);
+      ctx.databaseRenames.assertConnectionAvailable(payload.connectionId);
+      const client = supervisor.get(payload.connectionId);
+      if (!client) throw appError('UtilityProcessCrash', 'Query runtime is not running.');
+      return client.request<CollectionPasteResult>('collection-paste', payload, { timeoutMS: 0 });
+    }, (result) => ({
+      affectedCount: result.insertedCount,
+      ...(result.failedCount > 0 ? {
+        status: 'error' as const,
+        errorCategory: 'BulkPartialFailure',
+        errorMessage: `${result.failedCount} of ${result.requestedCount} bulk paste items failed.`,
+      } : {}),
+    }));
   }, validateSender);
 
   registerChannel(IpcChannels.connCollectionInsert, connCollectionInsertSchema, async (payload) => {

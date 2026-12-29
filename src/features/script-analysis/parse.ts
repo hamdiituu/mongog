@@ -7,6 +7,7 @@
  */
 import ts from 'typescript';
 import type { SourceRange } from '../../shared/errors/index.js';
+import { rewriteShellCommands } from './shell-commands.js';
 
 export type ScriptLanguage = 'javascript' | 'typescript';
 
@@ -34,18 +35,21 @@ export interface ParseDiagnostic {
 export interface ParsedScript {
   statements: TopLevelStatement[];
   diagnostics: ParseDiagnostic[];
-  /** Internal: kept for context detection; not serialized over IPC. */
+  /** Its text has shell commands replaced by code of the same length. Internal: kept for context detection; not serialized over IPC. */
   sourceFile: ts.SourceFile;
 }
 
 export function parseScript(source: string, language: ScriptLanguage = 'typescript'): ParsedScript {
-  const sourceFile = ts.createSourceFile(
+  const parse = (text: string) => ts.createSourceFile(
     language === 'typescript' ? 'script.ts' : 'script.js',
-    source,
+    text,
     ts.ScriptTarget.ESNext,
     /* setParentNodes */ true,
     language === 'typescript' ? ts.ScriptKind.TS : ts.ScriptKind.JS,
   );
+  let sourceFile = parse(source);
+  const rewritten = rewriteShellCommands(source, sourceFile);
+  if (rewritten !== source) sourceFile = parse(rewritten);
 
   const statements: TopLevelStatement[] = sourceFile.statements.map((stmt, index) => {
     const start = stmt.getStart(sourceFile);

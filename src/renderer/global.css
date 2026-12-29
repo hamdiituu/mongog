@@ -170,7 +170,14 @@ input[type='radio'] { accent-color: var(--color-accent); }
 .row-button:disabled { cursor: default; opacity: 0.6; }
 .row-button:not(:disabled):hover { background: var(--color-panel-raised); filter: none; }
 
-.documents-row:hover > td { background: color-mix(in srgb, var(--color-text) 5%, transparent); }
+.documents-cell:focus { outline: 1px solid var(--color-focus); outline-offset: -1px; }
+
+/* A pinned cell covers the cells that scroll under it, so it needs a solid background. */
+.pinned-cell { position: sticky; z-index: 1; background: var(--color-app); }
+.documents-row[aria-current='true'] > .pinned-cell { background: var(--color-selected); }
+.documents-row:hover > td.pinned-cell { background: color-mix(in srgb, var(--color-text) 5%, var(--color-app)); }
+
+.documents-row:hover > td:not(.pinned-cell) { background: color-mix(in srgb, var(--color-text) 5%, transparent); }
 
 .explorer-tree-item:hover { background: var(--color-panel-raised); }
 
@@ -626,3 +633,49 @@ input[type='radio'] { accent-color: var(--color-accent); }
   .loading-overlay-spinner { animation: none; }
   *, *::before, *::after { transition-duration: 0s !important; }
 }
+
+.query-history {
+  position: fixed;
+  z-index: 10000;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  box-sizing: border-box;
+  width: 440px;
+  max-height: min(420px, calc(100vh - 120px));
+  padding: 8px;
+  color: var(--color-text);
+  background: var(--color-panel-raised);
+  border: 1px solid var(--color-border-strong);
+  border-radius: 5px;
+  box-shadow: var(--shadow-overlay);
+  font: 12px system-ui;
+}
+
+.query-history input {
+  padding: 5px 7px;
+  color: var(--color-text);
+  background: var(--color-input);
+  border: 1px solid var(--color-border-strong);
+  border-radius: 4px;
+}
+
+.query-history p { margin: 6px; color: var(--color-text-muted); }
+.query-history ul { margin: 0; padding: 0; overflow-y: auto; list-style: none; }
+
+.query-history li button {
+  display: grid;
+  gap: 3px;
+  width: 100%;
+  padding: 6px;
+  color: inherit;
+  text-align: left;
+  background: none;
+  border: 0;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.query-history li button:hover, .query-history li button:focus-visible { background: var(--color-selected); }
+.query-history code { overflow: hidden; max-height: 4.2em; white-space: pre-wrap; overflow-wrap: anywhere; font: 12px/1.4 var(--font-mono); }
+.query-history small { color: var(--color-text-muted); }

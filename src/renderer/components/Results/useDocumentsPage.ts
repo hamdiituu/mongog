@@ -3,6 +3,7 @@ import type {
   CollectionDocumentsPage,
   DocumentCriteriaText,
 } from '../../../shared/domain/index.js';
+import { renderBson } from '../../../shared/ejson/index.js';
 import { nextPageStep, previousPageStep } from './document-paging.js';
 import {
   EMPTY_FILTER,
@@ -232,6 +233,33 @@ export function useDocumentsPage({
     ...(preserveDocumentIds ? { preserveDocumentIds } : {}),
   });
 
+  /**
+   * Read one written document again and keep its row in place, also when it no
+   * longer matches the filter or the sort. Returns null after a page reload.
+   */
+  const refreshRow = async (row: DocumentRow): Promise<DocumentRow | null> => {
+    if (activeFetch.current) return null;
+    const page = await window.mongog.query.collectionFind({
+      connectionId,
+      database,
+      collection,
+      tabId: `${ownerId}:row`,
+      operationId: crypto.randomUUID(),
+      filterEjson: `{"_id":{"$eq":${renderBson(row.value!._id, 'canonical', false)}}}`,
+      pageSize: 1,
+    });
+    void window.mongog.query.cursorClose(connectionId, page.cursorId).catch(() => undefined);
+    const envelope = page.documents[0];
+    // A shortened value belongs to the page handle that read it.
+    if (!envelope || envelope.truncated) {
+      await reloadCurrentPage();
+      return null;
+    }
+    const next = { ...createDocumentRow(envelope, row.absoluteIndex), key: row.key };
+    setRows((current) => current.map((item) => item.key === row.key ? next : item));
+    return next;
+  };
+
   const fetchPage = async (direction: 'next' | 'previous') => {
     if (!cursorId) return;
     const step = direction === 'next'
@@ -299,6 +327,7 @@ export function useDocumentsPage({
     loading: fetchState !== null,
     loadPage,
     reloadCurrentPage,
+    refreshRow,
     fetchPage,
     restartWithPageSize,
     cancelFetch,

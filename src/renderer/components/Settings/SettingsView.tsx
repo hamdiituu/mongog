@@ -7,6 +7,7 @@ import type { ToolbarAction } from '../../../shared/domain/index.js';
 import { theme, type ThemePreference } from '../../theme.js';
 import { LATEST_RELEASE } from '../../release-notes.js';
 import { confirmAction } from '../../confirm-action.js';
+import { BsonSyntaxText } from '../Common/BsonSyntaxText.js';
 
 const options: Array<{
   id: ThemePreference;
@@ -361,7 +362,7 @@ export function SettingsView() {
                   }}
                 >
                   <pre aria-hidden="true" style={{ boxSizing: 'border-box', height: 78, margin: 0, padding: '12px 13px', overflow: 'hidden', borderBottom: `1px solid ${theme.colors.border}`, background: theme.colors.app, color: option.id === 'mongosh' ? theme.colors.warning : theme.colors.textMuted, fontFamily: 'var(--font-mono)', fontSize: 11, lineHeight: 1.55, whiteSpace: 'pre-wrap' }}>
-                    {option.example}
+                    <BsonSyntaxText text={option.example} />
                   </pre>
                   <span style={{ display: 'flex', alignItems: 'flex-start', gap: 9, padding: '11px 12px 13px' }}>
                     <span aria-hidden="true" style={{ marginTop: 2, width: 13, height: 13, borderRadius: '50%', border: `1px solid ${selected ? theme.colors.accentText : theme.colors.borderStrong}`, background: selected ? theme.colors.accent : 'transparent', boxShadow: selected ? `inset 0 0 0 3px ${theme.colors.input}` : 'none', flexShrink: 0 }} />

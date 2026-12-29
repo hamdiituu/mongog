@@ -21,15 +21,19 @@ const tokenColors: Record<BsonSyntaxTokenKind, string | undefined> = {
   delimiter: 'var(--color-syntax-delimiter)',
 };
 
-/** Lightweight syntax rendering for bounded table-cell previews. */
+// Bound scanning for long strings and DOM nodes for dense arrays.
+export const MAX_SYNTAX_LENGTH = 16_384;
+export const MAX_SYNTAX_TOKENS = 4_096;
+
 export const BsonSyntaxText = memo(function BsonSyntaxText({ text, title }: BsonSyntaxTextProps) {
-  const tokens = useMemo(() => tokenizeBsonSyntax(text), [text]);
+  const tokens = useMemo(() => {
+    if (text.length > MAX_SYNTAX_LENGTH) return null;
+    const result = tokenizeBsonSyntax(text);
+    return result.length <= MAX_SYNTAX_TOKENS ? result : null;
+  }, [text]);
+  if (!tokens) return <span title={title}>{text}</span>;
   return (
-    <span
-      data-bson-syntax="true"
-      title={title}
-      style={{ fontFamily: 'var(--font-mono)' }}
-    >
+    <span data-bson-syntax="true" title={title}>
       {tokens.map((token, index) => (
         <span
           key={`${index}:${token.kind}`}
@@ -41,4 +45,14 @@ export const BsonSyntaxText = memo(function BsonSyntaxText({ text, title }: Bson
       ))}
     </span>
   );
+});
+
+export const EjsonText = memo(function EjsonText({ ejson, pretty = true }: { ejson: string; pretty?: boolean }) {
+  if (!pretty && ejson.length > MAX_SYNTAX_LENGTH) return <>{ejson}</>;
+  try {
+    const value = JSON.parse(ejson);
+    return <BsonSyntaxText text={pretty ? JSON.stringify(value, null, 2) : ejson} />;
+  } catch {
+    return <>{ejson}</>;
+  }
 });

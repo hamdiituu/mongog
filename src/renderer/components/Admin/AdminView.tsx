@@ -15,6 +15,7 @@ import { useWorkspaceStore } from '../../stores/workspace.js';
 import { useSettingsStore } from '../../stores/settings.js';
 import { orderCatalogEntries } from '../../catalog-order.js';
 import { confirmAction } from '../../confirm-action.js';
+import { EjsonText } from '../Common/BsonSyntaxText.js';
 
 const sections: Array<{ id: AdminSection; label: string }> = [
   { id: 'properties', label: 'Properties' },
@@ -242,7 +243,7 @@ function PropertiesSection({ connectionId, database, collection, readOnly }: Col
     {properties && <>
       <details style={ui.card} open>
         <summary>Options (Extended JSON)</summary>
-        <pre style={{ ...ui.pre, marginTop: 8 }}>{JSON.stringify(JSON.parse(properties.optionsEjson), null, 2)}</pre>
+        <pre style={{ ...ui.pre, marginTop: 8 }}><EjsonText ejson={properties.optionsEjson} /></pre>
       </details>
       {(view || properties.type === 'collection') && <div style={ui.card}>
         {view && <label style={ui.label}>Source collection
@@ -357,7 +358,7 @@ function IndexesSection({ connectionId, database, collection, readOnly }: Collec
           <button style={ui.danger} disabled={busy || readOnly || index.name === '_id_'} onClick={() => void drop(index.name)}>Drop</button>
         </div>
       </div>
-      <pre style={{ ...ui.pre, marginTop: 8 }}>{prettyEnvelope(index.key)}</pre>
+      <pre style={{ ...ui.pre, marginTop: 8 }}><EjsonText ejson={index.key.ejson} /></pre>
       <div style={{ ...ui.muted, marginTop: 6 }}>
         {[index.unique && 'unique', index.sparse && 'sparse', index.hidden && 'hidden', index.expireAfterSeconds !== undefined && `TTL ${index.expireAfterSeconds}s`].filter(Boolean).join(' · ') || 'standard'}
       </div>
@@ -396,7 +397,7 @@ function ExplainSection({ connectionId, database, collection }: CollectionContex
       </div>
     </div>
     {error && <ErrorBox message={error} />}
-    {result && <div style={ui.card}><pre style={ui.pre}>{prettyEnvelope(result)}</pre></div>}
+    {result && <div style={ui.card}><pre style={ui.pre}><EjsonText ejson={result.ejson} /></pre></div>}
   </>;
 }
 
@@ -421,7 +422,7 @@ function SearchSection({ connectionId, database }: Omit<CollectionContextProps, 
     </div>
     {error && <ErrorBox message={error} />}
     {result && <div style={{ ...ui.muted, marginTop: 10 }}>Scanned {result.scannedDocuments} documents in {result.scannedCollections} collections · {result.matches.length} matches{result.truncated ? ' · result limit reached' : ''}</div>}
-    {result?.matches.map((match, index) => <div key={`${match.collection}-${index}`} style={ui.card}><strong style={{ fontSize: 12 }}>{match.collection}</strong><pre style={{ ...ui.pre, marginTop: 8 }}>{prettyEnvelope(match.document)}</pre></div>)}
+    {result?.matches.map((match, index) => <div key={`${match.collection}-${index}`} style={ui.card}><strong style={{ fontSize: 12 }}>{match.collection}</strong><pre style={{ ...ui.pre, marginTop: 8 }}><EjsonText ejson={match.document.ejson} /></pre></div>)}
   </>;
 }
 
@@ -492,7 +493,7 @@ function ChangesSection({ connectionId, database, collection, tabId }: Collectio
       </div>
     </div>
     {error && <ErrorBox message={error} />}
-    {events.map((event, index) => <div key={`${event.byteSize}-${index}`} style={ui.card}><pre style={ui.pre}>{prettyEnvelope(event)}</pre></div>)}
+    {events.map((event, index) => <div key={`${event.byteSize}-${index}`} style={ui.card}><pre style={ui.pre}><EjsonText ejson={event.ejson} /></pre></div>)}
   </>;
 }
 
@@ -548,7 +549,7 @@ function GridFsSection({ connectionId, database, readOnly }: Omit<CollectionCont
         <div><strong>{file.filename}</strong><div style={ui.muted}>{formatBytes(file.length)} · {new Date(file.uploadDate).toLocaleString()}</div></div>
         <div style={ui.row}><button style={ui.secondary} onClick={() => void download(file)}>Download…</button><button style={ui.danger} disabled={readOnly} onClick={() => void remove(file)}>Delete</button></div>
       </div>
-      {file.metadata && <pre style={{ ...ui.pre, marginTop: 8 }}>{prettyEnvelope(file.metadata)}</pre>}
+      {file.metadata && <pre style={{ ...ui.pre, marginTop: 8 }}><EjsonText ejson={file.metadata.ejson} /></pre>}
     </div>)}
   </>;
 }
@@ -559,11 +560,6 @@ function SectionTitle({ title, detail }: { title: string; detail: string }) {
 
 function ErrorBox({ message }: { message: string }) {
   return <div style={{ ...ui.card, borderColor: 'var(--color-danger-button)', color: 'var(--color-danger)' }}>{message}</div>;
-}
-
-function prettyEnvelope(envelope: EjsonEnvelope): string {
-  try { return JSON.stringify(JSON.parse(envelope.ejson), null, 2); }
-  catch { return envelope.ejson; }
 }
 
 function errorMessage(error: unknown): string {

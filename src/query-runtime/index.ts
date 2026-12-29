@@ -15,7 +15,7 @@
  *   -> { id, type: 'list-databases' }
  *   -> { id, type: 'list-collections', database }
  *   -> { id, type: 'collection-find', ... }
- *   -> { id, type: 'collection-insert' | 'collection-replace' | 'collection-bulk-update' |
+ *   -> { id, type: 'collection-paste' | 'collection-insert' | 'collection-replace' | 'collection-bulk-update' |
  *        'collection-bulk-delete' | 'collection-delete', ... }
  *   -> { id, type: 'shutdown' }
  *  <- { id, ok: true, value? } | { id, ok: false, error: AppError }
@@ -26,6 +26,7 @@ import { MongoClient, type MongoClientOptions } from 'mongodb';
 import { ExecutionEngine } from './engine/execute.js';
 import { CursorRegistry } from './registry/cursors.js';
 import { FetchOperationRegistry } from './registry/fetch-operations.js';
+import { pasteCollectionDocuments } from './collection/paste.js';
 import { sampleSchema } from './metadata/sample.js';
 import {
   bulkDeleteCollectionDocuments,
@@ -326,6 +327,16 @@ async function handle(req: RuntimeRequest): Promise<void> {
         collection: req.collection as string,
         filterEjson: req.filterEjson as string,
         ...(req.timeoutMS !== undefined ? { timeoutMS: req.timeoutMS as number } : {}),
+      }));
+      return;
+    }
+    case 'collection-paste': {
+      assertNoDataTransferLock();
+      reply(req.id, await pasteCollectionDocuments(requireClient(), {
+        database: req.database as string,
+        collection: req.collection as string,
+        documentsEjson: req.documentsEjson as string[],
+        onDuplicateId: req.onDuplicateId as 'skip' | 'newId',
       }));
       return;
     }

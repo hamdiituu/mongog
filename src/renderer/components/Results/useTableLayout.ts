@@ -13,7 +13,11 @@ export function useTableLayout(
   const [expanded, setExpanded] = useState(new Set<string>());
   const [order, setOrder] = useState<string[]>([]);
   const all = useMemo(() => resultColumns(names, rows, expanded, order), [names, rows, expanded, order]);
-  const visible = useMemo(() => all.filter(({ label }) => !hidden.has(label)), [all, hidden]);
+  const [pinned, setPinned] = useState(new Set<string>());
+  const visible = useMemo(() => {
+    const shown = all.filter(({ label }) => !hidden.has(label));
+    return [...shown.filter(({ label }) => pinned.has(label)), ...shown.filter(({ label }) => !pinned.has(label))];
+  }, [all, hidden, pinned]);
   const move = (source: string, target: string) => {
     if (onMove && !expanded.size) {
       const name = (label: string) => all.find((column) => column.label === label)?.path[0];
@@ -28,6 +32,11 @@ export function useTableLayout(
     const next = new Set(hidden);
     if (!next.delete(label)) next.add(label);
     setHidden(next);
+  };
+  const pin = (label: string) => {
+    const next = new Set(pinned);
+    if (!next.delete(label)) next.add(label);
+    setPinned(next);
   };
   const expand = (label: string, open: boolean) => {
     const next = new Set(expanded);
@@ -48,12 +57,13 @@ export function useTableLayout(
   const reset = () => {
     setWidths({});
     setHidden(new Set());
+    setPinned(new Set());
     setExpanded(new Set());
     setOrder([]);
     onReset?.();
   };
   return {
-    all, visible, widths, setWidths, hidden, expanded, move, expand, toggle, fit, reset,
+    all, visible, widths, setWidths, hidden, pinned, expanded, move, pin, expand, toggle, fit, reset,
     showAll: () => setHidden(new Set()),
   };
 }

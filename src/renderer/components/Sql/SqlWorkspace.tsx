@@ -17,6 +17,7 @@ import { ResultsPanel } from '../Results/ResultsPanel.js';
 import { cancelQueryExecution } from '../../query-cancellation.js';
 import { SavedActions } from '../Saved/SavedActions.js';
 import { confirmAction } from '../../confirm-action.js';
+import { BsonSyntaxText } from '../Common/BsonSyntaxText.js';
 
 const s: Record<string, React.CSSProperties> = {
   container: {
@@ -551,7 +552,7 @@ export function SqlWorkspace({
           )}
         </div>
         {previewOpen && translation.status === 'ok' && (
-          <pre style={s.previewBody}>{translation.value.mongosh}</pre>
+          <pre style={s.previewBody}><BsonSyntaxText text={translation.value.mongosh} /></pre>
         )}
         {previewOpen && translation.status === 'pending' && (
           <div style={s.warning} role="status">Translating SQL…</div>

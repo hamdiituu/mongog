@@ -70,22 +70,22 @@ export async function runDocumentsAndSavedLibrary(
   )).toBe(quantityWidthBeforeEmptyFilter);
   await quickQuantityFilter.fill('');
   await quickQuantityFilter.press('Enter');
-  await expect(page.getByText('"alpha"', { exact: true })).toBeVisible();
+  await expect(page.getByTestId('collection-documents-table').getByText('"alpha"', { exact: true })).toBeVisible();
 
   await catalogFilter.fill('{city}: ""');
   await catalogFilter.press('Enter');
   await expect(page.getByText('"beta"', { exact: true })).toBeVisible();
-  await expect(page.getByText('"alpha"', { exact: true })).toHaveCount(0);
+  await expect(page.getByTestId('collection-documents-table').getByText('"alpha"', { exact: true })).toHaveCount(0);
   await expect(page.getByTestId('criteria-editor-filter')).toContainText('catalog.city');
   await expect(page.getByTestId('criteria-editor-filter')).toContainText('""');
   await catalogFilter.fill('{products}[{name}]: *Com* AND {products}[{price}]: < 200');
   await catalogFilter.press('Enter');
-  await expect(page.getByText('"alpha"', { exact: true })).toBeVisible();
+  await expect(page.getByTestId('collection-documents-table').getByText('"alpha"', { exact: true })).toBeVisible();
   await expect(page.getByText('"beta"', { exact: true })).toHaveCount(0);
   await expect(page.getByTestId('criteria-editor-filter')).toContainText('$elemMatch');
   await catalogFilter.fill('{products}[{tags}]: len >= 1');
   await catalogFilter.press('Enter');
-  await expect(page.getByText('"alpha"', { exact: true })).toBeVisible();
+  await expect(page.getByTestId('collection-documents-table').getByText('"alpha"', { exact: true })).toBeVisible();
   await expect(page.getByText('"beta"', { exact: true })).toHaveCount(0);
   await expect(page.getByTestId('criteria-editor-filter')).toContainText('$anyElementTrue');
   await catalogFilter.fill('{bad.name}: value');
@@ -105,12 +105,12 @@ export async function runDocumentsAndSavedLibrary(
   }
   await amenitiesFilter.fill('len = 2');
   await amenitiesFilter.press('Enter');
-  await expect(page.getByText('"alpha"', { exact: true })).toBeVisible();
+  await expect(page.getByTestId('collection-documents-table').getByText('"alpha"', { exact: true })).toBeVisible();
   await expect(page.getByText('"beta"', { exact: true })).toHaveCount(0);
   await expect(page.getByTestId('criteria-editor-filter')).toContainText('$size');
   await amenitiesFilter.fill('len = 1 OR has "*if*"');
   await amenitiesFilter.press('Enter');
-  await expect(page.getByText('"alpha"', { exact: true })).toBeVisible();
+  await expect(page.getByTestId('collection-documents-table').getByText('"alpha"', { exact: true })).toBeVisible();
   await expect(page.getByText('"beta"', { exact: true })).toBeVisible();
   await amenitiesFilter.fill('len 3..1');
   await expect(amenitiesFilter).toHaveAttribute('aria-invalid', 'true');
@@ -119,15 +119,15 @@ export async function runDocumentsAndSavedLibrary(
   await page.getByRole('button', { name: 'Apply', exact: true }).click();
   await quickQuantityFilter.fill('3..7');
   await quickQuantityFilter.press('Enter');
-  await expect(page.getByText('"alpha"', { exact: true })).toBeVisible();
+  await expect(page.getByTestId('collection-documents-table').getByText('"alpha"', { exact: true })).toBeVisible();
   await expect(page.getByText('"beta"', { exact: true })).toBeVisible();
   await amenitiesFilter.fill('has "*if*" OR has "*oo*"');
   await amenitiesFilter.press('Enter');
-  await expect(page.getByText('"alpha"', { exact: true })).toBeVisible();
+  await expect(page.getByTestId('collection-documents-table').getByText('"alpha"', { exact: true })).toBeVisible();
   await expect(page.getByText('"beta"', { exact: true })).toBeVisible();
   await amenitiesFilter.fill('has "*i*" AND !has "*oo*"');
   await amenitiesFilter.press('Enter');
-  await expect(page.getByText('"alpha"', { exact: true })).toBeVisible();
+  await expect(page.getByTestId('collection-documents-table').getByText('"alpha"', { exact: true })).toBeVisible();
   await expect(page.getByText('"beta"', { exact: true })).toHaveCount(0);
   await quickQuantityFilter.fill('7..3');
   await expect(quickQuantityFilter).toHaveAttribute('aria-invalid', 'true');
@@ -214,7 +214,7 @@ export async function runDocumentsAndSavedLibrary(
   await setMonacoValue(page, 'Collection projection', '{ sku: 1, quantity: 1 }');
   await expect(page.getByRole('button', { name: 'Apply', exact: true })).toBeEnabled();
   await page.getByRole('button', { name: 'Apply', exact: true }).click();
-  await expect(page.getByText('"alpha"', { exact: true })).toBeVisible();
+  await expect(page.getByTestId('collection-documents-table').getByText('"alpha"', { exact: true })).toBeVisible();
   await expect(page.getByText('"beta"', { exact: true })).toHaveCount(0);
   const isSentSort = page.locator('[data-sort-column="isSent"]');
   await expect(isSentSort).toHaveAttribute('aria-label', /sorted descending, priority 1/);
@@ -253,7 +253,7 @@ export async function runDocumentsAndSavedLibrary(
   expect(documentsCsv).not.toContain('alpha');
   await expect(page.getByTestId('collection-documents-table').locator('[data-bson-syntax]').first()).toBeVisible();
   await expect(page.getByTestId('collection-documents-table').locator('[data-bson-token="string"]').first()).toBeVisible();
-  await expect(page.getByText('"alpha"', { exact: true })).toHaveCount(0);
+  await expect(page.getByTestId('collection-documents-table').getByText('"alpha"', { exact: true })).toHaveCount(0);
   const initialQuantityWidth = await quantityColumn.evaluate((element) => element.closest('th')!.getBoundingClientRect().width);
   const quantityResizer = page.getByRole('separator', { name: 'Resize quantity column' });
   const resizeBox = await quantityResizer.boundingBox();
@@ -316,7 +316,7 @@ export async function runDocumentsAndSavedLibrary(
   if (!reopenedCollectionTabId) throw new Error('Expected reopened collection tab id');
   collectionTabId = reopenedCollectionTabId;
   await expect(page.getByText('"beta"', { exact: true })).toBeVisible();
-  await expect(page.getByText('"alpha"', { exact: true })).toHaveCount(0);
+  await expect(page.getByTestId('collection-documents-table').getByText('"alpha"', { exact: true })).toHaveCount(0);
   await expect.poll(() => collectionColumnNames(page)).toEqual(['_id', 'sku', 'quantity']);
 
   await expect(explorer.locator('[data-saved-item-type="documents"] svg')).toBeVisible();

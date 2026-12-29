@@ -64,6 +64,7 @@ export function createDesktopApi(invoke: Invoke, subscribe: Subscribe): MongoGDe
         invoke(IpcChannels.connListCollections, { connectionId, database }),
       collectionFind: (input) => invoke(IpcChannels.connCollectionFind, input),
       collectionCount: (input) => invoke(IpcChannels.connCollectionCount, input),
+      collectionPaste: (input) => invoke(IpcChannels.connCollectionPaste, input),
       collectionInsert: (input) => invoke(IpcChannels.connCollectionInsert, input),
       collectionReplace: (input) => invoke(IpcChannels.connCollectionReplace, input),
       collectionBulkUpdate: (input) => invoke(IpcChannels.connCollectionBulkUpdate, input),

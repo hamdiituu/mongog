@@ -9,7 +9,9 @@ import type {
 import { AUDIT_CATEGORIES, AUDIT_ORIGINS, AUDIT_STATUSES } from '../../../shared/domain/index.js';
 import { useConnectionStore } from '../../stores/connections.js';
 import { theme } from '../../theme.js';
+import { historySource, openHistoryEntry } from '../Editor/QueryHistory.js';
 import { confirmAction } from '../../confirm-action.js';
+import { BsonSyntaxText } from '../Common/BsonSyntaxText.js';
 
 const PAGE_SIZE = 75;
 const EMPTY_PAGE: AuditListPage = { entries: [], total: 0, limit: PAGE_SIZE, offset: 0 };
@@ -377,7 +379,10 @@ function AuditRow({ entry, expanded, onToggle, onDelete }: { entry: AuditLogEntr
             {entry.correlationId && <div><span style={styles.detailLabel}>Correlation</span><code>{entry.correlationId}</code></div>}
             {entry.errorMessage && <div style={{ color: theme.colors.danger }}><span style={styles.detailLabel}>Error · {entry.errorCategory ?? 'Unknown'}</span>{entry.errorMessage}</div>}
           </div>
-          {entry.detail && <pre style={styles.detailPre}>{JSON.stringify(entry.detail, null, 2)}</pre>}
+          {historySource(entry) && (
+            <button type="button" style={{ ...styles.button, marginTop: 8 }} onClick={() => openHistoryEntry(entry)}>Open in query editor</button>
+          )}
+          {entry.detail && <pre style={styles.detailPre}><BsonSyntaxText text={JSON.stringify(entry.detail, null, 2)} /></pre>}
         </td></tr>
       )}
     </>

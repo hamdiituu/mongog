@@ -289,6 +289,22 @@ export interface CollectionBulkUpdateResult {
   items: CollectionBulkUpdateItemResult[];
 }
 
+export interface CollectionPasteInput {
+  connectionId: string;
+  database: string;
+  collection: string;
+  documentsEjson: string[];
+  onDuplicateId: 'skip' | 'newId';
+}
+
+export interface CollectionPasteResult {
+  requestedCount: number;
+  insertedCount: number;
+  skippedCount: number;
+  failedCount: number;
+  firstError: string | null;
+}
+
 export interface CollectionBulkDeleteInput {
   connectionId: string;
   database: string;

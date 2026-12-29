@@ -19,6 +19,8 @@ use crate::supervisor::{ENGINE_EVENT, Emit, Supervisor};
 use crate::vault::{SecretVault, tests::MemoryStore};
 use crate::{admin, database, export, maintenance, rename, schema, transfer};
 
+mod paste;
+
 struct Fixture {
     supervisor: Arc<Supervisor>,
     audit: Arc<AuditService>,
@@ -165,6 +167,7 @@ async fn maintenance_read_only_and_strict_payloads() {
     for (channel, mut payload) in [
         ("collection:create", json!({})),
         ("collection:empty", json!({})),
+        ("collection:paste", json!({ "documentsEjson": ["{}"], "onDuplicateId": "skip" })),
         ("collection:duplicate", json!({ "newName": "copy", "copyDocuments": true })),
         (
             "collection:validation",
