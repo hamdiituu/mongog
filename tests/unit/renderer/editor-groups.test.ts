@@ -64,3 +64,25 @@ it('rejects queued execution events after a disconnect until a new run starts', 
   state().applyEngineEvent(tab, 'local', 'exec2', 'new', finished);
   expect(state().results[tab]?.status).toBe('completed');
 });
+
+it('opens a tab beside the active one, after the pinned tabs, and closes back to the last used tab', () => {
+  const a = state().openWelcome();
+  const b = state().openQuery();
+  const c = state().openQuery();
+  state().setActiveTab(a);
+  const d = state().openSql();
+  expect(state().tabs.map(t => t.id)).toEqual([a, d, b, c]);
+  state().setTabPinned(c, true);
+  state().setTabPinned(b, true);
+  state().setActiveTab(c);
+  const e = state().openQuery();
+  expect(state().tabs.map(t => t.id)).toEqual([c, b, e, a, d]);
+  state().setActiveTab(d);
+  state().setActiveTab(c);
+  state().closeTab(c);
+  expect(state().activeTabId).toBe(d);
+  state().moveTab(d, { group: 0, edge: 'right' });
+  expect(state().groups.map(g => g.active)).toEqual([e, d]);
+  const f = state().openQuery();
+  expect(state().groups.map(g => g.ids)).toEqual([[b, e, a], [d, f]]);
+});

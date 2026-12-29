@@ -5,9 +5,10 @@ import { ContextMenu, type ContextMenuItem } from '../Common/ContextMenu.js';
 import { Chevron } from '../Common/Icon.js';
 import type { DocumentRow } from './document-rows.js';
 import type { Comparison } from './document-query.js';
-import { fieldPath, tableField, type ResultColumn } from './result-columns.js';
+import { cellProblem, type Document } from './cell-edit.js';
+import { fieldPath, isEmbedded, tableField, type OpenedArray, type ResultColumn } from './result-columns.js';
 import {
-  cellText, completeDocuments, copyText, selectedText, type CopyCell, type CopyRows, type FetchDocument,
+  cellText, completeDocuments, copyRows, copyText, type CopyCell, type CopyRows, type FetchDocument,
 } from './table-clipboard.js';
 import type { TableLayout } from './useTableLayout.js';
 
@@ -20,6 +21,53 @@ export interface TableMenu {
   row?: DocumentRow;
 }
 
+/** Writing from a cell. `blocked` says why this table cannot be changed now. */
+export interface CellEditing {
+  blocked: string | null;
+  start: (mode: 'value' | 'add' | 'rename', row: DocumentRow, path: string[]) => void;
+  setNull: (row: DocumentRow, path: string[]) => void;
+  remove: (row: DocumentRow, path: string[]) => void;
+  duplicate: (row: DocumentRow) => void;
+  /** Rows ticked in the table, for changing one field in all of them. */
+  selectedCount: number;
+  editSelected: (path: string[]) => void;
+}
+
+function editItems(document: Document, row: DocumentRow, path: string[], editing: CellEditing): ContextMenuItem[] {
+  const problem = editing.blocked ?? cellProblem(document, path);
+  const field = tableField(document, path);
+  const parent = field.kind === 'set' && isEmbedded(field.value) ? path : path.slice(0, -1);
+  const missing = problem !== null || field.kind !== 'set';
+  return [
+    { label: 'Edit value…', shortcut: 'Enter', disabled: problem !== null, onSelect: () => editing.start('value', row, path) },
+    { label: 'Set to null', disabled: problem !== null || field.value === null, onSelect: () => editing.setNull(row, path) },
+    { label: 'Rename field…', disabled: missing, onSelect: () => editing.start('rename', row, path) },
+    { label: 'Remove field', danger: true, disabled: missing, onSelect: () => editing.remove(row, path) },
+    {
+      label: parent.length ? `Add field to ${fieldPath(parent)}…` : 'Add field…',
+      disabled: editing.blocked !== null || (parent.length > 0 && cellProblem(document, parent) !== null),
+      onSelect: () => editing.start('add', row, parent),
+    },
+    ...(editing.selectedCount > 1 ? [{
+      label: `Edit in ${editing.selectedCount} selected…`,
+      disabled: problem !== null,
+      onSelect: () => editing.editSelected(path),
+    }] : []),
+    { label: 'Duplicate document…', separatorBefore: true, disabled: editing.blocked !== null, onSelect: () => editing.duplicate(row) },
+  ];
+}
+
+export interface TableMenuOptions {
+  layout: TableLayout;
+  mode: BsonDisplayMode;
+  fetchFull: FetchDocument;
+  filter?: CellFilter;
+  editing?: CellEditing;
+  copyPath: (path: string[]) => string;
+  /** Set when the column holds an array somewhere on the page. */
+  openArray?: (array: OpenedArray) => void;
+}
+
 export function copyCell(row: DocumentRow, column: ResultColumn, action: CopyCell, mode: BsonDisplayMode, fetchFull: FetchDocument) {
   void copyText(async () => {
     const documents = await completeDocuments([row], fetchFull);
@@ -28,12 +76,12 @@ export function copyCell(row: DocumentRow, column: ResultColumn, action: CopyCel
 }
 
 export function tableMenuItems(
-  { row, column }: TableMenu, layout: TableLayout, mode: BsonDisplayMode, fetchFull: FetchDocument, filter?: CellFilter,
+  { row, column }: TableMenu, { layout, mode, fetchFull, filter, editing, copyPath, openArray }: TableMenuOptions,
 ): ContextMenuItem[] {
   const { label, path } = column;
   const items: ContextMenuItem[] = [
     { label: 'Copy field name', onSelect: () => void copyText(() => path.at(-1)!) },
-    { label: 'Copy field path', onSelect: () => void copyText(() => label) },
+    { label: 'Copy field path', onSelect: () => void copyText(() => copyPath(path)) },
   ];
   if (row) {
     const copy = (action: CopyCell) => copyCell(row, column, action, mode, fetchFull);
@@ -62,9 +110,24 @@ export function tableMenuItems(
         );
       }
     }
+    if (Array.isArray(field.value) && openArray) {
+      items.push({
+        label: 'Open array as table', separatorBefore: true, onSelect: () => openArray({ path, rowKey: row.key }),
+      });
+    }
+    if (editing && row.value) {
+      const edits = editItems(row.value, row, path, editing);
+      items[0]!.separatorBefore = true;
+      items.unshift(...edits.slice(0, -1));
+      items.push(edits.at(-1)!);
+    }
   } else {
+    if (openArray) {
+      items.push({ label: 'Open arrays as table', separatorBefore: true, onSelect: () => openArray({ path }) });
+    }
     items.push(
-      { label: 'Hide column', separatorBefore: true, onSelect: () => layout.toggle(label) },
+      { label: layout.pinned.has(label) ? 'Unpin column' : 'Pin column', separatorBefore: true, onSelect: () => layout.pin(label) },
+      { label: 'Hide column', onSelect: () => layout.toggle(label) },
       { label: 'Fit column to content', onSelect: () => layout.fit(column) },
       { label: 'Fit all columns', onSelect: () => layout.fit() },
       { label: 'Reset layout', onSelect: layout.reset },
@@ -86,8 +149,8 @@ export function CopySelected({ rows, layout, mode, fetchFull }: {
   rows: DocumentRow[]; layout: TableLayout; mode: BsonDisplayMode; fetchFull: FetchDocument;
 }) {
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
-  const copy = (format: CopyRows, header = false) => void copyText(async () =>
-    selectedText(await completeDocuments(rows, fetchFull), layout.visible, mode, format, header));
+  const copy = (format: CopyRows, header = false) =>
+    void copyRows(rows, fetchFull, layout.visible, mode, format, header);
   return (
     <>
       <button className="btn" aria-haspopup="menu" onClick={(event) => {

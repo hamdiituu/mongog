@@ -10,10 +10,15 @@ import { useSettingsStore } from '../../stores/settings.js';
 import { orderCatalogEntries } from '../../catalog-order.js';
 import { getMonacoTheme } from '../../theme.js';
 import { SavedActions } from '../Saved/SavedActions.js';
-import { parseScript, statementAtOffset } from '../../../features/script-analysis/index.js';
+import { explainSource, parseScript, statementAtOffset } from '../../../features/script-analysis/index.js';
 import { cancelQueryExecution } from '../../query-cancellation.js';
 import { RUN_SHORTCUT, RUN_STATEMENT_SHORTCUT } from '../../keyboard-shortcut.js';
 import { confirmAction } from '../../confirm-action.js';
+import { useToastStore } from '../../stores/toasts.js';
+import { QueryHistory } from './QueryHistory.js';
+
+/** The whole script or selection, the statement at the cursor, or that statement's query plan. */
+type RunTarget = 'script' | 'statement' | 'explain';
 
 const s: Record<string, React.CSSProperties> = {
   container: {
@@ -21,8 +26,8 @@ const s: Record<string, React.CSSProperties> = {
     minWidth: 0, minHeight: 0, overflow: 'hidden',
   },
   toolbar: {
-    display: 'flex', flexWrap: 'wrap', gap: 6, padding: '5px 10px', background: 'var(--color-panel)',
-    borderBottom: '1px solid var(--color-border)', alignItems: 'center', flexShrink: 0,
+    display: 'flex', gap: 6, padding: '5px 10px', background: 'var(--color-panel)',
+    borderBottom: '1px solid var(--color-border)', alignItems: 'center', flexShrink: 0, flexWrap: 'wrap',
   },
   select: {
     background: 'var(--color-input-soft)', color: 'var(--color-text)', border: '1px solid var(--color-border-strong)',
@@ -51,7 +56,7 @@ export function QueryEditor({
 }) {
   const editorHost = useRef<HTMLDivElement>(null);
   const editorRef = useRef<Monaco.editor.IStandaloneCodeEditor | null>(null);
-  const runRef = useRef<(statementOnly?: boolean) => Promise<void>>(async () => undefined);
+  const runRef = useRef<(target?: RunTarget) => Promise<void>>(async () => undefined);
   const cancelRef = useRef<() => Promise<void>>(async () => undefined);
 
   // Select only this tab: hidden editors stay mounted and must not re-render
@@ -108,7 +113,7 @@ export function QueryEditor({
     editorRef.current?.focus();
   }, [active]);
 
-  const handleRun = useCallback(async (statementOnly = false) => {
+  const handleRun = useCallback(async (target: RunTarget = 'script') => {
     if (!activeTab || !querySurfaceActive || !selectedConnId || !selectedIsConnected) return;
     const editor = editorRef.current;
     const model = editor?.getModel();
@@ -117,11 +122,18 @@ export function QueryEditor({
     const selection = editor.getSelection();
     let source = model.getValue();
     let sourceOffset = { line: 0, column: 0 };
-    if (statementOnly) {
+    if (target !== 'script') {
       const position = editor.getPosition();
       const statement = position && statementAtOffset(parseScript(source), model.getOffsetAt(position));
       if (!statement) return;
-      source = statement.text;
+      if (target === 'explain') {
+        const explained = explainSource(statement.text);
+        if (!explained) {
+          useToastStore.getState().show('Place the cursor in a find or aggregate statement to explain it.', 'error');
+          return;
+        }
+        source = explained;
+      } else source = statement.text;
       sourceOffset = { line: statement.range.startLine - 1, column: statement.range.startCol - 1 };
     } else if (selection && !selection.isEmpty()) {
       source = model.getValueInRange(selection);
@@ -145,7 +157,7 @@ export function QueryEditor({
       await window.mongog.query.closeOwner(previous.connectionId, tabId).catch(() => undefined);
     }
 
-    prepareExecution(tabId, selectedConnId, runId);
+    prepareExecution(tabId, selectedConnId, runId, model.getValue());
     const profile = profiles.find((candidate) => candidate.id === selectedConnId);
     const database = activeTab.database ?? profile?.defaultDatabase ?? 'admin';
 
@@ -218,7 +230,7 @@ export function QueryEditor({
       );
       editor.addCommand(
         monaco.KeyMod.CtrlCmd | monaco.KeyMod.Shift | monaco.KeyCode.Enter,
-        () => void runRef.current(true),
+        () => void runRef.current('statement'),
       );
       editor.addCommand(monaco.KeyCode.Escape, () => void cancelRef.current());
       editor.onDidChangeModelContent(() => {
@@ -411,12 +423,21 @@ export function QueryEditor({
         </button>
         <button
           className="btn"
-          onClick={() => void handleRun(true)}
+          onClick={() => void handleRun('statement')}
           disabled={!selectedIsConnected || isBusy}
           title="Runs only the statement at the cursor"
         >
           {'Statement '}<kbd>{RUN_STATEMENT_SHORTCUT}</kbd>
         </button>
+        <button
+          className="btn"
+          onClick={() => void handleRun('explain')}
+          disabled={!selectedIsConnected || isBusy}
+          title="Runs the find or aggregate statement at the cursor and shows its query plan"
+        >
+          Explain
+        </button>
+        {selectedConnId && <QueryHistory connectionId={selectedConnId} />}
         {isBusy && (
           <button className="btn" onClick={() => void handleCancel()}>Cancel (Esc)</button>
         )}

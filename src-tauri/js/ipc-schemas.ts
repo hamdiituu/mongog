@@ -36,6 +36,7 @@ const schemas: Record<keyof typeof channels, z.ZodType> = {
   connListCollections: ipc.connListCollectionsSchema,
   connCollectionFind: ipc.connCollectionFindSchema,
   connCollectionCount: ipc.connCollectionCountSchema,
+  connCollectionPaste: ipc.connCollectionPasteSchema,
   connCollectionInsert: ipc.connCollectionInsertSchema,
   connCollectionReplace: ipc.connCollectionReplaceSchema,
   connCollectionBulkUpdate: ipc.connCollectionBulkUpdateSchema,

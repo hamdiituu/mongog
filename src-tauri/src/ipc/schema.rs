@@ -146,6 +146,10 @@ fn refine(channel: &str, payload: &Value) -> Result<(), String> {
         "mongog:conn:execute-sql" => sql(&payload["source"]),
         "mongog:workspace:save" => payload["state"]["tabs"].as_array().into_iter().flatten().try_for_each(tab_sql),
         "mongog:saved:item:create" | "mongog:saved:item:update" => tab_sql(&payload["payload"]["template"]),
+        "mongog:conn:collection:paste" => {
+            let sources = payload["documentsEjson"].as_array().into_iter().flatten().filter_map(Value::as_str);
+            crate::collection::check_paste_size(sources).map_err(|error| error.message)
+        }
         "mongog:conn:collection:bulk-update" | "mongog:conn:collection:bulk-delete"
             if payload.to_string().len() > MAX_BULK_BYTES =>
         {
@@ -209,7 +213,7 @@ mod tests {
                 }
             }
         }
-        assert_eq!(SCHEMAS.len(), 91);
+        assert_eq!(SCHEMAS.len(), 92);
         SCHEMAS.values().for_each(visit);
     }
 

@@ -178,6 +178,21 @@ type MongoGShellCollection = Omit<import('mongodb').Collection, 'find' | 'findOn
   getIndexes(): Promise<MongoGDocument[]>;
   stats(options?: number | MongoGDocument): Promise<MongoGDocument>;
   renameCollection(target: string, dropTarget?: boolean): Promise<MongoGDocument>;
+  dataSize(): Promise<number>;
+  storageSize(): Promise<number>;
+  totalIndexSize(): Promise<number>;
+  totalSize(): Promise<number>;
+  validate(options?: boolean | MongoGDocument): Promise<MongoGDocument>;
+  hideIndex(index: string | MongoGDocument): Promise<MongoGDocument>;
+  unhideIndex(index: string | MongoGDocument): Promise<MongoGDocument>;
+  explain(verbosity?: 'queryPlanner' | 'executionStats' | 'allPlansExecution'): {
+    find(filter?: MongoGDocument, projection?: MongoGDocument | null, options?: MongoGDocument): Promise<MongoGDocument>;
+    aggregate(pipeline: MongoGDocument[], options?: MongoGDocument): Promise<MongoGDocument>;
+    count(filter?: MongoGDocument): Promise<MongoGDocument>;
+    distinct(key: string, filter?: MongoGDocument): Promise<MongoGDocument>;
+    update(filter: MongoGDocument, update: MongoGDocument | MongoGDocument[], options?: { multi?: boolean; upsert?: boolean }): Promise<MongoGDocument>;
+    remove(filter: MongoGDocument, options?: { justOne?: boolean }): Promise<MongoGDocument>;
+  };
 };
 type MongoGShellDb = import('mongodb').Db & {
   [collection: string]: MongoGShellCollection;
@@ -188,9 +203,23 @@ type MongoGShellDb = import('mongodb').Db & {
   getCollectionInfos(filter?: MongoGDocument, options?: MongoGDocument): Promise<MongoGDocument[]>;
   runCommand(command: string | MongoGDocument, options?: MongoGDocument): Promise<MongoGDocument>;
   adminCommand(command: string | MongoGDocument): Promise<MongoGDocument>;
+  version(): Promise<string>;
+  hello(): Promise<MongoGDocument>;
+  hostInfo(): Promise<MongoGDocument>;
+  serverStatus(options?: MongoGDocument): Promise<MongoGDocument>;
+  currentOp(options?: boolean | MongoGDocument): Promise<MongoGDocument>;
+  killOp(opId: unknown): Promise<MongoGDocument>;
+  getUsers(options?: MongoGDocument): Promise<MongoGDocument[]>;
+  getRoles(options?: MongoGDocument): Promise<MongoGDocument[]>;
+  createView(name: string, source: string, pipeline?: MongoGDocument | MongoGDocument[], options?: MongoGDocument): Promise<MongoGDocument>;
 };
 declare let db: MongoGShellDb;
 declare function use(databaseName: string): MongoGShellDb;
+declare const \u1D64se: Record<string, string>;
+declare const \u209Bhow: Record<string, Promise<MongoGDocument[]>>;
+declare const EJSON: typeof import('bson').EJSON;
+declare function version(): Promise<string>;
+declare function sleep(milliseconds: number): Promise<void>;
 declare const ObjectId: {
   (inputId?: string): import('bson').ObjectId;
   new (inputId?: string): import('bson').ObjectId;

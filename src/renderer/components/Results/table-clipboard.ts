@@ -9,7 +9,7 @@ export type CopyRows = 'JSON' | 'CSV' | 'Tab separated';
 export function cellText(
   document: Record<string, unknown>, path: string[], action: CopyCell, mode: BsonDisplayMode,
 ): string {
-  if (action === 'document') return renderBson(document, mode);
+  if (action === 'document') return renderBson(document, mode, true, 'editable');
   const field = tableField(document, path);
   if (field.kind !== 'set') return 'Not Set';
   const value = field.value;
@@ -61,6 +61,13 @@ export async function completeDocuments(rows: DocumentRow[], fetchFull: FetchDoc
     documents.push(complete.value);
   }
   return documents;
+}
+
+export function copyRows(
+  rows: DocumentRow[], fetchFull: FetchDocument, columns: ResultColumn[], mode: BsonDisplayMode,
+  format: CopyRows, header = false,
+) {
+  return copyText(async () => selectedText(await completeDocuments(rows, fetchFull), columns, mode, format, header));
 }
 
 export async function copyText(getText: () => string | Promise<string>) {

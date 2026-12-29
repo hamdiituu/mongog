@@ -46,6 +46,8 @@ export interface StatementResultState {
   pageIndex: number;
   retainedBytes: number;
   cursorClosed: boolean;
+  /** Set on a result the user keeps when the script runs again. */
+  pinned?: { id: string; at: number; database: string; source: string };
 }
 
 export interface StatementErrorState {
@@ -71,6 +73,10 @@ export interface TabExecutionState {
   statements: StatementInfo[];
   runningStatementIndex: number | null;
   statementResults: StatementResultState[];
+  /** Pinned results of earlier runs, newest first. Their cursors are closed. */
+  pinnedResults: StatementResultState[];
+  /** The editor's text when the run started; result ranges point into it. */
+  editorText: string;
   statementErrors: StatementErrorState[];
   consoleEntries: ConsoleEntry[];
   skippedStatements: SkippedStatementState[];
@@ -123,7 +129,9 @@ interface WorkspaceState {
   setActiveTab: (id: string) => void;
   setSidebarWidth: (width: number) => void;
   updateTab: (id: string, partial: Partial<WorkspaceTab>) => void;
-  prepareExecution: (tabId: string, connectionId: string, runId: string) => void;
+  prepareExecution: (tabId: string, connectionId: string, runId: string, editorText?: string) => void;
+  togglePinnedResult: (tabId: string, index: number, database: string) => void;
+  removePinnedResult: (tabId: string, pinId: string) => void;
   setExecutionId: (tabId: string, runId: string, executionId: string) => void;
   requestCancellation: (tabId: string) => void;
   failExecution: (tabId: string, runId: string, message: string) => void;
@@ -198,12 +206,32 @@ function emptyExecution(): TabExecutionState {
     statements: [],
     runningStatementIndex: null,
     statementResults: [],
+    pinnedResults: [],
+    editorText: '',
     statementErrors: [],
     consoleEntries: [],
     skippedStatements: [],
     durationMs: null,
     error: null,
   };
+}
+
+const MAX_PINNED_RESULTS = 10;
+
+function keptResults(execution: TabExecutionState | undefined): StatementResultState[] {
+  if (!execution) return [];
+  return [
+    ...execution.statementResults.filter((item) => item.pinned).map((item) => ({ ...item, cursorClosed: true })),
+    ...execution.pinnedResults,
+  ].slice(0, MAX_PINNED_RESULTS);
+}
+
+function textInRange(text: string, range: SourceRange): string {
+  const lines = text.split(/\r?\n/).slice(range.startLine - 1, range.endLine);
+  if (!lines.length) return '';
+  lines[lines.length - 1] = lines[lines.length - 1]!.slice(0, range.endCol - 1);
+  lines[0] = lines[0]!.slice(range.startCol - 1);
+  return lines.join('\n');
 }
 
 function cleanupTabResources(tab: WorkspaceTab, execution: TabExecutionState | undefined): void {
@@ -690,12 +718,39 @@ export const useWorkspaceStore = create<WorkspaceState>()((commit, get) => {
     }));
   },
 
-  prepareExecution: (tabId, connectionId, runId) => {
+  togglePinnedResult: (tabId, index, database) => {
+    set((state) => {
+      const current = state.results[tabId];
+      if (!current) return state;
+      const statementResults = current.statementResults.map((item) => {
+        if (item.index !== index) return item;
+        const { pinned, ...rest } = item;
+        return pinned ? rest : {
+          ...rest,
+          pinned: { id: crypto.randomUUID(), at: Date.now(), database, source: textInRange(current.editorText, item.range) },
+        };
+      });
+      return { results: { ...state.results, [tabId]: { ...current, statementResults } } };
+    });
+  },
+
+  removePinnedResult: (tabId, pinId) => {
+    set((state) => {
+      const current = state.results[tabId];
+      if (!current) return state;
+      const pinnedResults = current.pinnedResults.filter((item) => item.pinned?.id !== pinId);
+      return { results: { ...state.results, [tabId]: { ...current, pinnedResults } } };
+    });
+  },
+
+  prepareExecution: (tabId, connectionId, runId, editorText = '') => {
     set((state) => ({
       results: {
         ...state.results,
         [tabId]: {
           ...emptyExecution(),
+          editorText,
+          pinnedResults: keptResults(state.results[tabId]),
           runId,
           connectionId,
           status: 'starting',

@@ -6,7 +6,10 @@ import {
   type BsonDisplayMode,
   type EjsonEnvelope,
 } from '../shared/ejson/index.js';
+import { renderQueryEnvelope } from './envelope-output.js';
 import { formatConsoleOutput } from './console-output.js';
+
+export { renderQueryEnvelope };
 
 export function formatQueryResultOutput(result: QueryResult, mode: BsonDisplayMode): string {
   switch (result.kind) {
@@ -43,21 +46,6 @@ export function formatQueryErrorOutput(error: AppError): string {
   ].join('\n');
 }
 
-export function renderQueryEnvelope(
-  envelope: EjsonEnvelope,
-  mode: BsonDisplayMode,
-  pretty: boolean,
-): string {
-  if (envelope.truncated) {
-    return `${envelope.ejson}\n… truncated preview (${formatBytes(envelope.byteSize)} original)`;
-  }
-  try {
-    return renderBson(parseEjson(envelope), mode, pretty);
-  } catch {
-    return envelope.ejson;
-  }
-}
-
 function envelopeValue(envelope: EjsonEnvelope): unknown {
   if (envelope.truncated) {
     return {
@@ -71,10 +59,4 @@ function envelopeValue(envelope: EjsonEnvelope): unknown {
   } catch {
     return { $preview: envelope.ejson, $parseError: true };
   }
-}
-
-function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }

@@ -16,7 +16,8 @@ import { serializeToEjson } from '../../shared/ejson/index.js';
 import { appError } from '../../shared/errors/index.js';
 import { createAutoAwaitRuntime, type AutoAwaitHooks } from './auto-await.js';
 import { hardenFunctionConstructors } from './realm-hardening.js';
-import { shellDatabase } from './shell.js';
+import { SHOW_COMMAND, USE_COMMAND, shellCommandArgument } from '../../features/script-analysis/shell-commands.js';
+import { shellDatabase, showSubject } from './shell.js';
 import { createReadOnlyDriverGuard } from './read-only-guard.js';
 
 export interface SandboxOptions {
@@ -95,6 +96,13 @@ const shellUuid = shellFactory(bson.UUID, (value?: unknown) => (
   value === undefined ? new bson.UUID() : new bson.UUID(String(value))
 ));
 
+/** `use shop` reaches the sandbox as a property read; see shell-commands.ts. */
+function shellCommand(run: (argument: string) => unknown): object {
+  return new Proxy(Object.create(null) as object, {
+    get: (_target, key) => (typeof key === 'string' && key !== 'then' ? run(shellCommandArgument(key)) : undefined),
+  });
+}
+
 export function createSandbox(options: SandboxOptions): SandboxHandle {
   hardenFunctionConstructors();
   const guarded = options.readOnly ? createReadOnlyDriverGuard(options.client) : null;
@@ -140,6 +148,15 @@ export function createSandbox(options: SandboxOptions): SandboxHandle {
     debug: (...v: unknown[]) => emitConsole('log', v),
   };
 
+  const use = (name: string): mongodb.Db => {
+    if (typeof name !== 'string' || name.length === 0) {
+      throw new Error('use(databaseName: string) requires a non-empty string.');
+    }
+    currentDb = shellDb(name);
+    (sandbox as { db: mongodb.Db }).db = currentDb;
+    return currentDb;
+  };
+
   const sandbox: Record<string, unknown> = {
     mongodb: sandboxMongoModule,
     bson,
@@ -163,13 +180,19 @@ export function createSandbox(options: SandboxOptions): SandboxHandle {
     BSONSymbol: shellBsonSymbol,
     client: sandboxClient,
     db: currentDb,
-    use(name: string) {
-      if (typeof name !== 'string' || name.length === 0) {
-        throw new Error('use(databaseName: string) requires a non-empty string.');
+    use,
+    [USE_COMMAND]: shellCommand((name) => `switched to db ${use(name).databaseName}`),
+    [SHOW_COMMAND]: shellCommand((subject) => showSubject(currentDb, subject)),
+    EJSON: bson.EJSON,
+    version: async () => (await currentDb.admin().command({ buildInfo: 1 })).version as unknown,
+    async sleep(milliseconds: unknown) {
+      const end = Date.now() + Number(milliseconds);
+      if (!Number.isFinite(end)) throw new TypeError('sleep(milliseconds) requires a number.');
+      // Short waits, so that a cancelled script does not keep sleeping.
+      for (let left = end - Date.now(); left > 0; left = end - Date.now()) {
+        await new Promise((resolve) => { setTimeout(resolve, Math.min(left, 100)); });
+        options.autoAwait?.hooks.checkpoint();
       }
-      currentDb = shellDb(name);
-      (sandbox as { db: mongodb.Db }).db = currentDb;
-      return currentDb;
     },
     print: (...v: unknown[]) => emitConsole('log', v),
     printjson: (v: unknown) => emitConsole('log', [v]),

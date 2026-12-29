@@ -7,6 +7,7 @@ import { MongoGBrand } from '../Brand/MongoGBrand.js';
 import { LATEST_RELEASE } from '../../release-notes.js';
 import { useSettingsStore } from '../../stores/settings.js';
 import { orderCatalogEntries } from '../../catalog-order.js';
+import { BsonSyntaxText } from '../Common/BsonSyntaxText.js';
 
 const c = theme.colors;
 const heading: React.CSSProperties = { fontSize: 13, fontWeight: 600, margin: '0 0 8px', color: c.textMuted };
@@ -132,7 +133,7 @@ export function WelcomeView() {
                 style={{ display: 'flex', alignItems: 'baseline', gap: 16, borderBottom: `1px solid ${c.border}`, borderRadius: 0, padding: '10px 8px' }}
               >
                 <span style={{ width: 120, flexShrink: 0, fontSize: 12 }}>{example.title}</span>
-                <code style={{ minWidth: 0, color: 'var(--color-code-text)', fontFamily: 'var(--font-mono)', fontSize: 12, lineHeight: 1.5, overflowWrap: 'anywhere' }}>{example.code}</code>
+                <code style={{ minWidth: 0, color: 'var(--color-code-text)', fontFamily: 'var(--font-mono)', fontSize: 12, lineHeight: 1.5, overflowWrap: 'anywhere' }}><BsonSyntaxText text={example.code} /></code>
               </button>
             ))}
           </div>

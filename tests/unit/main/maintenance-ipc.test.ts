@@ -19,6 +19,7 @@ const writes: Array<[string, object]> = [
   [IpcChannels.connCollectionCreate, { ...ns, viewOn: 'raw', pipelineEjson: '[]' }],
   [IpcChannels.connCollectionValidation, { ...ns, validatorEjson: '', validationLevel: 'off', validationAction: 'warn' }],
   [IpcChannels.connViewUpdate, { ...ns, viewOn: 'raw', pipelineEjson: '[]' }],
+  [IpcChannels.connCollectionPaste, { ...ns, documentsEjson: ['{"name":"private"}'], onDuplicateId: 'skip' }],
   [IpcChannels.connIndexHidden, { ...ns, name: 'price_1', hidden: false }],
 ];
 const request = vi.fn().mockResolvedValue({ deletedCount: 1 });
@@ -52,6 +53,7 @@ it('audits and blocks all mutations on read-only connections and during renames'
     assertAvailable.mockImplementationOnce(() => { throw appError('Validation', 'Renaming'); });
     await expect(handlers.get(channel)!({}, payload)).resolves.toMatchObject({ error: { message: 'Renaming' } });
   }
+  expect(JSON.stringify(audit.mock.calls)).not.toContain('private');
   expect(audit).toHaveBeenCalledTimes(2 * writes.length);
   expect(request).not.toHaveBeenCalled();
 });

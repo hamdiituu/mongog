@@ -33,4 +33,23 @@ db.inventory.find({quantity:item.quantity}, {sku:1, _id:0}).pretty();`);
   await page.getByRole('button', { name: /^Run / }).click();
   await expect(visibleTestId(page, 'query-documents-table')).toContainText('beta');
   await expect.poll(() => queryColumnNames(page)).toEqual(['#', '_id', 'sku']);
+
+  const results = visibleTestId(page, 'query-results-region');
+  const expectColour = async (text: string, kind: string) => {
+    const pre = results.locator('pre').filter({ hasText: text });
+    await expect(pre).toBeVisible();
+    expect(await pre.textContent()).toBe(text);
+    const token = pre.locator(`[data-bson-token="${kind}"]`).first();
+    await expect(token).toBeVisible();
+    expect(await token.evaluate((node) => getComputedStyle(node).color))
+      .not.toBe(await pre.evaluate((node) => getComputedStyle(node).color));
+  };
+  await visibleTestId(page, 'query-documents-table').getByText('"beta"', { exact: true }).click();
+  await expectColour('{\n  sku: "beta"\n}', 'property');
+
+  await setQueryEditorValue(page, 'console.log("plain 42", { active: true });\nInt32(41);');
+  await page.getByRole('button', { name: /^Run / }).click();
+  await expectColour('41', 'number');
+  await expectColour('console.log "plain 42" { active: true }', 'keyword');
+  await expect(results.locator('pre [data-bson-token]').filter({ hasText: 'plain' })).toHaveCount(0);
 });

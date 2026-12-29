@@ -113,3 +113,24 @@ test('holding at strip edges moves a tab from last to first and back across over
   await expect(strip).toHaveCount(1);
   await expect(tabs).toHaveCount(9);
 });
+
+test('a tab reads icon, title, close and swaps close for its unsaved mark or pin', async ({ mongog }) => {
+  const { page } = await mongog.launch();
+  await page.getByTitle('New query tab').click();
+  await page.locator('[data-tab-kind=welcome] [data-tab-select]').click();
+  await page.getByTitle(/^New SQL tab/).click();
+  await expect(page.locator('[data-tab-id]')).toHaveCount(3);
+  expect(await page.locator('[data-tab-id]').evaluateAll(all => all.map(el => el.getAttribute('data-tab-kind'))))
+    .toEqual(['welcome', 'sql', 'query']);
+  const tab = page.locator('[data-tab-kind=sql]');
+  const x = async (selector: string) => (await tab.locator(selector).boundingBox())!.x;
+  expect(await x('[data-tab-select] > svg')).toBeLessThan(await x('[data-tab-select] > span'));
+  expect(await x('[data-tab-select] > span')).toBeLessThan(await x('[data-tab-close]'));
+  await tab.click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Pin Tab' }).click();
+  await expect(tab.locator('[data-tab-close]')).toHaveCount(0);
+  await tab.getByRole('button', { name: /^Unpin/ }).click();
+  await expect(tab).toHaveAttribute('data-tab-pinned', 'false');
+  await tab.click({ button: 'middle' });
+  await expect(tab).toHaveCount(0);
+});
