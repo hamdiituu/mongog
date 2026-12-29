@@ -22,12 +22,13 @@ export const RELEASE_NOTES = [
     version: '1.5.1',
     releasedAt: '2026-12-30',
     title: 'Updates in the app work again',
-    summary: 'MongoG finds and downloads new versions again.',
+    summary: 'MongoG finds and downloads new versions again, and Select All stays where you are working.',
     sections: [
       {
         kind: 'fixed',
         items: [
           'Looking for updates no longer fails with "there is no package for this computer".',
+          'Cmd/Ctrl+A no longer selects the whole window. It selects the text you are in, or every document on the page in a table.',
         ],
       },
     ],
