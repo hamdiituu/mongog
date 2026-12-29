@@ -38,6 +38,16 @@ modified.
 top-level statement at the cursor. Variables declared in other statements are
 not available to it.
 
+## Explain and history
+
+**Explain** runs the find or aggregate statement at the cursor with
+`explain("executionStats")`. The line above the plan names the scan or index and
+the documents and index keys it read. Like **Statement**, it does not see
+variables of other statements.
+
+**History** lists the latest scripts of the connection from the activity log and
+opens one in a new tab. Scripts that the log had to shorten are not listed.
+
 ## Pasting mongosh queries
 
 Both desktop engines accept the following forms in Query and Trusted Script
@@ -95,11 +105,22 @@ db.collection("users").find({}, { projection: { name: 1 }, limit: 5 });
   Read-only connections allow only recognized read commands and reject
   writing pipelines, including `$out` and `$merge`.
 
-The editor parses JavaScript and TypeScript. For standalone shell statements
-use `use("archive")`, `db.admin().listDatabases()` and
-`db.getCollectionNames()` in place of `use archive`, `show dbs` and
-`show collections`. These helpers do not emulate shell display formatting,
-legacy write-result classes or positional boolean update flags.
+- `use archive`, `show dbs`, `show collections`, `show users`, `show roles` and
+  `show profile` work on a line of their own, outside blocks. A database name
+  that starts with a digit needs `use("2024")`.
+- `db.version()`, `hello()`, `hostInfo()`, `serverStatus()`, `currentOp(all)`,
+  `killOp(id)`, `getUsers()`, `getRoles()` and `createView(name, source, pipeline)`
+  wrap the server commands of the same purpose.
+- Collections also have `dataSize()`, `storageSize()`, `totalIndexSize()`,
+  `totalSize()`, `validate(full)`, `hideIndex(index)` and `unhideIndex(index)`.
+- `collection.explain(verbosity)` offers `find`, `aggregate`, `count`,
+  `distinct`, `update` and `remove`. Each returns the plan and changes nothing.
+  Its `find` cannot be chained. Use `find().sort().explain()` instead.
+- `EJSON`, `version()` and `sleep(milliseconds)` are global. Cancelling a
+  script also ends its sleep.
+
+These helpers do not emulate shell display formatting, legacy write-result
+classes or positional boolean update flags.
 
 ## Parallel work
 

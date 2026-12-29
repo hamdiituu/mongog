@@ -156,4 +156,3 @@ export function duplicateSource(document: Document, mode: Parameters<typeof rend
   void _id;
   return renderBson(rest, mode, true, 'editable');
 }
-

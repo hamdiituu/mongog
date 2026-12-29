@@ -44,7 +44,7 @@ test('copy rows and confirm document paste across collections', async ({ mongog 
       await write('unchanged');
       await table.locator('[data-field-path="name"]').first().focus();
       await shortcut('C');
-      expect(await clipboard()).toBe('unchanged');
+      await expect.poll(clipboard).toBe(original.name);
       await table.getByLabel('Select all documents on this page').check();
       await table.locator('[data-field-path="name"]').first().evaluate((cell) => {
         cell.focus();

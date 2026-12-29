@@ -143,6 +143,17 @@ const DocumentTableRow = memo(function DocumentTableRow({
 });
 
 /** One page of documents with sortable, filterable, resizable and reorderable columns. */
+const TEXT_FIELDS = 'input, textarea, select, [contenteditable], .monaco-editor, [role="textbox"], [role="dialog"], dialog';
+
+/** WebKit sends a paste event outside text fields only if `beforepaste` was handled. */
+function allowPaste(region: HTMLElement) {
+  const listen = (event: Event) => {
+    if (!(event.target as HTMLElement).closest(TEXT_FIELDS)) event.preventDefault();
+  };
+  region.addEventListener('beforepaste', listen);
+  return () => region.removeEventListener('beforepaste', listen);
+}
+
 export function DocumentsTable({
   browser, columns: names, rows, loading, displayMode, openRowKey, selectedRowKeys,
   selectionDisabled, onOpenRow, onToggleRow, onToggleAllRows, fetchFull, view, onView, editing,
@@ -222,7 +233,11 @@ export function DocumentsTable({
     handlers.current = { onOpenRow, onToggleRow, browser, fetchFull, displayMode, editing, openRowKey };
   });
   const opening = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(() => () => clearTimeout(opening.current), []);
+  const pasting = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => {
+    clearTimeout(opening.current);
+    clearTimeout(pasting.current);
+  }, []);
   const openRow = useCallback((row: DocumentRow, clicks = 1) => {
     const { editing: edits, openRowKey: open } = handlers.current;
     if (!edits) return handlers.current.onOpenRow(row);
@@ -446,7 +461,7 @@ export function DocumentsTable({
               row={row}
               columns={columns}
               onMenu={setMenu}
-              onCopy={browser ? undefined : copy}
+              onCopy={browser && selected.length > 0 ? undefined : copy}
               displayMode={displayMode}
               open={openRowKey === row.key}
               selected={selectedRowKeys.has(row.key)}
@@ -468,11 +483,11 @@ export function DocumentsTable({
   if (!browser) return content;
 
   const acceptsClipboard = (target: EventTarget) => view === 'Table' && target instanceof HTMLElement &&
-    !target.closest('input, textarea, select, [contenteditable], .monaco-editor, [role="textbox"], [role="dialog"], dialog') &&
+    !target.closest(TEXT_FIELDS) &&
     !document.querySelector('dialog[open], [role="dialog"][aria-modal="true"]');
 
   return (
-    <div tabIndex={0} role="region" aria-label="Documents table" style={s.container}
+    <div ref={(region) => (region ? allowPaste(region) : undefined)} tabIndex={0} role="region" aria-label="Documents table" style={s.container}
       onClickCapture={(event) => {
         // Mouse selection should leave the table ready for keyboard shortcuts.
         if (event.detail && event.target instanceof HTMLInputElement && event.target.type === 'checkbox' &&
@@ -483,6 +498,7 @@ export function DocumentsTable({
       onPaste={(event) => {
         if (!acceptsClipboard(event.target)) return;
         event.preventDefault();
+        clearTimeout(pasting.current);
         browser.onPasteDocuments(event.clipboardData.getData('text/plain'));
       }}
       onKeyDown={(event) => {
@@ -492,10 +508,11 @@ export function DocumentsTable({
         if (key === 'c' && selected.length && !window.getSelection()?.toString()) {
           event.preventDefault();
           void copyRows(selected, fetchFull, layout.visible, displayMode, 'JSON');
-        } else if (key === 'v' && navigator.clipboard) {
-          event.preventDefault();
+        } else if (key === 'v' && !event.repeat) {
           clearTimeout(opening.current);
-          if (!event.repeat) browser.onPasteDocuments();
+          // Prefer the paste event: reading the clipboard makes WebKit ask first.
+          clearTimeout(pasting.current);
+          pasting.current = setTimeout(() => browser.onPasteDocuments(), 200);
         }
       }}>
       {content}

@@ -46,8 +46,8 @@ test('documents can be viewed, copied, filtered and laid out from the table', as
       await cell(2, 'address').click({ button: 'right' });
       await choose('Copy value');
       await expect.poll(clipboard).toBe('Not Set');
-      await cell(2, 'price').click({ button: 'right' });
-      await choose('Copy value');
+      await cell(2, 'price').click();
+      await page.keyboard.press(process.platform === 'darwin' ? 'Meta+C' : 'Control+C');
       await expect.poll(clipboard).toBe('12');
       await page.getByLabel('Select document row 2').check();
       await page.getByRole('button', { name: /^Copy selected/ }).click();
