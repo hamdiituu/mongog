@@ -19,6 +19,20 @@ export interface ReleaseNote {
  */
 export const RELEASE_NOTES = [
   {
+    version: '1.5.1',
+    releasedAt: '2026-12-30',
+    title: 'Updates in the app work again',
+    summary: 'MongoG finds and downloads new versions again.',
+    sections: [
+      {
+        kind: 'fixed',
+        items: [
+          'Looking for updates no longer fails with "there is no package for this computer".',
+        ],
+      },
+    ],
+  },
+  {
     version: '1.5.0',
     releasedAt: '2026-12-29',
     title: 'Tabs side by side and editing in the table',
