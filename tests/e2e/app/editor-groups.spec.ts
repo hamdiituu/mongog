@@ -8,7 +8,10 @@ test('pointer insertion, escape, split, resize, restore and collapse keep one ed
   const surface = page.locator('[data-group-surface]');
   const welcome = page.locator('[data-tab-kind=welcome]');
   const strip = page.getByTestId('workspace-tab-scroll');
+  // Keys typed before Monaco has loaded go nowhere.
+  await expect(page.getByTestId('query-editor').locator('.view-lines')).toContainText('mycollection');
   await setQueryEditorValue(page, 'const unsaved = 123');
+  await expect(page.getByTestId('query-editor')).toContainText('unsaved');
   const editor = await page.getByTestId('query-editor').elementHandle();
   const first = (await welcome.boundingBox())!;
   await query.locator('[data-tab-select]').hover();
