@@ -613,6 +613,13 @@ async fn collections_are_exported() {
     // A failed export leaves the previous file and nothing else behind.
     assert_eq!(std::fs::read_to_string(&destination).unwrap(), text);
     assert_eq!(std::fs::read_dir(directory.path()).unwrap().count(), 1);
+    let pending = start("{}").unwrap();
+    fixture.supervisor.disconnect(&fixture.profile_id).await;
+    let interrupted = fixture.finished(export::PROGRESS_EVENT, &pending).await;
+    assert_eq!(interrupted["status"], "error");
+    assert_eq!(std::fs::read_to_string(&destination).unwrap(), text);
+    assert_eq!(std::fs::read_dir(directory.path()).unwrap().count(), 1);
+    fixture.connections.connect(&fixture.profile_id).await.unwrap();
     fixture.finish().await;
 }
 
@@ -656,6 +663,11 @@ async fn files_are_imported() {
     assert_eq!((&event["inserted"], &event["updated"], &event["errors"]), (&json!(0), &json!(1), &json!(1)));
     let event = fixture.finished(transfer::PROGRESS_EVENT, &import("insert-stop", "stop")).await;
     assert_eq!((&event["status"], &event["summary"]["errors"]), (&json!("failed"), &json!(1)));
+    let pending = import("replace-upsert", "skip");
+    fixture.supervisor.disconnect(id).await;
+    let interrupted = fixture.finished(transfer::PROGRESS_EVENT, &pending).await;
+    assert_eq!(interrupted["status"], "failed");
+    fixture.connections.connect(id).await.unwrap();
     fixture.finish().await;
 }
 
@@ -724,5 +736,62 @@ async fn databases_are_renamed_with_their_references() {
     let event = fixture.finished(rename::PROGRESS_EVENT, &start()).await;
     assert_eq!((&event["status"], &event["error"]["category"]), (&json!("failed"), &json!("NotFound")), "{event}");
     fixture.database = target;
+    fixture.finish().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn disconnect_interrupts_server_selection_and_queued_opens() {
+    let Some(fixture) = Fixture::new(STANDALONE).await else { return };
+    // A test socket that never answers the handshake.
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let uri = format!("mongodb://{}/?serverSelectionTimeoutMS=10000", listener.local_addr().unwrap());
+    let supervisor = &fixture.supervisor;
+    let open = || {
+        let supervisor = supervisor.clone();
+        let uri = uri.clone();
+        tokio::spawn(async move {
+            supervisor.connect("pending", &uri, &doc! {}, supervisor.cancellation("pending")).await.is_err()
+        })
+    };
+    let first = open();
+    fixture.event(crate::supervisor::STATE_EVENT, |v| v["connectionId"] == "pending").await;
+    let second = open();
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    tokio::time::timeout(Duration::from_secs(2), async {
+        supervisor.disconnect("pending").await;
+        assert!(first.await.unwrap() && second.await.unwrap());
+    })
+    .await
+    .unwrap();
+    assert!(!supervisor.is_connected("pending"));
+    fixture.finish().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn disconnect_ends_busy_script_and_change_stream_without_reopening() {
+    let Some(fixture) = Fixture::new(REPLICA_SET).await else { return };
+    fixture.seed("items", vec![doc! { "_id": 1 }]).await;
+    let stream = fixture
+        .runtime
+        .start_stream(&input(json!({
+            "database": fixture.database, "collection": "items", "tabId": "tab",
+            "pipelineEjson": "[]", "fullDocument": "updateLookup",
+        })))
+        .await
+        .unwrap();
+    let request = json!({
+        "database": fixture.database, "source": "console.log('entered'); while (true) {}",
+        "mode": "query", "tabId": "tab", "runId": "busy", "pageSize": 2,
+    });
+    fixture.runtime.execute(request.clone()).await.unwrap();
+    fixture.event(ENGINE_EVENT, |v| v["event"]["type"] == "console").await;
+    let generation = fixture.supervisor.cancellation(&fixture.profile_id);
+    tokio::time::timeout(Duration::from_secs(2), fixture.supervisor.disconnect(&fixture.profile_id)).await.unwrap();
+    assert!(fixture.runtime.execute(request).await.is_err());
+    assert!(fixture.connections.connect_current(&fixture.profile_id, generation).await.is_err());
+    assert!(!fixture.supervisor.is_connected(&fixture.profile_id));
+    assert!(fixture.runtime.poll_stream(stream["streamId"].as_str().unwrap(), 1).await.is_err());
+    // Fixture teardown drops its temporary database through a fresh connection.
+    fixture.connections.connect(&fixture.profile_id).await.unwrap();
     fixture.finish().await;
 }

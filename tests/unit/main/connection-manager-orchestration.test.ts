@@ -124,3 +124,15 @@ describe('draft validation and save/connect orchestration', () => {
     expect(mgr.listProfiles()).toHaveLength(1);
   });
 });
+
+it('disconnect during URI resolution prevents a late runtime spawn', async () => {
+  const manager = harness.createManager();
+  const profile = await manager.createProfile({ name: 'Local', uri: 'mongodb://localhost' });
+  let finish!: (uri: string) => void;
+  vi.spyOn(manager, 'resolveUri').mockReturnValue(new Promise(resolve => { finish = resolve; }));
+  const connecting = manager.connect(profile.id);
+  await manager.disconnect(profile.id);
+  finish('mongodb://localhost');
+  await expect(connecting).rejects.toMatchObject({ category: 'Cancellation' });
+  expect(mockSupervisor.ensure).not.toHaveBeenCalled();
+});

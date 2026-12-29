@@ -267,3 +267,16 @@ describe('CursorRegistry', () => {
     expect(stream.closedCount).toBe(1);
   });
 });
+
+it('starts stream cleanup without waiting for a stalled cursor close', async () => {
+  const registry = new CursorRegistry();
+  const owner = { connectionId: 'local', tabId: 'tab' };
+  const stream = fakeStream([]);
+  let resume!: () => void;
+  registry.register({ ...fakeCursor([]), close: () => new Promise<void>(done => { resume = done; }) }, owner, 'db.c');
+  registry.registerStream(stream, owner);
+  const disposing = registry.dispose();
+  expect(stream.closedCount).toBe(1);
+  resume();
+  await disposing;
+});

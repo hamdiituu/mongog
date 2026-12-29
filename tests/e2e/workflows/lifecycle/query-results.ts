@@ -239,9 +239,9 @@ export async function runQueryResultsAndCleanup(
   const activeBeforeClosingPinnedQuery = await page.locator('[data-tab-active="true"]').getAttribute('data-tab-id');
   if (!activeBeforeClosingPinnedQuery) throw new Error('Expected an active tab before closing the pinned query');
   expect(activeBeforeClosingPinnedQuery).not.toBe(queryTabId);
-  const closePinnedQuery = page.getByTitle('Close Pinned query');
-  await closePinnedQuery.focus();
-  await page.keyboard.press('Enter');
+  await expect(page.getByTitle('Close Pinned query')).toHaveCount(0);
+  await page.locator(`[data-tab-id="${queryTabId}"]`).click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Close', exact: true }).click();
   await expect(page.locator(`[data-tab-id="${queryTabId}"]`)).toHaveCount(0);
   await expect(page.locator(`[data-tab-id="${activeBeforeClosingPinnedQuery}"]`)).toHaveAttribute('data-tab-active', 'true');
   await page.getByRole('button', { name: 'Open Welcome' }).click();

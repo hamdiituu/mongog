@@ -5,6 +5,24 @@ Code truth: `src/main/runtime/supervisor.ts`,
 `src/query-runtime/serialize/index.ts`, `src/shared/ejson/index.ts`,
 defaults in `src/shared/domain/workspace.ts:176-200`.
 
+## Explicit disconnect
+
+The renderer invalidates pending profile requests immediately, clears cached
+catalogue and live job state, and keeps open tabs and their text. It waits up
+to 2.5 seconds for IPC acknowledgement and reports a missing reply. Late
+connection events are ignored until an explicit connect or save-and-connect.
+Database rename keeps its existing protection against interruption.
+
+In Tauri, dropping the profile's watch sender cancels current and queued opens.
+The supervisor removes the slot before waiting up to 750 ms for cleanup.
+Runtime work (including transfers and exports) observes the close signal.
+Closing also terminates the V8 host and clears streams and retained pages.
+Electron drops pending starts and restarts and kills the owned utility process.
+Its shutdown starts resource cleanup concurrently with a 750 ms exit timer.
+Main also forces a still-running child to exit after one second if a script
+blocks the child event loop.
+Data transfer locks are released on intentional disposal as well as crashes.
+
 ## Supervisor (main process, 1 utilityProcess per connection)
 
 - `ensure(connectionId, uri, options)`: returns the live client (`lastUsedAt`

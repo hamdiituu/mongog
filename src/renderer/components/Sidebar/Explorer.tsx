@@ -215,7 +215,7 @@ function ExplorerTree({ compactHeader = false }: { compactHeader?: boolean }) {
   const handleConnectionToggle = async (pid: string) => {
     setProfileError(null);
     try {
-      if (connected[pid]) await disconnect(pid);
+      if (connected[pid] || useConnectionStore.getState().connecting[pid]) await disconnect(pid);
       else await connect(pid);
     } catch (err) {
       setProfileError((err as { message?: string }).message ?? String(err));
@@ -674,7 +674,7 @@ function ProfileNode({
     openChangeStream: state.openChangeStream,
   })));
   const openDataTransfer = useDataTransferStore((state) => state.open);
-  const [connectionBusy, setConnectionBusy] = useState(false);
+  const connecting = useConnectionStore(state => state.connecting[profile.id]);
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number; items: ContextMenuItem[] } | null>(null);
   const [maintenance, setMaintenance] = useState<MaintenanceAction | null>(null);
   const [namespaceAction, setNamespaceAction] = useState<NamespaceAction | null>(null);
@@ -702,13 +702,7 @@ function ProfileNode({
   const profileKey = `profile:${profile.id}`;
   const profileExpanded = !!search || isExpanded;
   const handleConnectionAction = async () => {
-    if (connectionBusy || databaseRenameActive) return;
-    setConnectionBusy(true);
-    try {
-      await onConnectionToggle();
-    } finally {
-      setConnectionBusy(false);
-    }
+    if (!databaseRenameActive) await onConnectionToggle();
   };
   const handleCollectionClick = (database: string, collection: string) => {
     openCollection({
@@ -1031,12 +1025,12 @@ function ProfileNode({
           type="button"
           className={isConnected ? 'btn btn-quiet' : 'btn'}
           style={{ minHeight: 22, padding: '1px 7px', fontSize: 11, flexShrink: 0 }}
-          disabled={connectionBusy || databaseRenameActive}
+          disabled={databaseRenameActive}
           title={databaseRenameActive ? 'A database rename is in progress on this connection.' : undefined}
           onClick={(event) => { event.stopPropagation(); void handleConnectionAction(); }}
           onDoubleClick={(event) => event.stopPropagation()}
         >
-          {connectionBusy && !isConnected ? 'Connecting…' : isConnected ? 'Disconnect' : 'Connect'}
+          {connecting || isConnected ? 'Disconnect' : 'Connect'}
         </button>
         <button
           style={s.settingsButton}
@@ -1224,7 +1218,7 @@ export function Explorer() {
     void window.mongog.workspace.save({
       tabs: state.tabs,
       activeTabId: state.activeTabId,
-      sidebarWidth: state.sidebarWidth,
+      sidebarWidth: state.sidebarWidth, groups: state.groups,
     }).catch(() => undefined);
   }, []);
 

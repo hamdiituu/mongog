@@ -19,6 +19,40 @@ export interface ReleaseNote {
  */
 export const RELEASE_NOTES = [
   {
+    version: '1.5.0',
+    releasedAt: '2026-12-29',
+    title: 'Tabs side by side and editing in the table',
+    summary: 'Tabs open next to each other and follow the order you know from VS Code, documents can be edited and pasted in the table, and Disconnect always disconnects.',
+    sections: [
+      {
+        kind: 'added',
+        items: [
+          'Open tabs side by side: drop a tab on the left or right edge, choose Split Right in its menu, or press Cmd/Ctrl+\\. The layout returns after a restart.',
+          'Each tab shows the colour of its connection.',
+          'Edit cells in the Documents table with a double-click, Enter or F2. Fields can be added, renamed and removed.',
+          'Copy documents and paste them into another collection. Documents that already exist are never changed.',
+          'Pin columns, duplicate a document and open an array as a table.',
+          'Explain sums up the cost of the query at the cursor, Pin keeps a result for the next run, and History reopens earlier scripts.',
+          'Scripts accept use, show dbs, show collections and more mongosh helpers.',
+        ],
+      },
+      {
+        kind: 'improved',
+        items: [
+          'Tabs can be dragged by any part to any position. A new tab opens beside the active one, and closing a tab returns to the one used before.',
+          'The unsaved mark or pin sits at the end of a tab, in place of the close button. A click on the pin unpins the tab, and a middle click closes it.',
+          'JSON is coloured in every view. Very long text stays plain.',
+        ],
+      },
+      {
+        kind: 'fixed',
+        items: [
+          'Disconnect no longer waits for a connection attempt or a server that does not answer, and unsaved tabs stay open.',
+        ],
+      },
+    ],
+  },
+  {
     version: '1.4.0',
     releasedAt: '2026-12-28',
     title: 'Paste mongosh commands and explore results as table, tree or JSON',

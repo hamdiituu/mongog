@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use mongodb::bson::Document;
 use serde_json::{Value, json};
-use tokio::sync::Mutex as AsyncMutex;
+use tokio::sync::{Mutex as AsyncMutex, watch};
 
 use crate::audit::{AuditContext, AuditService};
 use crate::error::{AppError, Category, Result};
@@ -32,7 +32,8 @@ struct Slot {
 
 pub struct Supervisor {
     slots: Mutex<HashMap<String, Slot>>,
-    /// Serializes connecting and closing of one connection.
+    /// Only opens queue. Closing invalidates every caller already waiting.
+    cancellations: Mutex<HashMap<String, watch::Sender<()>>>,
     locks: Mutex<HashMap<String, Arc<AsyncMutex<()>>>>,
     idle_timeout_ms: AtomicI64,
     audit: Arc<AuditService>,
@@ -43,6 +44,7 @@ impl Supervisor {
     pub fn new(audit: Arc<AuditService>, emit: Emit, idle_timeout_ms: i64) -> Arc<Self> {
         Arc::new(Self {
             slots: Mutex::default(),
+            cancellations: Mutex::default(),
             locks: Mutex::default(),
             idle_timeout_ms: AtomicI64::new(idle_timeout_ms),
             audit,
@@ -67,8 +69,13 @@ impl Supervisor {
         for (id, runtime) in open {
             runtime.close_idle_handles();
             if timeout_ms > 0 && runtime.is_idle(timeout_ms) {
-                self.disconnect(&id).await;
-                self.report_idle_disconnect(&id, timeout_ms);
+                let generation = self.cancellation(&id);
+                if let Ok(next) = self.detach(&id, Some(generation)).await
+                    && !next.has_changed().unwrap_or(true)
+                    && !self.is_connected(&id)
+                {
+                    self.report_idle_disconnect(&id, timeout_ms);
+                }
             }
         }
     }
@@ -103,14 +110,29 @@ impl Supervisor {
         self.locks.lock().unwrap().entry(id.into()).or_default().clone()
     }
 
-    pub async fn connect(&self, id: &str, uri: &str, overrides: &Document) -> Result<Arc<Runtime>> {
+    pub fn cancellation(&self, id: &str) -> watch::Receiver<()> {
+        self.cancellations.lock().unwrap().entry(id.into()).or_insert_with(|| watch::channel(()).0).subscribe()
+    }
+
+    pub async fn connect(
+        &self,
+        id: &str,
+        uri: &str,
+        overrides: &Document,
+        mut cancelled: watch::Receiver<()>,
+    ) -> Result<Arc<Runtime>> {
         let lock = self.lock(id);
         let _guard = lock.lock().await;
-        if let Ok(runtime) = self.get(id) {
-            return Ok(runtime);
-        }
+        let interrupted = || AppError::cancelled("Connection cancelled.");
         {
             let mut slots = self.slots.lock().unwrap();
+            if cancelled.has_changed().unwrap_or(true) {
+                return Err(interrupted());
+            }
+            if let Some(runtime) = slots.get(id).and_then(|s| s.runtime.clone()) {
+                runtime.touch();
+                return Ok(runtime);
+            }
             if slots.values().filter(|slot| slot.runtime.is_some() || slot.starting).count() >= MAX_RUNTIMES {
                 return Err(AppError::new(
                     Category::Unknown,
@@ -118,8 +140,8 @@ impl Supervisor {
                 ));
             }
             slots.entry(id.into()).or_default().starting = true;
+            self.state(id, json!({ "status": "connecting" }));
         }
-        self.state(id, json!({ "status": "connecting" }));
 
         let (audit, emit, connection_id) = (self.audit.clone(), self.emit.clone(), id.to_owned());
         let events = move |run_id: Option<&str>, mut payload: Value| {
@@ -129,14 +151,20 @@ impl Supervisor {
             payload["connectionId"] = connection_id.as_str().into();
             emit(ENGINE_EVENT, payload);
         };
-        let opened = Runtime::open(id, uri, overrides, Arc::new(events)).await;
+        let opened = tokio::select! {
+            biased;
+            _ = cancelled.changed() => return Err(interrupted()),
+            result = Runtime::open(id, uri, overrides, Arc::new(events)) => result,
+        };
         let mut slots = self.slots.lock().unwrap();
+        if cancelled.has_changed().unwrap_or(true) {
+            return Err(interrupted());
+        }
         match opened {
             Ok(runtime) => {
                 let runtime = Arc::new(runtime);
                 let slot = Slot { runtime: Some(runtime.clone()), starting: false };
                 slots.insert(id.into(), slot);
-                drop(slots);
                 self.state(
                     id,
                     json!({
@@ -148,7 +176,6 @@ impl Supervisor {
             }
             Err(error) => {
                 slots.remove(id);
-                drop(slots);
                 let error = error.redacted();
                 self.state(id, json!({ "status": "error", "error": error }));
                 Err(error)
@@ -170,13 +197,33 @@ impl Supervisor {
     }
 
     pub async fn disconnect(&self, id: &str) {
-        let lock = self.lock(id);
-        let _guard = lock.lock().await;
-        let slot = self.slots.lock().unwrap().remove(id);
-        if let Some(runtime) = slot.and_then(|slot| slot.runtime) {
-            runtime.close().await;
-            self.audit.interrupt_connection(id, "The connection was closed before the operation completed.");
+        let _ = self.detach(id, None).await;
+    }
+
+    // A save-and-connect may replace the old runtime only if no disconnect
+    // intervened during testing. Reserve the next generation before cleanup.
+    pub async fn detach(&self, id: &str, expected: Option<watch::Receiver<()>>) -> Result<watch::Receiver<()>> {
+        let (runtime, next) = {
+            let mut slots = self.slots.lock().unwrap();
+            if expected.is_some_and(|rx| rx.has_changed().unwrap_or(true)) {
+                return Err(AppError::cancelled("Connection cancelled."));
+            }
+            self.cancellations.lock().unwrap().remove(id);
+            let runtime = slots.remove(id).and_then(|slot| slot.runtime);
+            if let Some(runtime) = &runtime {
+                runtime.interrupt();
+                self.audit.interrupt_connection(id, "The connection was closed before the operation completed.");
+            }
+            (runtime, self.cancellation(id))
+        };
+        if let Some(runtime) = runtime {
+            // A stuck driver must not block the UI or the next explicit open.
+            let mut cleanup = tokio::spawn(async move { runtime.close().await });
+            if tokio::time::timeout(Duration::from_millis(750), &mut cleanup).await.is_err() {
+                cleanup.abort();
+            }
         }
+        Ok(next)
     }
 
     pub fn set_idle_timeout_ms(&self, timeout_ms: i64) {

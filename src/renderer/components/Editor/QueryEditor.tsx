@@ -261,7 +261,7 @@ export function QueryEditor({
         editor?.layout();
         if (connectedAtOpen) void runRef.current();
       });
-      editor.focus();
+      if (useWorkspaceStore.getState().activeTabId === tabId) editor.focus();
     });
     return () => {
       disposed = true;

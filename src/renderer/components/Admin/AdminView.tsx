@@ -441,8 +441,10 @@ function ChangesSection({ connectionId, database, collection, tabId }: Collectio
     if (observedRuntimeEpoch.current === runtimeEpoch) return;
     observedRuntimeEpoch.current = runtimeEpoch;
     setStreamId(null);
-    setError('Connection restarted after query cancellation. Start a new change stream.');
-  }, [runtimeEpoch]);
+    setError(useConnectionStore.getState().connected[connectionId]
+      ? 'Connection restarted after query cancellation. Start a new change stream.'
+      : 'Connection closed. Reconnect to start a new change stream.');
+  }, [runtimeEpoch, connectionId]);
 
   useEffect(() => {
     if (!streamId) return;

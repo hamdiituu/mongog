@@ -1,8 +1,9 @@
-import type { WorkspaceTab } from '../shared/domain/index.js';
+import type { WorkspaceTab, EditorGroup } from '../shared/domain/workspace.js';
 import { workspaceSaveSchema } from '../shared/ipc/index.js';
 
 export interface PersistedWorkspaceInput {
   tabs: WorkspaceTab[];
+  groups?: EditorGroup[];
   activeTabId: string | null;
   sidebarWidth: number;
 }

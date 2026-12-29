@@ -7,6 +7,7 @@ export const statementRange = { startLine: 1, startCol: 1, endLine: 1, endCol: 1
 export function resetWorkspaceStores(): void {
   useWorkspaceStore.setState({
     tabs: [],
+    groups: [],
     activeTabId: null,
     sidebarWidth: SIDEBAR_DEFAULT_WIDTH,
     results: {},

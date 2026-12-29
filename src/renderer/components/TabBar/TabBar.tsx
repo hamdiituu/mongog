@@ -12,17 +12,17 @@ import { useDataTransferStore } from '../../stores/data-transfer.js';
 import { useSettingsStore } from '../../stores/settings.js';
 import { Icon, type IconName } from '../Common/Icon.js';
 import { SEARCH_SHORTCUT } from '../../keyboard-shortcut.js';
-
-const TAB_DRAG_MIME = 'application/x-mongog-workspace-tab';
+import { useConnectionStore } from '../../stores/connections.js';
+import { beginTabDrag } from './tab-drag.js';
 
 const s: Record<string, React.CSSProperties> = {
   bar: {
-    display: 'flex', background: 'var(--color-panel)', borderBottom: '1px solid var(--color-border)',
-    minHeight: 36, overflow: 'hidden', flexShrink: 0,
+    display: 'flex', background: 'var(--color-panel)', boxShadow: 'inset 0 -1px var(--color-border)',
+    height: 36, overflow: 'hidden', flexShrink: 0,
   },
   actions: {
     display: 'flex', alignItems: 'center', gap: 2, padding: '0 6px', flexShrink: 0, alignSelf: 'stretch',
-    borderRight: '1px solid var(--color-border)',
+    borderLeft: '1px solid var(--color-border)',
   },
   tabViewport: {
     position: 'relative', flex: 1, minWidth: 0, alignSelf: 'stretch', overflow: 'hidden',
@@ -31,24 +31,21 @@ const s: Record<string, React.CSSProperties> = {
     display: 'flex', width: '100%', height: '100%', minWidth: 0, overflowX: 'auto', overflowY: 'hidden',
   },
   tab: {
-    position: 'relative', display: 'flex', alignItems: 'center', gap: 2, padding: '3px 4px',
-    fontSize: 12, borderRight: '1px solid var(--color-border)',
-    whiteSpace: 'nowrap', color: 'var(--color-text-muted)', minWidth: 0, flexShrink: 0,
+    position: 'relative', display: 'flex', alignItems: 'center', gap: 4, padding: '0 6px 0 10px',
+    fontSize: 12, borderRight: '1px solid var(--color-border)', cursor: 'pointer',
+    whiteSpace: 'nowrap', minWidth: 0, flexShrink: 0,
   },
-  tabActive: {
-    background: 'var(--color-app)', color: 'var(--color-text)',
-    boxShadow: 'inset 0 2px var(--color-accent-text)',
-  },
+  tabColor: { position: 'absolute', inset: '0 0 auto', height: 2 },
   tabIdentity: {
-    height: 24, minWidth: 0, display: 'flex', alignItems: 'center', gap: 6,
+    height: '100%', minWidth: 0, display: 'flex', alignItems: 'center', gap: 6,
   },
   tabSelect: {
-    height: 24, minWidth: 0, display: 'flex', alignItems: 'center', gap: 6,
-    padding: '0 4px', border: 0, borderRadius: 3, background: 'transparent',
+    height: '100%', minWidth: 0, display: 'flex', alignItems: 'center', gap: 6,
+    padding: 0, border: 0, background: 'transparent',
     color: 'inherit', font: 'inherit', whiteSpace: 'nowrap', cursor: 'pointer',
   },
   tabTitle: {
-    maxWidth: 160, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis',
+    maxWidth: 200, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis',
   },
   dirtyDot: { width: 6, height: 6, borderRadius: '50%', background: 'var(--color-warning)', flexShrink: 0 },
   betaBadge: {
@@ -56,18 +53,7 @@ const s: Record<string, React.CSSProperties> = {
     border: '1px solid var(--color-accent-text)', color: 'var(--color-accent-text)',
     textTransform: 'uppercase', letterSpacing: 0.4, flexShrink: 0,
   },
-  pinnedDivider: {
-    width: 1, alignSelf: 'stretch', flexShrink: 0, margin: '4px 3px',
-    background: 'var(--color-border-strong)',
-  },
-  dropBefore: {
-    position: 'absolute', left: -1, top: 3, bottom: 3, width: 2,
-    borderRadius: 2, background: 'var(--color-focus)', zIndex: 4,
-  },
-  dropAfter: {
-    position: 'absolute', right: -1, top: 3, bottom: 3, width: 2,
-    borderRadius: 2, background: 'var(--color-focus)', zIndex: 4,
-  },
+  pinnedDivider: { width: 1, alignSelf: 'stretch', flexShrink: 0, background: 'var(--color-border-strong)' },
   renameInput: {
     width: 130, minWidth: 72, border: '1px solid var(--color-focus)', borderRadius: 2,
     outline: 0, background: 'var(--color-input)', color: 'var(--color-text)',
@@ -90,11 +76,6 @@ const kindIcon: Record<WorkspaceTab['kind'], IconName> = {
   updates: 'update',
 };
 
-interface DropTarget {
-  tabId: string;
-  position: 'before' | 'after';
-}
-
 interface ScrollMetrics {
   clientWidth: number;
   scrollWidth: number;
@@ -108,32 +89,19 @@ interface ScrollDrag {
   scrollPerPixel: number;
 }
 
-export function TabBar() {
-  const {
-    tabs,
-    activeTabId,
-    closeTabs,
-    openQuery,
-    openSql,
-    reorderTab,
-    setTabPinned,
-    renameTab,
-  } = useWorkspaceStore(useShallow((state) => ({
+export function TabBar({ group = 0, actions = true }: { group?: number; actions?: boolean }) {
+  const { tabs, activeTabId, focused, closeTabs, setTabPinned, renameTab, moveTab } = useWorkspaceStore(useShallow(state => ({
     tabs: state.tabs,
-    activeTabId: state.activeTabId,
+    activeTabId: state.groups[group]?.active,
+    focused: state.groups[group]?.active === state.activeTabId,
     closeTabs: state.closeTabs,
-    openQuery: state.openQuery,
-    openSql: state.openSql,
-    reorderTab: state.reorderTab,
     setTabPinned: state.setTabPinned,
     renameTab: state.renameTab,
+    moveTab: state.moveTab,
   })));
-  const openGlobalSearch = useCommandPaletteStore((state) => state.open);
-  const openDataTransfer = useDataTransferStore((state) => state.open);
-  const toolbar = useSettingsStore((state) => state.settings.toolbar);
+  const ids = useWorkspaceStore(state => state.groups[group]?.ids);
+  const groupTabs = tabs.filter(t => ids?.includes(t.id));
   const [menu, setMenu] = useState<{ tabId: string; x: number; y: number } | null>(null);
-  const [draggingTabId, setDraggingTabId] = useState<string | null>(null);
-  const [dropTarget, setDropTarget] = useState<DropTarget | null>(null);
   const [renamingTabId, setRenamingTabId] = useState<string | null>(null);
   const [renameDraft, setRenameDraft] = useState('');
   const [scrollMetrics, setScrollMetrics] = useState<ScrollMetrics>({
@@ -144,9 +112,9 @@ export function TabBar() {
   const viewportRef = useRef<HTMLDivElement>(null);
   const tabsRef = useRef<HTMLDivElement>(null);
   const scrollDragRef = useRef<ScrollDrag | null>(null);
-  const pinnedCount = tabs.filter((tab) => tab.pinned).length;
-  const tabOrder = tabs.map((tab) => `${tab.id}:${tab.pinned ? 'p' : 'u'}`).join('|');
-  const hasToolbarActions = Object.values(toolbar).some(Boolean);
+  const pinnedCount = groupTabs.filter((tab) => tab.pinned).length;
+  const tabOrder = groupTabs.map((tab) => `${tab.id}:${tab.pinned ? 'p' : 'u'}`).join('|');
+
 
   const updateScrollMetrics = useCallback(() => {
     const tabStrip = tabsRef.current;
@@ -247,12 +215,12 @@ export function TabBar() {
   };
 
   const menuItems = (tabId: string): ContextMenuItem[] => {
-    const tab = tabs.find((candidate) => candidate.id === tabId);
+    const tab = groupTabs.find((candidate) => candidate.id === tabId);
     if (!tab) return [];
-    const left = bulkClosableTabIds(tabs, tabId, 'left');
-    const right = bulkClosableTabIds(tabs, tabId, 'right');
-    const others = bulkClosableTabIds(tabs, tabId, 'others');
-    const allUnpinned = bulkClosableTabIds(tabs, tabId, 'all');
+    const left = bulkClosableTabIds(groupTabs, tabId, 'left');
+    const right = bulkClosableTabIds(groupTabs, tabId, 'right');
+    const others = bulkClosableTabIds(groupTabs, tabId, 'others');
+    const allUnpinned = bulkClosableTabIds(groupTabs, tabId, 'all');
     return [
       ...(isTabRenameable(tab) ? [{
         label: 'Rename Tab…',
@@ -262,6 +230,7 @@ export function TabBar() {
         label: tab.pinned ? 'Unpin Tab' : 'Pin Tab',
         onSelect: () => setTabPinned(tab.id, !tab.pinned),
       },
+      { label: 'Split Right', disabled: groupTabs.length < 2, onSelect: () => moveTab(tabId, { group, edge: 'right' }) },
       { label: 'Close', separatorBefore: true, onSelect: () => closeTabs([tabId]) },
       { label: 'Close Others', disabled: others.length === 0, onSelect: () => closeTabs(others) },
       { label: 'Close Tabs to the Left', disabled: left.length === 0, onSelect: () => closeTabs(left) },
@@ -270,62 +239,8 @@ export function TabBar() {
     ];
   };
 
-  const handleDragOver = (event: React.DragEvent, target: WorkspaceTab) => {
-    const source = tabs.find((tab) => tab.id === draggingTabId);
-    if (!source || source.id === target.id || !!source.pinned !== !!target.pinned) {
-      setDropTarget(null);
-      return;
-    }
-    event.preventDefault();
-    event.dataTransfer.dropEffect = 'move';
-    const rect = event.currentTarget.getBoundingClientRect();
-    setDropTarget({
-      tabId: target.id,
-      position: event.clientX < rect.left + rect.width / 2 ? 'before' : 'after',
-    });
-  };
-
-  const finishDrag = () => {
-    setDraggingTabId(null);
-    setDropTarget(null);
-  };
-
   return (
     <div className="workspace-tab-bar" style={s.bar} data-testid="workspace-tab-bar">
-      {hasToolbarActions && (
-        <div style={s.actions} data-testid="workspace-tab-actions">
-          {toolbar.query && (
-            <button type="button" onClick={() => openQuery()} className="btn btn-quiet" title="New query tab">
-              <Icon name="plus" /> New query
-            </button>
-          )}
-          {toolbar.sql && (
-            <button type="button" onClick={() => openSql()} className="btn btn-quiet" title="New SQL tab (SQL is translated to MongoDB)">
-              <Icon name="plus" /> New SQL
-              <span style={s.betaBadge}>beta</span>
-            </button>
-          )}
-          {toolbar.search && (
-            <button
-              type="button"
-              aria-label="Open global search"
-              onClick={openGlobalSearch}
-              className="btn btn-quiet"
-              title={`Global search (${SEARCH_SHORTCUT})`}
-            >
-              <Icon name="search" />
-              Search
-              <kbd>{SEARCH_SHORTCUT}</kbd>
-            </button>
-          )}
-          {toolbar.transfer && (
-            <button type="button" onClick={() => openDataTransfer()} className="btn btn-quiet" title="Import files or copy collections">
-              <Icon name="transfer" />
-              Transfer
-            </button>
-          )}
-        </div>
-      )}
       <div
         ref={viewportRef}
         className="workspace-tab-viewport"
@@ -334,21 +249,21 @@ export function TabBar() {
       >
         <div
           ref={tabsRef}
-          id="workspace-tab-list"
+          data-strip={group}
+          id={"workspace-tab-list-" + group}
           className="workspace-tab-scroll"
           style={s.tabs}
           data-testid="workspace-tab-scroll"
         >
-          {tabs.map((tab, index) => (
+          {groupTabs.map((tab, index) => (
             <Fragment key={tab.id}>
-              {pinnedCount > 0 && pinnedCount < tabs.length && index === pinnedCount && (
+              {pinnedCount > 0 && pinnedCount < groupTabs.length && index === pinnedCount && (
                 <div style={s.pinnedDivider} data-testid="pinned-tab-divider" aria-hidden="true" />
               )}
               <Tab
                 tab={tab}
                 active={tab.id === activeTabId}
-                dragging={tab.id === draggingTabId}
-                dropPosition={dropTarget?.tabId === tab.id ? dropTarget.position : null}
+                focused={focused}
                 renaming={renamingTabId === tab.id}
                 renameDraft={renameDraft}
                 onRenameDraft={setRenameDraft}
@@ -359,29 +274,6 @@ export function TabBar() {
                   event.preventDefault();
                   setMenu({ tabId: tab.id, x: event.clientX, y: event.clientY });
                 }}
-                onDragStart={(event) => {
-                  event.dataTransfer.effectAllowed = 'move';
-                  event.dataTransfer.setData(TAB_DRAG_MIME, tab.id);
-                  event.dataTransfer.setData('text/plain', tab.title);
-                  setDraggingTabId(tab.id);
-                  setDropTarget(null);
-                }}
-                onDragOver={(event) => handleDragOver(event, tab)}
-                onDrop={(event) => {
-                  event.preventDefault();
-                  const sourceId = event.dataTransfer.getData(TAB_DRAG_MIME) || draggingTabId;
-                  const source = tabs.find((candidate) => candidate.id === sourceId);
-                  if (source && source.id !== tab.id && !!source.pinned === !!tab.pinned) {
-                    const rect = event.currentTarget.getBoundingClientRect();
-                    reorderTab(
-                      source.id,
-                      tab.id,
-                      event.clientX < rect.left + rect.width / 2 ? 'before' : 'after',
-                    );
-                  }
-                  finishDrag();
-                }}
-                onDragEnd={finishDrag}
               />
             </Fragment>
           ))}
@@ -392,7 +284,7 @@ export function TabBar() {
             data-testid="workspace-tab-scrollbar"
             role="scrollbar"
             aria-label="Workspace tabs"
-            aria-controls="workspace-tab-list"
+            aria-controls={"workspace-tab-list-" + group}
             aria-orientation="horizontal"
             aria-valuemin={0}
             aria-valuemax={Math.round(maxScrollLeft)}
@@ -456,6 +348,7 @@ export function TabBar() {
           </div>
         )}
       </div>
+      {actions && <WorkspaceActions />}
       {menu && (
         <ContextMenu
           x={menu.x}
@@ -471,8 +364,7 @@ export function TabBar() {
 interface TabProps {
   tab: WorkspaceTab;
   active: boolean;
-  dragging: boolean;
-  dropPosition: 'before' | 'after' | null;
+  focused: boolean;
   renaming: boolean;
   renameDraft: string;
   onRenameDraft: (value: string) => void;
@@ -480,17 +372,12 @@ interface TabProps {
   onCommitRename: () => void;
   onCancelRename: () => void;
   onContextMenu: (event: React.MouseEvent) => void;
-  onDragStart: (event: React.DragEvent) => void;
-  onDragOver: (event: React.DragEvent) => void;
-  onDrop: (event: React.DragEvent) => void;
-  onDragEnd: () => void;
 }
 
 function Tab({
   tab,
   active,
-  dragging,
-  dropPosition,
+  focused,
   renaming,
   renameDraft,
   onRenameDraft,
@@ -498,15 +385,14 @@ function Tab({
   onCommitRename,
   onCancelRename,
   onContextMenu,
-  onDragStart,
-  onDragOver,
-  onDrop,
-  onDragEnd,
 }: TabProps) {
-  const { setActiveTab, closeTab } = useWorkspaceStore(useShallow((state) => ({
+  const { setActiveTab, setTabPinned, closeTab } = useWorkspaceStore(useShallow((state) => ({
+    setTabPinned: state.setTabPinned,
     setActiveTab: state.setActiveTab,
     closeTab: state.closeTab,
   })));
+  const connectionId = tab.kind === 'connection-settings' ? tab.profileId : tab.connectionId;
+  const profile = useConnectionStore(state => state.profiles.find(p => p.id === connectionId));
   const inputRef = useRef<HTMLInputElement>(null);
   const cancelledRef = useRef(false);
 
@@ -523,36 +409,23 @@ function Tab({
       data-tab-kind={tab.kind}
       data-tab-pinned={tab.pinned ? 'true' : 'false'}
       data-tab-active={active ? 'true' : 'false'}
-      style={{ ...s.tab, ...(active ? s.tabActive : {}), ...(dragging ? { opacity: 0.45 } : {}) }}
+      data-tab-focused={active && focused ? 'true' : 'false'}
+      className="workspace-tab"
+      style={{ ...s.tab, touchAction: 'none', userSelect: 'none' }}
       onContextMenu={onContextMenu}
-      onDragOver={onDragOver}
-      onDrop={onDrop}
-      title={`${tab.kind}: ${tab.title}${tab.dirty ? ' (modified)' : ''}`}
+      onClick={event => {
+        if (!renaming && !(event.target as Element).closest('button')) setActiveTab(tab.id);
+      }}
+      onAuxClick={event => { if (event.button === 1) closeTab(tab.id); }}
+      onPointerDown={event => { if (!renaming) beginTabDrag(event, tab.id); }}
+      title={`${tab.kind}: ${tab.title}${tab.dirty ? ' (modified)' : ''}${profile ? ' — ' + profile.name : ''}`}
     >
-      {dropPosition === 'before' && <span style={s.dropBefore} data-testid="tab-drop-before" />}
-      {dropPosition === 'after' && <span style={s.dropAfter} data-testid="tab-drop-after" />}
-      <span
-        className="workspace-tab-drag-handle"
-        data-tab-drag-handle
-        draggable={!renaming}
-        role="img"
-        aria-label={`Drag to reorder ${tab.title} tab`}
-        title="Drag to reorder tab"
-        onDragStart={(event) => {
-          if (renaming) {
-            event.preventDefault();
-            return;
-          }
-          onDragStart(event);
-        }}
-        onDragEnd={onDragEnd}
-      >
-        <DragGripIcon />
-      </span>
+      {profile && <span data-tab-color aria-hidden="true" style={{
+        ...s.tabColor, backgroundColor: profile.color ?? 'var(--color-success)',
+      }} />}
       {renaming ? (
         <div style={s.tabIdentity}>
           <Icon name={kindIcon[tab.kind]} size={13} />
-          {tab.pinned && <PinIcon />}
           <input
             ref={inputRef}
             aria-label="Tab name"
@@ -576,14 +449,13 @@ function Tab({
               if (!cancelledRef.current) onCommitRename();
             }}
           />
-          {tab.dirty && <span style={s.dirtyDot} title="Modified" />}
         </div>
       ) : (
         <button
           type="button"
           className="workspace-tab-select"
           data-tab-select
-          aria-label={`Activate ${tab.title} tab`}
+          aria-label={`Activate ${tab.title} tab${profile ? ' — ' + profile.name : ''}`}
           aria-current={active ? 'page' : undefined}
           style={s.tabSelect}
           onClick={() => setActiveTab(tab.id)}
@@ -595,36 +467,27 @@ function Tab({
           }}
         >
           <Icon name={kindIcon[tab.kind]} size={13} />
-          {tab.pinned && <PinIcon />}
           <span style={s.tabTitle}>{tab.title}</span>
-          {tab.dirty && <span style={s.dirtyDot} title="Modified" />}
         </button>
       )}
       <button
         type="button"
         className="workspace-tab-close"
-        data-tab-close
-        aria-label={`Close ${tab.title}`}
-        title={`Close ${tab.title}`}
-        draggable={false}
+        {...(tab.pinned ? { 'data-tab-unpin': true } : { 'data-tab-close': true })}
+        data-dirty={tab.dirty || undefined}
+        aria-label={`${tab.pinned ? 'Unpin' : 'Close'} ${tab.title}`}
+        title={`${tab.pinned ? 'Unpin' : 'Close'} ${tab.title}`}
         onPointerDown={(event) => event.stopPropagation()}
-        onClick={(event) => { event.stopPropagation(); closeTab(tab.id); }}
-        onDragStart={(event) => event.preventDefault()}
-      >&#x2715;</button>
+        onClick={(event) => {
+          event.stopPropagation();
+          if (tab.pinned) setTabPinned(tab.id, false);
+          else closeTab(tab.id);
+        }}
+      >
+        {tab.pinned ? <PinIcon /> : <span className="workspace-tab-cross" aria-hidden="true">&#x2715;</span>}
+        {tab.dirty && <span className="workspace-tab-dirty" style={s.dirtyDot} title="Modified" />}
+      </button>
     </div>
-  );
-}
-
-function DragGripIcon() {
-  return (
-    <svg width="10" height="16" viewBox="0 0 10 16" fill="currentColor" aria-hidden="true">
-      <circle cx="3" cy="4" r="1" />
-      <circle cx="7" cy="4" r="1" />
-      <circle cx="3" cy="8" r="1" />
-      <circle cx="7" cy="8" r="1" />
-      <circle cx="3" cy="12" r="1" />
-      <circle cx="7" cy="12" r="1" />
-    </svg>
   );
 }
 
@@ -651,5 +514,48 @@ function PinIcon() {
       <path d="M6 2.5v3L4.5 8.75v1h7v-1L10 5.5v-3" />
       <path d="M8 9.75v3.75" />
     </svg>
+  );
+}
+
+export function WorkspaceActions() {
+  const openQuery = useWorkspaceStore(state => state.openQuery);
+  const openSql = useWorkspaceStore(state => state.openSql);
+  const openGlobalSearch = useCommandPaletteStore(state => state.open);
+  const openDataTransfer = useDataTransferStore(state => state.open);
+  const toolbar = useSettingsStore(state => state.settings.toolbar);
+  const hasToolbarActions = Object.values(toolbar).some(Boolean);
+  if (!hasToolbarActions) return null;
+  return (
+    <div style={s.actions} data-testid="workspace-tab-actions">
+      {toolbar.query && (
+        <button type="button" onClick={() => openQuery()} className="btn btn-quiet" title="New query tab">
+          <Icon name="query" /> <span className="workspace-action-label">New query</span>
+        </button>
+      )}
+      {toolbar.sql && (
+        <button type="button" onClick={() => openSql()} className="btn btn-quiet" title="New SQL tab (SQL is translated to MongoDB)">
+          <Icon name="sql" />
+          <span className="workspace-action-label">New SQL <span style={s.betaBadge}>beta</span></span>
+        </button>
+      )}
+      {toolbar.search && (
+        <button
+          type="button"
+          aria-label="Open global search"
+          onClick={openGlobalSearch}
+          className="btn btn-quiet"
+          title={`Global search (${SEARCH_SHORTCUT})`}
+        >
+          <Icon name="search" />
+          <span className="workspace-action-label">Search <kbd>{SEARCH_SHORTCUT}</kbd></span>
+        </button>
+      )}
+      {toolbar.transfer && (
+        <button type="button" onClick={() => openDataTransfer()} className="btn btn-quiet" title="Import files or copy collections">
+          <Icon name="transfer" />
+          <span className="workspace-action-label">Transfer</span>
+        </button>
+      )}
+    </div>
   );
 }

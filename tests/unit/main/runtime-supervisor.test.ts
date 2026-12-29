@@ -283,3 +283,34 @@ function databaseRenameEvent(status: DatabaseRenameProgressEvent['status']): Dat
     status, collectionCount: 1, movedCount: status === 'completed' ? 1 : 0,
   };
 }
+
+it('disconnect invalidates an outstanding start before it can publish ready', async () => {
+  const supervisor = new RuntimeSupervisor();
+  const ready = vi.fn();
+  supervisor.on('runtime-ready', ready);
+  const opening = supervisor.ensure('slow', 'mongodb://localhost').catch(() => null);
+  await supervisor.dispose('slow');
+  await opening;
+  expect(ready).not.toHaveBeenCalled();
+  expect(supervisor.get('slow')).toBeNull();
+});
+
+it('never restarts a disconnected profile after a delayed cancellation kill', async () => {
+  const supervisor = new RuntimeSupervisor();
+  const client = await supervisor.ensure('test', 'mongodb://localhost');
+  let finish!: () => void;
+  vi.spyOn(client, 'kill').mockImplementation(() => new Promise<void>(resolve => { finish = resolve; }));
+  const restart = supervisor.restart('test', { executionId: 'stuck', reason: 'timeout' });
+  await supervisor.dispose('test');
+  finish();
+  expect(await restart).toBeNull();
+  expect(supervisor.get('test')).toBeNull();
+});
+
+it('detaches a runtime even if its kill promise never settles', async () => {
+  const supervisor = new RuntimeSupervisor();
+  const client = await supervisor.ensure('test', 'mongodb://localhost');
+  vi.spyOn(client, 'kill').mockReturnValue(new Promise(() => {}));
+  await supervisor.dispose('test');
+  expect(supervisor.get('test')).toBeNull();
+}, 1500);

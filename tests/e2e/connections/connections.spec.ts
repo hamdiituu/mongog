@@ -176,7 +176,7 @@ test('Explorer creates and renames databases and disables mutations for read-onl
     await expect(collection).toBeVisible();
     await collection.click();
     const collectionTab = page.locator('[data-tab-kind="collection"][data-tab-active="true"]');
-    await expect(collectionTab).toHaveAttribute('title', `collection: ${source}.initial`);
+    await expect(collectionTab).toHaveAttribute('title', `collection: ${source}.initial — Database Ops E2E`);
 
     const mongoClient = new MongoClient(mongoUri);
     await mongoClient.connect();
@@ -201,7 +201,7 @@ test('Explorer creates and renames databases and disables mutations for read-onl
     await expect(renameJobs).toHaveCount(0);
     await expect(profileTree.getByRole('treeitem', { name: `Database ${target}` })).toBeVisible();
     await expect(profileTree.getByRole('treeitem', { name: `Database ${source}` })).toHaveCount(0);
-    await expect(collectionTab).toHaveAttribute('title', `collection: ${target}.initial`);
+    await expect(collectionTab).toHaveAttribute('title', `collection: ${target}.initial — Database Ops E2E`);
 
     const verify = new MongoClient(mongoUri);
     await verify.connect();

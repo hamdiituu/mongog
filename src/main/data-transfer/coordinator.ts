@@ -58,6 +58,7 @@ export class DataTransferCoordinator extends EventEmitter {
       if (job && isTerminal(event.status)) this.releaseJob(event.jobId);
       this.emit('progress', event);
     });
+    supervisor.on('runtime-disposed', (connectionId: string) => this.failJobsForConnection(connectionId));
     supervisor.on('runtime-exit', (connectionId: string) => this.failJobsForConnection(connectionId));
   }
 
@@ -445,26 +446,27 @@ export class DataTransferCoordinator extends EventEmitter {
   }
 
   private failJobsForConnection(connectionId: string): void {
-    for (const [jobId, job] of this.jobs) {
-      if (!job.connectionIds.includes(connectionId) || job.cancelled) continue;
-      job.cancelled = true;
-      this.emit('progress', {
-        jobId,
-        kind: job.kind,
-        status: 'failed',
-        phase: 'finalizing',
-        connectionIds: job.connectionIds,
-        datasetIndex: 0,
-        datasetCount: 0,
-        rowsRead: 0,
-        inserted: 0,
-        updated: 0,
-        skipped: 0,
-        errors: 1,
-        message: 'A connection runtime exited before data transfer completed.',
-      } satisfies DataJobProgressEvent);
-      this.releaseJob(jobId);
-    }
+    const jobId = this.lockedConnections.get(connectionId);
+    if (!jobId) return;
+    const job = this.jobs.get(jobId);
+    if (!job) return;
+    job.cancelled = true;
+    this.emit('progress', {
+      jobId,
+      kind: job.kind,
+      status: 'failed',
+      phase: 'finalizing',
+      connectionIds: job.connectionIds,
+      datasetIndex: 0,
+      datasetCount: 0,
+      rowsRead: 0,
+      inserted: 0,
+      updated: 0,
+      skipped: 0,
+      errors: 1,
+      message: 'A connection runtime exited before data transfer completed.',
+    } satisfies DataJobProgressEvent);
+    this.releaseJob(jobId);
   }
 }
 

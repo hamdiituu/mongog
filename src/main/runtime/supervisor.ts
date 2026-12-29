@@ -48,6 +48,8 @@ const DEFAULTS = { maxRuntimes: 10, idleTimeoutMS: DEFAULT_CONNECTION_IDLE_TIMEO
 export class RuntimeSupervisor extends EventEmitter {
   private runtimes = new Map<string, ManagedRuntime>();
   private restarts = new Map<string, Promise<RuntimeClient | null>>();
+  private opening = new Map<string, RuntimeClient>();
+  private generations = new Map<string, number>();
   private starting = new Map<string, Promise<RuntimeClient>>();
   private readonly maxRuntimes: number;
   private idleTimeoutMS: number;
@@ -76,9 +78,11 @@ export class RuntimeSupervisor extends EventEmitter {
     uri: string,
     options: Record<string, unknown> = {},
   ): Promise<RuntimeClient> {
+    const generation = this.generations.get(connectionId);
     const restarting = this.restarts.get(connectionId);
     if (restarting) {
       const client = await restarting;
+      if (generation !== this.generations.get(connectionId)) throw appError('Cancellation', 'Connection closed.');
       if (client) return client;
     }
     return this.ensureDirect(connectionId, uri, options);
@@ -113,7 +117,7 @@ export class RuntimeSupervisor extends EventEmitter {
     uri: string,
     options: Record<string, unknown>,
   ): Promise<RuntimeClient> {
-    if (this.runtimes.has(connectionId)) await this.dispose(connectionId);
+    this.runtimes.delete(connectionId); // ensureDirect already checked for a live client.
 
     // Other connections that are still starting already hold a slot.
     const startingElsewhere = [...this.starting.keys()].filter((id) => id !== connectionId).length;
@@ -126,15 +130,20 @@ export class RuntimeSupervisor extends EventEmitter {
     }
 
     const client = new RuntimeClient({ entryPath: resolveRuntimeEntry(), connectionId });
+    this.opening.set(connectionId, client);
+    const current = () => this.runtimes.get(connectionId)?.client === client;
     client.onEngineEvent((executionId, event: EngineEvent, tabId?: string, runId?: string) => {
+      if (!current()) return;
       this.trackEngineActivity(connectionId, executionId, event, tabId, runId);
       this.emit('engine-event', connectionId, executionId, event, tabId, runId);
     });
     client.onExportProgress((event: ExportProgressEvent) => {
+      if (!current()) return;
       this.trackExportActivity(connectionId, event);
       this.emit('export-progress', connectionId, event);
     });
     client.onDataJobProgress((event: DataJobProgressEvent) => {
+      if (!current()) return;
       this.trackDataJobProgress(event);
       this.emit('data-job-progress', connectionId, event);
     });
@@ -152,16 +161,21 @@ export class RuntimeSupervisor extends EventEmitter {
     let init: { pid: number; serverVersion: string };
     try {
       await client.start();
+      if (this.opening.get(connectionId) !== client) return client;
       init = await client.request<{ pid: number; serverVersion: string }>('init', {
         uri,
         options,
       });
     } catch (err) {
-      await client.kill().catch(() => undefined);
+      if (this.opening.get(connectionId) !== client) throw err;
+      this.opening.delete(connectionId);
+      void client.kill().catch(() => undefined);
       this.emit('runtime-connect-error', connectionId, serializeError(err));
       throw err;
     }
 
+    if (this.opening.get(connectionId) !== client) return client;
+    this.opening.delete(connectionId);
     const connectedAt = this.now();
     this.runtimes.set(connectionId, {
       client,
@@ -209,12 +223,15 @@ export class RuntimeSupervisor extends EventEmitter {
   }
 
   async dispose(connectionId: string): Promise<void> {
-    // A runtime that is still starting is not in the map yet; let it finish, then kill it.
-    const pending = this.starting.get(connectionId);
-    if (pending) await pending.catch(() => undefined);
-    const rt = this.runtimes.get(connectionId);
+    this.generations.set(connectionId, (this.generations.get(connectionId) ?? 0) + 1);
+    const client = this.opening.get(connectionId) ?? this.runtimes.get(connectionId)?.client;
+    this.opening.delete(connectionId);
+    this.starting.delete(connectionId);
+    this.restarts.delete(connectionId);
     this.runtimes.delete(connectionId);
-    if (rt) await rt.client.kill();
+    this.emit('runtime-disposed', connectionId);
+    // kill detaches the process and rejects pending IPC synchronously.
+    if (client) void client.kill().catch(() => undefined);
   }
 
   async terminate(connectionId: string, reason: string): Promise<void> {
@@ -252,10 +269,12 @@ export class RuntimeSupervisor extends EventEmitter {
   ): Promise<RuntimeClient | null> {
     const runtime = this.runtimes.get(connectionId);
     if (!runtime) return null;
+    const generation = this.generations.get(connectionId);
     const uri = runtime.uri;
     const options = { ...runtime.options };
     this.runtimes.delete(connectionId);
     await runtime.client.kill();
+    if (generation !== this.generations.get(connectionId)) return null;
     this.emit('runtime-restarting', connectionId, info);
     return this.ensureDirect(connectionId, uri, options);
   }
@@ -263,7 +282,7 @@ export class RuntimeSupervisor extends EventEmitter {
   async disposeAll(): Promise<void> {
     if (this.sweeper) clearInterval(this.sweeper);
     this.sweeper = null;
-    await Promise.all([...this.runtimes.keys()].map((id) => this.dispose(id)));
+    await Promise.all([...new Set([...this.runtimes.keys(), ...this.starting.keys(), ...this.restarts.keys()])].map(id => this.dispose(id)));
   }
 
   setIdleTimeoutMS(idleTimeoutMS: number, resetActivity = true): void {

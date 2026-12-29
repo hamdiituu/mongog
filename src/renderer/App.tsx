@@ -1,7 +1,7 @@
 import { lazy, memo, Suspense, useEffect, useRef, useCallback, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { Explorer } from './components/Sidebar/Explorer.js';
-import { TabBar } from './components/TabBar/TabBar.js';
+import { EditorGrid } from './components/TabBar/EditorGrid.js';
 import { QueryWorkspace } from './components/Editor/QueryWorkspace.js';
 import { SqlWorkspace } from './components/Sql/SqlWorkspace.js';
 import { AdminView } from './components/Admin/AdminView.js';
@@ -47,10 +47,10 @@ let savedWorkspaceFingerprint: string | null = null;
 
 export default function App() {
   // Select only what App renders: engine events update `results` many times per run.
-  const { activeTabId, tabs, sidebarWidth, restore } = useWorkspaceStore(useShallow((state) => ({
+  const { activeTabId, tabs, groups, sidebarWidth, restore } = useWorkspaceStore(useShallow((state) => ({
     activeTabId: state.activeTabId,
     tabs: state.tabs,
-    sidebarWidth: state.sidebarWidth,
+    sidebarWidth: state.sidebarWidth, groups: state.groups,
     restore: state.restore,
   })));
   const load = useConnectionStore((state) => state.load);
@@ -66,8 +66,8 @@ export default function App() {
     if (saveTimer) clearTimeout(saveTimer);
     saveTimer = null;
     const save = () => {
-      const { tabs: t, activeTabId: a, sidebarWidth: width } = useWorkspaceStore.getState();
-      const state = { tabs: t, activeTabId: a, sidebarWidth: width };
+      const { tabs: t, activeTabId: a, groups, sidebarWidth: width } = useWorkspaceStore.getState();
+      const state = { tabs: t, activeTabId: a, groups, sidebarWidth: width };
       // Skip saves where only renderer-only fields changed (column order, page size…).
       const fingerprint = persistedWorkspaceFingerprint(state);
       if (fingerprint !== null && fingerprint === savedWorkspaceFingerprint) return;
@@ -103,9 +103,9 @@ export default function App() {
       }
     }).catch(() => undefined).finally(() => {
       void useSavedLibraryStore.getState().load();
-      useWorkspaceStore.getState().openWelcome();
+      if (useWorkspaceStore.getState().groups.length < 2) useWorkspaceStore.getState().openWelcome();
       const current = useWorkspaceStore.getState();
-      workspaceMetadataRef.current = workspaceMetadataFingerprint(current.tabs, current.activeTabId);
+      workspaceMetadataRef.current = workspaceMetadataFingerprint(current.tabs, current.activeTabId, current.groups);
       workspaceReadyRef.current = true;
       setStartupReady(true);
       persist(0);
@@ -118,6 +118,7 @@ export default function App() {
     // console/result events in one commit instead of one commit per event.
     const batcher = createFrameBatcher<EngineEventPayload>((payloads) => {
       for (const payload of payloads) {
+        if (useConnectionStore.getState().disconnected[payload.connectionId]) continue;
         const store = useWorkspaceStore.getState();
         const routedTabId = payload.tabId && store.results[payload.tabId]
           ? payload.tabId
@@ -144,6 +145,7 @@ export default function App() {
 
   useEffect(() => {
     return window.mongog.events.onConnectionState((state) => {
+      if (useConnectionStore.getState().disconnected[state.connectionId]) return;
       useConnectionStore.getState().applyRuntimeState(state);
       if (state.status === 'restarting') {
         const message = 'Connection runtime restarted to cancel another query.';
@@ -243,17 +245,17 @@ export default function App() {
   // Persist workspace state on tab changes.
   useEffect(() => {
     if (!workspaceReadyRef.current) return;
-    const metadata = workspaceMetadataFingerprint(tabs, activeTabId);
+    const metadata = workspaceMetadataFingerprint(tabs, activeTabId, groups);
     const metadataChanged = metadata !== workspaceMetadataRef.current;
     workspaceMetadataRef.current = metadata;
     persist(metadataChanged ? 0 : 500);
-  }, [tabs, activeTabId, sidebarWidth, persist]);
+  }, [tabs, activeTabId, groups, sidebarWidth, persist]);
 
   // Save on window close.
   useEffect(() => {
     const onUnload = () => {
-      const { tabs: t, activeTabId: a, sidebarWidth: width } = useWorkspaceStore.getState();
-      void window.mongog.workspace.save({ tabs: t, activeTabId: a, sidebarWidth: width });
+      const { tabs: t, activeTabId: a, groups, sidebarWidth: width } = useWorkspaceStore.getState();
+      void window.mongog.workspace.save({ tabs: t, activeTabId: a, groups, sidebarWidth: width });
     };
     window.addEventListener('beforeunload', onUnload);
     return () => window.removeEventListener('beforeunload', onUnload);
@@ -278,8 +280,7 @@ export default function App() {
         flex: 1, minWidth: 0, minHeight: 0, display: 'flex',
         flexDirection: 'column', overflow: 'hidden',
       }}>
-        <TabBar />
-        <WorkspaceContent activeTabId={activeTabId} tabs={tabs} />
+        <EditorGrid><WorkspaceContent activeTabId={activeTabId} tabs={tabs} /></EditorGrid>
       </div>
     </div>
   );
@@ -306,18 +307,19 @@ function WorkspaceContent({
   activeTabId: string | null;
   tabs: WorkspaceTab[];
 }) {
+  const groups = useWorkspaceStore(state => state.groups);
   const [activatedTabIds, setActivatedTabIds] = useState<Set<string>>(() => new Set());
 
   useEffect(() => {
     setActivatedTabIds((current) => {
       const next = new Set(tabs.filter((tab) => current.has(tab.id)).map((tab) => tab.id));
-      if (activeTabId && tabs.some((tab) => tab.id === activeTabId)) next.add(activeTabId);
+      for (const group of groups) next.add(group.active);
       return setsEqual(current, next) ? current : next;
     });
-  }, [activeTabId, tabs]);
+  }, [groups, tabs]);
 
   const mountedTabs = tabs.filter((tab) => (
-    tab.kind === 'change-stream' || tab.id === activeTabId || activatedTabIds.has(tab.id)
+    tab.kind === 'change-stream' || groups.some(g => g.active === tab.id) || activatedTabIds.has(tab.id)
   ));
 
   if (!tabs.some((tab) => tab.id === activeTabId)) {
@@ -326,7 +328,7 @@ function WorkspaceContent({
         <div style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--color-text-faint)' }}>
           Select or create a tab to begin
         </div>
-        {mountedTabs.map((tab) => <TabSurface key={tab.id} tab={tab} active={false} />)}
+        {mountedTabs.map((tab) => <TabSurface key={tab.id} tab={tab} active={false} column={-1} />)}
       </>
     );
   }
@@ -334,25 +336,29 @@ function WorkspaceContent({
   return (
     <>
       {mountedTabs.map((tab) => (
-        <TabSurface key={tab.id} tab={tab} active={tab.id === activeTabId} />
+        <TabSurface key={tab.id} tab={tab} active={tab.id === activeTabId} column={groups.findIndex(g => g.active === tab.id)} />
       ))}
     </>
   );
 }
 
 /** Memoized: editing one tab replaces only that tab object, so the rest skip rendering. */
-const TabSurface = memo(function TabSurface({ tab, active }: { tab: WorkspaceTab; active: boolean }) {
+const TabSurface = memo(function TabSurface({ tab, active, column }: { tab: WorkspaceTab; active: boolean; column: number }) {
   return (
     <div
       data-tab-surface={tab.id}
       {...(tab.kind === 'collection' ? { 'data-collection-surface': tab.id } : {})}
       {...(tab.kind === 'change-stream' ? { 'data-change-stream-surface': tab.id } : {})}
-      aria-hidden={!active}
+      data-group-surface={column >= 0 ? column : undefined}
+      onPointerDownCapture={() => { if (!active) useWorkspaceStore.getState().setActiveTab(tab.id); }}
+      onFocusCapture={() => { if (!active) useWorkspaceStore.getState().setActiveTab(tab.id); }}
+      aria-hidden={column < 0}
       style={{
         flex: 1,
         minWidth: 0,
         minHeight: 0,
-        display: active ? 'flex' : 'none',
+        gridColumn: 2 * column + 1, gridRow: 2,
+        display: column >= 0 ? 'flex' : 'none',
         flexDirection: 'column',
         overflow: 'hidden',
       }}
@@ -368,9 +374,13 @@ function setsEqual(left: Set<string>, right: Set<string>): boolean {
   return left.size === right.size && Array.from(left).every((value) => right.has(value));
 }
 
-function workspaceMetadataFingerprint(tabs: WorkspaceTab[], activeTabId: string | null): string {
+function workspaceMetadataFingerprint(
+  tabs: WorkspaceTab[], activeTabId: string | null, groups: { ids: string[]; active: string }[],
+): string {
   return JSON.stringify({
     activeTabId,
+    // Width-only divider motion uses the same debounce as sidebar resizing.
+    groups: groups.map(({ ids, active }) => ({ ids, active })),
     tabs: tabs.map(({
       editorContent: _editorContent,
       sqlEditorContent: _sqlEditorContent,

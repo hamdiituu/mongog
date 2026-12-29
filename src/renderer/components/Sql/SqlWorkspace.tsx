@@ -25,7 +25,7 @@ const s: Record<string, React.CSSProperties> = {
     minWidth: 0, minHeight: 0, overflow: 'hidden',
   },
   toolbar: {
-    display: 'flex', gap: 6, padding: '5px 10px', background: 'var(--color-panel)',
+    display: 'flex', flexWrap: 'wrap', gap: 6, padding: '5px 10px', background: 'var(--color-panel)',
     borderBottom: '1px solid var(--color-border)', alignItems: 'center', flexShrink: 0,
   },
   select: {
@@ -348,7 +348,7 @@ export function SqlWorkspace({
       resizeObserver = new ResizeObserver(() => editor?.layout());
       resizeObserver.observe(editorHost.current);
       layoutFrame = requestAnimationFrame(() => editor?.layout());
-      editor.focus();
+      if (useWorkspaceStore.getState().activeTabId === tabId) editor.focus();
     });
     return () => {
       disposed = true;

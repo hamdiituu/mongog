@@ -187,7 +187,7 @@ export function CollectionBrowser({ tab }: { tab: WorkspaceTab }) {
       setBulkEditor(null);
       setBulkFailure(null);
       setError(null);
-      setNotice('Connection restarted after query cancellation. Refresh to open a new cursor.');
+      setNotice(isConnected ? 'Connection restarted after query cancellation. Refresh to open a new cursor.' : null);
     },
   });
   const { resetCount, totalCount, countLoading, countError, calculateTotalCount } = useTotalCount({

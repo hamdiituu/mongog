@@ -18,14 +18,14 @@ impl Ipc {
                     let state = &input["state"];
                     db.save_workspace(&json!({
                         "version": 1, "sidebarWidth": state["sidebarWidth"], "expandedNodeKeys": [],
-                        "tabs": state["tabs"], "activeTabId": state["activeTabId"],
+                        "groups": state["groups"], "tabs": state["tabs"], "activeTabId": state["activeTabId"],
                     }))?;
                     Ok(Value::Null)
                 }
                 "workspace:load" => Ok(db.workspace()?.map_or(Value::Null, |state| {
                     let width = state["sidebarWidth"].as_i64().filter(|width| SIDEBAR_WIDTHS.contains(width));
                     json!({
-                        "tabs": state["tabs"], "activeTabId": state["activeTabId"],
+                        "groups": state["groups"], "tabs": state["tabs"], "activeTabId": state["activeTabId"],
                         "sidebarWidth": width.unwrap_or(DEFAULT_SIDEBAR_WIDTH),
                     })
                 })),

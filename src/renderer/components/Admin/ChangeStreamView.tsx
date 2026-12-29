@@ -52,8 +52,10 @@ export function ChangeStreamView({ tab }: { tab: WorkspaceTab }) {
     if (observedRuntimeEpoch.current === runtimeEpoch) return;
     observedRuntimeEpoch.current = runtimeEpoch;
     setStreamId(null);
-    setError('Connection restarted after query cancellation. Start a new change stream.');
-  }, [runtimeEpoch]);
+    setError(useConnectionStore.getState().connected[connectionId]
+      ? 'Connection restarted after query cancellation. Start a new change stream.'
+      : 'Connection closed. Reconnect to start a new change stream.');
+  }, [runtimeEpoch, connectionId]);
 
   useEffect(() => {
     if (!streamId || !connectionId) return;
@@ -63,6 +65,7 @@ export function ChangeStreamView({ tab }: { tab: WorkspaceTab }) {
       polling.current = true;
       try {
         const result = await window.mongog.admin.pollChangeStream(connectionId, streamId, 50);
+        if (!live) return;
         if (result.events.length > 0) {
           setEvents((current) => [...result.events, ...current].slice(0, 250));
         }

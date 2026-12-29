@@ -196,16 +196,22 @@ impl Runtime {
         let _in_use = InUse(self);
         let mut closed = self.closed.subscribe();
         tokio::select! {
-            result = operation => result,
+            biased;
             _ = closed.wait_for(|closed| *closed) => {
                 Err(AppError::new(Category::UtilityProcessCrash, "The connection was closed."))
             }
+            result = operation => result,
         }
+    }
+
+    pub fn interrupt(&self) {
+        self.closed.send_replace(true);
     }
 
     /// Release everything. Work in progress ends with an error.
     pub async fn close(&self) {
-        self.closed.send_replace(true);
+        self.interrupt();
+        self.pages.clear();
         if let Some(host) = self.host.lock().await.take() {
             host.terminate();
         }
@@ -286,7 +292,7 @@ impl Runtime {
 
     /// Start a script; its results arrive as engine events.
     pub async fn execute(&self, mut request: Value) -> Result<String> {
-        let host = self.script_host().await?;
+        let host = self.work(self.script_host()).await?;
         let id = new_id();
         request["connectionId"] = self.id.as_str().into();
         self.executions.begin(&id, &request);
