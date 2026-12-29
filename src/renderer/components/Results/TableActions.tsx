@@ -8,7 +8,7 @@ import type { Comparison } from './document-query.js';
 import { cellProblem, type Document } from './cell-edit.js';
 import { fieldPath, isEmbedded, tableField, type OpenedArray, type ResultColumn } from './result-columns.js';
 import {
-  cellText, completeDocuments, copyText, selectedText, type CopyCell, type CopyRows, type FetchDocument,
+  cellText, completeDocuments, copyRows, copyText, type CopyCell, type CopyRows, type FetchDocument,
 } from './table-clipboard.js';
 import type { TableLayout } from './useTableLayout.js';
 
@@ -149,8 +149,8 @@ export function CopySelected({ rows, layout, mode, fetchFull }: {
   rows: DocumentRow[]; layout: TableLayout; mode: BsonDisplayMode; fetchFull: FetchDocument;
 }) {
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
-  const copy = (format: CopyRows, header = false) => void copyText(async () =>
-    selectedText(await completeDocuments(rows, fetchFull), layout.visible, mode, format, header));
+  const copy = (format: CopyRows, header = false) =>
+    void copyRows(rows, fetchFull, layout.visible, mode, format, header);
   return (
     <>
       <button className="btn" aria-haspopup="menu" onClick={(event) => {

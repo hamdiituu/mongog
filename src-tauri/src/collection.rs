@@ -1,4 +1,7 @@
 //! Reads and writes of the Documents browser.
+mod paste;
+pub use paste::{check_paste_size, paste};
+
 use std::collections::{HashMap, HashSet};
 use std::time::Duration;
 

@@ -106,7 +106,7 @@ fn into_document(value: Bson, label: &str, kind: &str) -> Result<Document> {
     }
 }
 
-fn refuse_executable_operators(value: &Bson, label: &str) -> Result<()> {
+pub(crate) fn refuse_executable_operators(value: &Bson, label: &str) -> Result<()> {
     match value {
         Bson::Array(items) => items.iter().try_for_each(|item| refuse_executable_operators(item, label)),
         Bson::Document(document) => document.iter().try_for_each(|(key, value)| {

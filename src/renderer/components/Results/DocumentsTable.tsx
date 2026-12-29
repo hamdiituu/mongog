@@ -10,7 +10,7 @@ import {
 } from './result-columns.js';
 import { filteredFields, simplePath } from './document-query.js';
 import { useTableLayout } from './useTableLayout.js';
-import type { FetchDocument } from './table-clipboard.js';
+import { copyRows, type FetchDocument } from './table-clipboard.js';
 import {
   ColumnChooser, CopySelected, copyCell, tableMenuItems, type CellEditing, type CellFilter, type TableMenu,
 } from './TableActions.js';
@@ -69,7 +69,7 @@ const DocumentTableRow = memo(function DocumentTableRow({
   row: DocumentRow;
   columns: ResultColumn[];
   onMenu: (menu: TableMenu) => void;
-  onCopy: (row: DocumentRow, column: ResultColumn) => void;
+  onCopy?: (row: DocumentRow, column: ResultColumn) => void;
   displayMode: BsonDisplayMode;
   open: boolean;
   selected: boolean;
@@ -122,7 +122,7 @@ const DocumentTableRow = memo(function DocumentTableRow({
             onMenu({ row, column, x: event.clientX, y: event.clientY });
           }}
           onKeyDown={(event) => {
-            if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'c' && !window.getSelection()?.toString()) {
+            if (onCopy && (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'c' && !window.getSelection()?.toString()) {
               event.preventDefault();
               onCopy(row, column);
             } else if (event.metaKey || event.ctrlKey || event.altKey) {
@@ -163,6 +163,8 @@ export function DocumentsTable({
     onApplyFilters: () => void;
     onClearFilters?: () => void;
     onCellFilter?: CellFilter;
+    onPasteDocuments: (text?: string) => void;
+    pasteBlocked: string | null;
   };
   columns: string[];
   rows: DocumentRow[];
@@ -268,7 +270,7 @@ export function DocumentsTable({
     );
   }
 
-  return (
+  const content = (
     <>
       {breadcrumb}
       <div style={{ ...s.toolbar, minHeight: 32, padding: '2px 8px', flexWrap: 'wrap' }}>
@@ -279,6 +281,10 @@ export function DocumentsTable({
         ))}
         <span style={{ flex: 1 }} />
         {selected.length > 0 && <CopySelected rows={selected} layout={layout} mode={displayMode} fetchFull={fetchFull} />}
+        {browser && view === 'Table' && (
+          <button className="btn" disabled={!!browser.pasteBlocked} title={browser.pasteBlocked ?? undefined}
+            onClick={() => browser.onPasteDocuments()}>Paste documents…</button>
+        )}
         {view === 'Table' && <ColumnChooser layout={layout} filters={[
           ...filters, ...Object.keys(browser?.columnFilters ?? {}),
         ]} />}
@@ -440,7 +446,7 @@ export function DocumentsTable({
               row={row}
               columns={columns}
               onMenu={setMenu}
-              onCopy={copy}
+              onCopy={browser ? undefined : copy}
               displayMode={displayMode}
               open={openRowKey === row.key}
               selected={selectedRowKeys.has(row.key)}
@@ -458,6 +464,42 @@ export function DocumentsTable({
     </div>
       )}
     </>
+  );
+  if (!browser) return content;
+
+  const acceptsClipboard = (target: EventTarget) => view === 'Table' && target instanceof HTMLElement &&
+    !target.closest('input, textarea, select, [contenteditable], .monaco-editor, [role="textbox"], [role="dialog"], dialog') &&
+    !document.querySelector('dialog[open], [role="dialog"][aria-modal="true"]');
+
+  return (
+    <div tabIndex={0} role="region" aria-label="Documents table" style={s.container}
+      onClickCapture={(event) => {
+        // Mouse selection should leave the table ready for keyboard shortcuts.
+        if (event.detail && event.target instanceof HTMLInputElement && event.target.type === 'checkbox' &&
+          event.currentTarget.contains(event.target)) {
+          event.currentTarget.focus({ preventScroll: true });
+        }
+      }}
+      onPaste={(event) => {
+        if (!acceptsClipboard(event.target)) return;
+        event.preventDefault();
+        browser.onPasteDocuments(event.clipboardData.getData('text/plain'));
+      }}
+      onKeyDown={(event) => {
+        if (event.defaultPrevented || !(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey ||
+          !acceptsClipboard(event.target)) return;
+        const key = event.key.toLowerCase();
+        if (key === 'c' && selected.length && !window.getSelection()?.toString()) {
+          event.preventDefault();
+          void copyRows(selected, fetchFull, layout.visible, displayMode, 'JSON');
+        } else if (key === 'v' && navigator.clipboard) {
+          event.preventDefault();
+          clearTimeout(opening.current);
+          if (!event.repeat) browser.onPasteDocuments();
+        }
+      }}>
+      {content}
+    </div>
   );
 }
 

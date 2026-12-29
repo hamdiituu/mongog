@@ -204,7 +204,7 @@ export function PageInspector({ view, rows: pageRows, mode, fetchFull, query }: 
           </>
         ) : (
           <button type="button" className="btn btn-quiet" disabled={rows.length === 0}
-            onClick={() => void copyText(async () => renderBson(await completeDocuments(rows, fetchFull), mode))}>
+            onClick={() => void copyText(async () => renderBson(await completeDocuments(rows, fetchFull), mode, true, 'editable'))}>
             Copy page
           </button>
         )}

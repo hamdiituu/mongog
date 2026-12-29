@@ -5,6 +5,7 @@ import {
 } from '../../../features/script-analysis/index.js';
 import type {
   CollectionBulkDeleteResult,
+  CollectionPasteInput,
   CollectionBulkUpdateInput,
   CollectionBulkUpdateResult,
   DocumentCriteriaText,
@@ -46,6 +47,8 @@ import { ColumnFilterHelp } from './ColumnFilterHelp.js';
 import { CriteriaPanel } from './CriteriaPanel.js';
 import { BulkEditorPanel, DocumentEditorPanel } from './DocumentEditors.js';
 import { DocumentsStatusBar } from './DocumentsStatusBar.js';
+import { PasteDialog } from './PasteDialog.js';
+import { parsePaste } from './parse-paste.js';
 import { DocumentsTable } from './DocumentsTable.js';
 import { documentsQuery, mergeCellFilter } from './document-query.js';
 import type { PageView } from './PageInspector.js';
@@ -100,7 +103,8 @@ export function CollectionBrowser({ tab }: { tab: WorkspaceTab }) {
   const connectionId = tab.connectionId ?? '';
   const database = tab.database ?? 'admin';
   const collection = tab.collection ?? '';
-  const readOnly = profiles.find((profile) => profile.id === connectionId)?.readOnly ?? true;
+  const profile = profiles.find((item) => item.id === connectionId);
+  const readOnly = profile?.readOnly ?? true;
   const isConnected = !!connected[connectionId];
   const documentsState = tab.documentsState ?? emptyDocumentCriteriaState();
   const draft = documentsState.draft;
@@ -733,6 +737,54 @@ export function CollectionBrowser({ tab }: { tab: WorkspaceTab }) {
     onEditSelected: (path) => void openBulkEditor(path.join('.')),
   });
 
+  const [paste, setPaste] = useState<(ReturnType<typeof parsePaste> & {
+    connectionId: string; database: string; collection: string;
+  }) | null>(null);
+  const pasteBlocked = editing.blocked ?? (edit ? 'Save or cancel the open edit first.' : null);
+  const preparePaste = async (text?: string) => {
+    if (pasteBlocked) return setError(pasteBlocked);
+    setError(null);
+    setNotice(null);
+    setBulkFailure(null);
+    if (text === undefined) {
+      try {
+        text = await navigator.clipboard.readText();
+      } catch {
+        setError('Could not read the clipboard. Allow clipboard access and try again.');
+        return;
+      }
+    }
+    if (useWorkspaceStore.getState().activeTabId !== tab.id) return;
+    try {
+      setPaste({ ...parsePaste(text), connectionId, database, collection });
+    } catch (caught) {
+      setError(errorMessage(caught));
+    }
+  };
+
+  const confirmPaste = async (onDuplicateId: CollectionPasteInput['onDuplicateId']) => {
+    if (!paste || pasteBlocked) return;
+    setPaste(null);
+    setEditorBusy(true);
+    try {
+      const result = await window.mongog.query.collectionPaste({
+        connectionId, database, collection, documentsEjson: paste.documentsEjson, onDuplicateId,
+      });
+      if (result.insertedCount) {
+        resetCount();
+        useSchemaCache.getState().invalidate(connectionId, database, collection);
+      }
+      await reloadCurrentPage();
+      const summary = `${result.insertedCount} inserted, ${result.skippedCount} skipped, ${result.failedCount} failed.`;
+      if (result.firstError) setError(`${summary} ${result.firstError}`);
+      else setNotice(summary);
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setEditorBusy(false);
+    }
+  };
+
   const patchBulkEditor = (partial: Partial<BulkEditorState>) => {
     setBulkEditor((current) => {
       if (!current) return current;
@@ -912,6 +964,12 @@ export function CollectionBrowser({ tab }: { tab: WorkspaceTab }) {
         )}
       </div>
 
+      {paste && paste.connectionId === connectionId && paste.database === database && paste.collection === collection && (
+        <PasteDialog connection={profile?.name ?? connectionId} database={database} collection={collection}
+          count={paste.documentsEjson.length} hasId={paste.hasId} blocked={pasteBlocked}
+          onCancel={() => setPaste(null)} onConfirm={(choice) => void confirmPaste(choice)} />
+      )}
+
       {exportOpen && (
         <ExportDialog
           title={`Export ${database}.${collection}`}
@@ -984,48 +1042,46 @@ export function CollectionBrowser({ tab }: { tab: WorkspaceTab }) {
           minHeight: documentPanelOpen ? 120 : 0, overflow: 'hidden',
         }}
       >
-        {rows.length === 0 && !loading && columns.length === 0 ? (
-          <div style={s.empty}>No documents found</div>
-        ) : (
-          <DocumentsTable
-            browser={{
-              connectionId,
-              database,
-              collection,
-              sortIndicators: sortIndicatorByColumn,
-              columnFilters,
-              columnFilterErrors,
-              appliedFilter: criteria.filter,
-              onSortColumn: applyColumnSort,
-              onMoveColumn: moveColumn,
-              onReset: () => updateTab(tab.id, {
-                documentsColumnOrder: undefined,
-                documentsColumnOrderManual: false,
-              }),
-              onColumnFilterChange: updateColumnFilter,
-              onApplyFilters: applyCriteria,
-              onClearFilters: criteria.filter.trim() === EMPTY_FILTER ? undefined : clearCriteria,
-              onCellFilter: filterByCell,
-            }}
-            columns={columns}
-            rows={rows}
-            loading={loading}
-            displayMode={displayMode}
-            openRowKey={selected?.key ?? null}
-            selectedRowKeys={selectedRowKeys}
-            selectionDisabled={busy || !!bulkEditor}
-            onOpenRow={(row) => void selectRow(row)}
-            onToggleRow={toggleRowSelection}
-            onToggleAllRows={toggleAllRows}
-            fetchFull={(envelope) => fetchFullEnvelope(
-              envelope,
-              'The complete document is too large and is no longer retained. Refresh to try again.',
-            )}
-            view={view}
-            onView={setView}
-            editing={editing}
-          />
-        )}
+        <DocumentsTable
+          browser={{
+            connectionId,
+            database,
+            collection,
+            sortIndicators: sortIndicatorByColumn,
+            columnFilters,
+            columnFilterErrors,
+            appliedFilter: criteria.filter,
+            onSortColumn: applyColumnSort,
+            onMoveColumn: moveColumn,
+            onReset: () => updateTab(tab.id, {
+              documentsColumnOrder: undefined,
+              documentsColumnOrderManual: false,
+            }),
+            onColumnFilterChange: updateColumnFilter,
+            onApplyFilters: applyCriteria,
+            onClearFilters: criteria.filter.trim() === EMPTY_FILTER ? undefined : clearCriteria,
+            onCellFilter: filterByCell,
+            onPasteDocuments: preparePaste,
+            pasteBlocked,
+          }}
+          columns={columns}
+          rows={rows}
+          loading={loading}
+          displayMode={displayMode}
+          openRowKey={selected?.key ?? null}
+          selectedRowKeys={selectedRowKeys}
+          selectionDisabled={busy || !!bulkEditor}
+          onOpenRow={(row) => void selectRow(row)}
+          onToggleRow={toggleRowSelection}
+          onToggleAllRows={toggleAllRows}
+          fetchFull={(envelope) => fetchFullEnvelope(
+            envelope,
+            'The complete document is too large and is no longer retained. Refresh to try again.',
+          )}
+          view={view}
+          onView={setView}
+          editing={editing}
+        />
         {edit && (
           <CellEditor edit={edit} onSave={(change) => write(edit.row, change)} onClose={closeEdit} />
         )}

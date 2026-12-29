@@ -344,13 +344,13 @@ function convertBsonConstructor(
       case 'NumberInt': {
         expectArgCount(name, args, 1);
         const value = staticScalar(sourceFile, args[0], sourceLength, label);
-        return typeof value === 'string' ? Int32.fromString(value) : new Int32(expectIntegerValue(name, value));
+        return Int32.fromString(typeof value === 'string' ? value : String(expectIntegerValue(name, value)));
       }
       case 'Long':
       case 'NumberLong': {
         expectArgCount(name, args, 1);
         const value = staticScalar(sourceFile, args[0], sourceLength, label);
-        if (typeof value === 'string') return Long.fromString(value);
+        if (typeof value === 'string') return Long.fromStringStrict(value);
         return Long.fromNumber(expectSafeIntegerValue(name, value));
       }
       case 'Double': {
@@ -366,7 +366,12 @@ function convertBsonConstructor(
         expectArgCount(name, args, 2);
         const subtype = expectInteger(name, args[0], sourceFile, sourceLength, label);
         if (subtype < 0 || subtype > 255) throw new Error('subtype must be between 0 and 255');
-        return Binary.createFromBase64(expectString(name, args[1]), subtype);
+        const text = expectString(name, args[1]);
+        const binary = Binary.createFromBase64(text, subtype);
+        if (binary.toString('base64').replace(/=+$/u, '') !== text.replace(/={1,2}$/u, '')) {
+          throw new Error('requires valid base64');
+        }
+        return binary;
       }
       case 'UUID': {
         expectArgCount(name, args, 1);

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { MAX_PASTE_DOCUMENTS, pasteExceedsLimit, PASTE_LIMIT_MESSAGE } from '../collection-paste.js';
 import type { AppError } from '../errors/index.js';
 import type { EjsonEnvelope } from '../ejson/index.js';
 import {
@@ -14,6 +15,8 @@ import type {
   CollectionDocumentsPage,
   CollectionBulkUpdateInput,
   CollectionBulkUpdateResult,
+  CollectionPasteInput,
+  CollectionPasteResult,
   CollectionBulkDeleteInput,
   CollectionBulkDeleteResult,
   CollectionMutationResult,
@@ -123,6 +126,7 @@ export const IpcChannels = {
   // ── Phase 3: Collection browser / document editor ──
   connCollectionFind: 'mongog:conn:collection:find',
   connCollectionCount: 'mongog:conn:collection:count',
+  connCollectionPaste: 'mongog:conn:collection:paste',
   connCollectionInsert: 'mongog:conn:collection:insert',
   connCollectionReplace: 'mongog:conn:collection:replace',
   connCollectionBulkUpdate: 'mongog:conn:collection:bulk-update',
@@ -837,6 +841,14 @@ export const connCollectionCountSchema = z.object({
   filterEjson: ejsonSchema,
 });
 
+export const connCollectionPasteSchema = z.object({
+  ...namespaceSchema,
+  documentsEjson: z.array(ejsonSchema).min(1).max(MAX_PASTE_DOCUMENTS),
+  onDuplicateId: z.enum(['skip', 'newId']),
+}).strict().refine(({ documentsEjson }) => !pasteExceedsLimit(documentsEjson), {
+  message: PASTE_LIMIT_MESSAGE,
+}) satisfies z.ZodType<CollectionPasteInput>;
+
 export const connCollectionInsertSchema = z.object({
   ...namespaceSchema,
   documentEjson: ejsonSchema,
@@ -1177,6 +1189,7 @@ export interface MongoGDesktopApi {
       collection: string;
       filterEjson: string;
     }): Promise<{ count: number }>;
+    collectionPaste(input: CollectionPasteInput): Promise<CollectionPasteResult>;
     collectionInsert(input: {
       connectionId: string;
       database: string;
