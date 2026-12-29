@@ -87,6 +87,7 @@ export function PageInspector({ view, rows: pageRows, mode, fetchFull, query }: 
       setLoading(null);
     }
   };
+  const copyPage = () => copyText(async () => renderBson(await completeDocuments(rows, fetchFull), mode, true, 'editable'));
   const step = (offset: number) => {
     if (matchCount) setCurrent((current + offset + matchCount) % matchCount);
   };
@@ -205,7 +206,7 @@ export function PageInspector({ view, rows: pageRows, mode, fetchFull, query }: 
           </>
         ) : (
           <button type="button" className="btn btn-quiet" disabled={rows.length === 0}
-            onClick={() => void copyText(async () => renderBson(await completeDocuments(rows, fetchFull), mode, true, 'editable'))}>
+            onClick={() => void copyPage()}>
             Copy page
           </button>
         )}
@@ -217,6 +218,14 @@ export function PageInspector({ view, rows: pageRows, mode, fetchFull, query }: 
           ...(query ? { height: Math.min(300, virtual.getTotalSize() + 2), border: '1px solid var(--color-border)' } : {}),
         }}
         tabIndex={0}
+        data-select-all="text"
+        onCopy={(event) => {
+          // Only the rows on screen exist, so copying everything has to take the page itself.
+          const selection = window.getSelection();
+          if (selection?.anchorNode !== event.currentTarget || selection.focusNode !== event.currentTarget) return;
+          event.preventDefault();
+          void copyPage();
+        }}
         {...(view === 'Tree' ? {
           role: 'tree', 'aria-label': 'Documents on this page', onKeyDown: onTreeKeyDown,
           ...(activeIndex >= 0 ? { 'aria-activedescendant': optionId(activeIndex) } : {}),

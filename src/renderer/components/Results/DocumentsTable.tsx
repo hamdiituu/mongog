@@ -307,7 +307,7 @@ export function DocumentsTable({
       {view !== 'Table' ? (
         <PageInspector view={view} rows={rows} mode={displayMode} fetchFull={fetchFull} query={!fill} />
       ) : (
-    <div ref={scroll} data-testid={browser ? undefined : 'query-documents-table-wrap'}
+    <div ref={scroll} data-select-all="rows" data-testid={browser ? undefined : 'query-documents-table-wrap'}
       style={fill ? s.tableWrap : { ...s.tableWrap, maxHeight: 300, border: '1px solid var(--color-border)' }}>
       {menu && <ContextMenu x={menu.x} y={menu.y} onClose={() => setMenu(null)}
         items={tableMenuItems(menu, {
@@ -487,7 +487,7 @@ export function DocumentsTable({
     !document.querySelector('dialog[open], [role="dialog"][aria-modal="true"]');
 
   return (
-    <div ref={(region) => (region ? allowPaste(region) : undefined)} tabIndex={0} role="region" aria-label="Documents table" style={s.container}
+    <div ref={(region) => (region ? allowPaste(region) : undefined)} tabIndex={0} role="region" aria-label="Documents table" data-select-all="rows" style={s.container}
       onClickCapture={(event) => {
         // Mouse selection should leave the table ready for keyboard shortcuts.
         if (event.detail && event.target instanceof HTMLInputElement && event.target.type === 'checkbox' &&
