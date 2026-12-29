@@ -72,7 +72,8 @@ struct Release {
 
 #[derive(Clone, Debug, Default, PartialEq)]
 struct Package {
-    name: String,
+    /// The address below the feed, such as `files/2.0.0/macos/arm64/a.zip`.
+    path: String,
     sha512: String,
     size: u64,
 }
@@ -227,11 +228,15 @@ impl Feed {
     }
 
     fn package_path(&self, package: &Package) -> PathBuf {
-        self.cache.join("mongog-updater/pending").join(&package.name)
+        self.cache.join("mongog-updater/pending").join(package.name())
     }
 }
 
 impl Package {
+    fn name(&self) -> &str {
+        self.path.rsplit('/').next().unwrap_or_default()
+    }
+
     fn verify(&self, hash: Sha512) -> Result<()> {
         let matches = BASE64_STANDARD.encode(hash.finalize()) == self.sha512;
         if matches { Ok(()) } else { Err(failed("sha512 checksum mismatch")) }
@@ -251,18 +256,21 @@ fn latest_release(feed: &Feed) -> Result<Release> {
     parse_manifest(&manifest, std::env::consts::ARCH)
 }
 
-/// Reads the lines that `scripts/generate-update-manifests.mjs` writes.
+/// Reads the lines that `scripts/generate-update-manifests.mjs` or the website
+/// writes. The website does not indent the list and puts packages into folders.
 fn parse_manifest(manifest: &str, arch: &str) -> Result<Release> {
     let mut version = None;
     let mut packages = Vec::<Package>::new();
     for line in manifest.lines() {
         let Some((key, value)) = line.split_once(':') else { continue };
         let value = value.trim().trim_matches(['\'', '"']);
-        match (key, packages.last_mut()) {
-            ("version", _) => version = Some(value.to_owned()),
-            ("  - url", _) => packages.push(Package { name: value.into(), ..Package::default() }),
-            ("    sha512", Some(package)) => package.sha512 = value.into(),
-            ("    size", Some(package)) => package.size = value.parse().map_err(failed)?,
+        let nested = key.starts_with(' ');
+        match (key.trim_start(), packages.last_mut()) {
+            ("version", _) if !nested => version = Some(value.to_owned()),
+            ("- url", _) => packages.push(Package { path: value.into(), ..Package::default() }),
+            // The same keys without indentation repeat the first package.
+            ("sha512", Some(package)) if nested => package.sha512 = value.into(),
+            ("size", Some(package)) if nested => package.size = value.parse().map_err(failed)?,
             _ => {}
         }
     }
@@ -270,11 +278,11 @@ fn parse_manifest(manifest: &str, arch: &str) -> Result<Release> {
     // macOS has a package for each architecture; the others have a single one.
     let suffix = if arch == "aarch64" { "-arm64.zip" } else { "-x64.zip" };
     let single = packages.len() == 1;
-    let package = packages.into_iter().find(|package| single || package.name.ends_with(suffix));
+    let package = packages.into_iter().find(|package| single || package.name().ends_with(suffix));
     let package = package.ok_or_else(|| failed("there is no package for this computer"))?;
-    // The name becomes part of a path.
+    // Every part becomes part of an address, and the last one of a local path.
     let safe = |c: char| c.is_ascii_alphanumeric() || "._-".contains(c);
-    if !package.name.chars().all(safe) || package.name.starts_with('.') || package.name.is_empty() {
+    if package.path.split('/').any(|part| part.is_empty() || part.starts_with('.') || !part.chars().all(safe)) {
         return Err(failed("the package has an invalid name"));
     }
     Ok(Release { version, package })
@@ -297,7 +305,7 @@ fn download(feed: &Feed, package: &Package, progress: &dyn Fn(u64)) -> Result<()
 }
 
 fn save(feed: &Feed, package: &Package, path: &Path, progress: &dyn Fn(u64)) -> Result<()> {
-    let mut body = feed.get(&package.name, DOWNLOAD_TIMEOUT)?.into_reader().take(package.size + 1);
+    let mut body = feed.get(&package.path, DOWNLOAD_TIMEOUT)?.into_reader().take(package.size + 1);
     let mut file = std::fs::File::create(path).map_err(failed)?;
     let mut hash = Sha512::new();
     let mut buffer = vec![0; 256 * 1024];
@@ -413,10 +421,27 @@ mod tests {
         );
         let release = parse_manifest(&mac, "x86_64").unwrap();
         let name = "MongoG-2.0.0-macOS-x64.zip";
-        assert_eq!(release.package, Package { name: name.into(), sha512: format!("{name}-hash"), size: 7 });
-        assert!(parse_manifest(&mac, "aarch64").unwrap().package.name.ends_with("-arm64.zip"));
-        for name in ["../a", "https://x/a", "..", "", "a/b", "-\\b"] {
+        assert_eq!(release.package, Package { path: name.into(), sha512: format!("{name}-hash"), size: 7 });
+        assert!(parse_manifest(&mac, "aarch64").unwrap().package.name().ends_with("-arm64.zip"));
+        for name in ["../a", "https://x/a", "..", "", "/a", "a//b", "a/../b", "a/", "-\\b"] {
             assert!(parse_manifest(&format!("version: 2.0.0\nfiles:\n{}", package(name)), "x86_64").is_err(), "{name}");
         }
+    }
+
+    #[test]
+    fn manifests_of_the_website_are_read() {
+        let manifest = "version: 1.5.0\nfiles:\n\
+            - url: files/1.5.0/macos/arm64/MongoG-1.5.0-macOS-arm64.zip\n  sha512: arm==\n  size: 7\n\
+            - url: files/1.5.0/macos/x64/MongoG-1.5.0-macOS-x64.zip\n  sha512: x64==\n  size: 8\n\
+            path: files/1.5.0/macos/arm64/MongoG-1.5.0-macOS-arm64.zip\nsha512: arm==\n\
+            releaseDate: 2026-12-29T22:30:25.4692840Z\n";
+        let path = "files/1.5.0/macos/x64/MongoG-1.5.0-macOS-x64.zip";
+        let expected = Package { path: path.into(), sha512: "x64==".into(), size: 8 };
+        assert_eq!(parse_manifest(manifest, "x86_64").unwrap(), Release { version: "1.5.0".into(), package: expected });
+        let package = parse_manifest(manifest, "aarch64").unwrap().package;
+        assert_eq!((package.name(), package.sha512.as_str()), ("MongoG-1.5.0-macOS-arm64.zip", "arm=="));
+        let feed = Feed { url: "u".into(), device_id: None, cache: "cache".into() };
+        let expected = Path::new("cache/mongog-updater/pending/MongoG-1.5.0-macOS-arm64.zip");
+        assert_eq!(feed.package_path(&package), expected);
     }
 }
