@@ -17,12 +17,12 @@ import { beginTabDrag } from './tab-drag.js';
 
 const s: Record<string, React.CSSProperties> = {
   bar: {
-    display: 'flex', background: 'var(--color-panel)', borderBottom: '1px solid var(--color-border)',
-    minHeight: 36, overflow: 'hidden', flexShrink: 0,
+    display: 'flex', background: 'var(--color-panel)', boxShadow: 'inset 0 -1px var(--color-border)',
+    height: 36, overflow: 'hidden', flexShrink: 0,
   },
   actions: {
     display: 'flex', alignItems: 'center', gap: 2, padding: '0 6px', flexShrink: 0, alignSelf: 'stretch',
-    borderRight: '1px solid var(--color-border)',
+    borderLeft: '1px solid var(--color-border)',
   },
   tabViewport: {
     position: 'relative', flex: 1, minWidth: 0, alignSelf: 'stretch', overflow: 'hidden',
@@ -31,24 +31,21 @@ const s: Record<string, React.CSSProperties> = {
     display: 'flex', width: '100%', height: '100%', minWidth: 0, overflowX: 'auto', overflowY: 'hidden',
   },
   tab: {
-    position: 'relative', display: 'flex', alignItems: 'center', gap: 2, padding: '3px 4px',
-    fontSize: 12, borderRight: '1px solid var(--color-border)',
-    whiteSpace: 'nowrap', color: 'var(--color-text-muted)', minWidth: 0, flexShrink: 0,
+    position: 'relative', display: 'flex', alignItems: 'center', gap: 4, padding: '0 6px 0 10px',
+    fontSize: 12, borderRight: '1px solid var(--color-border)', cursor: 'pointer',
+    whiteSpace: 'nowrap', minWidth: 0, flexShrink: 0,
   },
-  tabActive: {
-    background: 'var(--color-app)', color: 'var(--color-text)',
-    boxShadow: 'inset 0 2px var(--color-accent-text)',
-  },
+  tabColor: { position: 'absolute', inset: '0 0 auto', height: 2 },
   tabIdentity: {
-    height: 24, minWidth: 0, display: 'flex', alignItems: 'center', gap: 6,
+    height: '100%', minWidth: 0, display: 'flex', alignItems: 'center', gap: 6,
   },
   tabSelect: {
-    height: 24, minWidth: 0, display: 'flex', alignItems: 'center', gap: 6,
-    padding: '0 4px', border: 0, borderRadius: 3, background: 'transparent',
+    height: '100%', minWidth: 0, display: 'flex', alignItems: 'center', gap: 6,
+    padding: 0, border: 0, background: 'transparent',
     color: 'inherit', font: 'inherit', whiteSpace: 'nowrap', cursor: 'pointer',
   },
   tabTitle: {
-    maxWidth: 160, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis',
+    maxWidth: 200, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis',
   },
   dirtyDot: { width: 6, height: 6, borderRadius: '50%', background: 'var(--color-warning)', flexShrink: 0 },
   betaBadge: {
@@ -56,10 +53,7 @@ const s: Record<string, React.CSSProperties> = {
     border: '1px solid var(--color-accent-text)', color: 'var(--color-accent-text)',
     textTransform: 'uppercase', letterSpacing: 0.4, flexShrink: 0,
   },
-  pinnedDivider: {
-    width: 1, alignSelf: 'stretch', flexShrink: 0, margin: '4px 3px',
-    background: 'var(--color-border-strong)',
-  },
+  pinnedDivider: { width: 1, alignSelf: 'stretch', flexShrink: 0, background: 'var(--color-border-strong)' },
   renameInput: {
     width: 130, minWidth: 72, border: '1px solid var(--color-focus)', borderRadius: 2,
     outline: 0, background: 'var(--color-input)', color: 'var(--color-text)',
@@ -95,10 +89,11 @@ interface ScrollDrag {
   scrollPerPixel: number;
 }
 
-export function TabBar({ group = 0, split = false }: { group?: number; split?: boolean }) {
-  const { tabs, activeTabId, closeTabs, setTabPinned, renameTab, moveTab } = useWorkspaceStore(useShallow(state => ({
+export function TabBar({ group = 0, actions = true }: { group?: number; actions?: boolean }) {
+  const { tabs, activeTabId, focused, closeTabs, setTabPinned, renameTab, moveTab } = useWorkspaceStore(useShallow(state => ({
     tabs: state.tabs,
     activeTabId: state.groups[group]?.active,
+    focused: state.groups[group]?.active === state.activeTabId,
     closeTabs: state.closeTabs,
     setTabPinned: state.setTabPinned,
     renameTab: state.renameTab,
@@ -246,7 +241,6 @@ export function TabBar({ group = 0, split = false }: { group?: number; split?: b
 
   return (
     <div className="workspace-tab-bar" style={s.bar} data-testid="workspace-tab-bar">
-      {!split && <WorkspaceActions />}
       <div
         ref={viewportRef}
         className="workspace-tab-viewport"
@@ -269,6 +263,7 @@ export function TabBar({ group = 0, split = false }: { group?: number; split?: b
               <Tab
                 tab={tab}
                 active={tab.id === activeTabId}
+                focused={focused}
                 renaming={renamingTabId === tab.id}
                 renameDraft={renameDraft}
                 onRenameDraft={setRenameDraft}
@@ -353,6 +348,7 @@ export function TabBar({ group = 0, split = false }: { group?: number; split?: b
           </div>
         )}
       </div>
+      {actions && <WorkspaceActions />}
       {menu && (
         <ContextMenu
           x={menu.x}
@@ -368,6 +364,7 @@ export function TabBar({ group = 0, split = false }: { group?: number; split?: b
 interface TabProps {
   tab: WorkspaceTab;
   active: boolean;
+  focused: boolean;
   renaming: boolean;
   renameDraft: string;
   onRenameDraft: (value: string) => void;
@@ -380,6 +377,7 @@ interface TabProps {
 function Tab({
   tab,
   active,
+  focused,
   renaming,
   renameDraft,
   onRenameDraft,
@@ -388,7 +386,8 @@ function Tab({
   onCancelRename,
   onContextMenu,
 }: TabProps) {
-  const { setActiveTab, closeTab } = useWorkspaceStore(useShallow((state) => ({
+  const { setActiveTab, setTabPinned, closeTab } = useWorkspaceStore(useShallow((state) => ({
+    setTabPinned: state.setTabPinned,
     setActiveTab: state.setActiveTab,
     closeTab: state.closeTab,
   })));
@@ -410,31 +409,23 @@ function Tab({
       data-tab-kind={tab.kind}
       data-tab-pinned={tab.pinned ? 'true' : 'false'}
       data-tab-active={active ? 'true' : 'false'}
-      style={{ ...s.tab, ...(active ? s.tabActive : {}), touchAction: 'none', userSelect: 'none' }}
+      data-tab-focused={active && focused ? 'true' : 'false'}
+      className="workspace-tab"
+      style={{ ...s.tab, touchAction: 'none', userSelect: 'none' }}
       onContextMenu={onContextMenu}
       onClick={event => {
         if (!renaming && !(event.target as Element).closest('button')) setActiveTab(tab.id);
       }}
+      onAuxClick={event => { if (event.button === 1) closeTab(tab.id); }}
       onPointerDown={event => { if (!renaming) beginTabDrag(event, tab.id); }}
       title={`${tab.kind}: ${tab.title}${tab.dirty ? ' (modified)' : ''}${profile ? ' — ' + profile.name : ''}`}
     >
       {profile && <span data-tab-color aria-hidden="true" style={{
-        width: 8, height: 8, borderRadius: '50%', flexShrink: 0,
-        backgroundColor: profile.color ?? 'var(--color-success)', outline: '1px solid var(--color-text-muted)',
+        ...s.tabColor, backgroundColor: profile.color ?? 'var(--color-success)',
       }} />}
-      <span
-        className="workspace-tab-drag-handle"
-        data-tab-drag-handle
-        role="img"
-        aria-label={`Drag to reorder ${tab.title} tab`}
-        title="Drag to reorder tab"
-      >
-        <DragGripIcon />
-      </span>
       {renaming ? (
         <div style={s.tabIdentity}>
           <Icon name={kindIcon[tab.kind]} size={13} />
-          {tab.pinned && <PinIcon />}
           <input
             ref={inputRef}
             aria-label="Tab name"
@@ -458,7 +449,6 @@ function Tab({
               if (!cancelledRef.current) onCommitRename();
             }}
           />
-          {tab.dirty && <span style={s.dirtyDot} title="Modified" />}
         </div>
       ) : (
         <button
@@ -477,36 +467,27 @@ function Tab({
           }}
         >
           <Icon name={kindIcon[tab.kind]} size={13} />
-          {tab.pinned && <PinIcon />}
           <span style={s.tabTitle}>{tab.title}</span>
-          {tab.dirty && <span style={s.dirtyDot} title="Modified" />}
         </button>
       )}
       <button
         type="button"
         className="workspace-tab-close"
-        data-tab-close
-        aria-label={`Close ${tab.title}`}
-        title={`Close ${tab.title}`}
-        draggable={false}
+        {...(tab.pinned ? { 'data-tab-unpin': true } : { 'data-tab-close': true })}
+        data-dirty={tab.dirty || undefined}
+        aria-label={`${tab.pinned ? 'Unpin' : 'Close'} ${tab.title}`}
+        title={`${tab.pinned ? 'Unpin' : 'Close'} ${tab.title}`}
         onPointerDown={(event) => event.stopPropagation()}
-        onClick={(event) => { event.stopPropagation(); closeTab(tab.id); }}
-        onDragStart={(event) => event.preventDefault()}
-      >&#x2715;</button>
+        onClick={(event) => {
+          event.stopPropagation();
+          if (tab.pinned) setTabPinned(tab.id, false);
+          else closeTab(tab.id);
+        }}
+      >
+        {tab.pinned ? <PinIcon /> : <span className="workspace-tab-cross" aria-hidden="true">&#x2715;</span>}
+        {tab.dirty && <span className="workspace-tab-dirty" style={s.dirtyDot} title="Modified" />}
+      </button>
     </div>
-  );
-}
-
-function DragGripIcon() {
-  return (
-    <svg width="10" height="16" viewBox="0 0 10 16" fill="currentColor" aria-hidden="true">
-      <circle cx="3" cy="4" r="1" />
-      <circle cx="7" cy="4" r="1" />
-      <circle cx="3" cy="8" r="1" />
-      <circle cx="7" cy="8" r="1" />
-      <circle cx="3" cy="12" r="1" />
-      <circle cx="7" cy="12" r="1" />
-    </svg>
   );
 }
 
@@ -548,13 +529,13 @@ export function WorkspaceActions() {
     <div style={s.actions} data-testid="workspace-tab-actions">
       {toolbar.query && (
         <button type="button" onClick={() => openQuery()} className="btn btn-quiet" title="New query tab">
-          <Icon name="plus" /> New query
+          <Icon name="query" /> <span className="workspace-action-label">New query</span>
         </button>
       )}
       {toolbar.sql && (
         <button type="button" onClick={() => openSql()} className="btn btn-quiet" title="New SQL tab (SQL is translated to MongoDB)">
-          <Icon name="plus" /> New SQL
-          <span style={s.betaBadge}>beta</span>
+          <Icon name="sql" />
+          <span className="workspace-action-label">New SQL <span style={s.betaBadge}>beta</span></span>
         </button>
       )}
       {toolbar.search && (
@@ -566,14 +547,13 @@ export function WorkspaceActions() {
           title={`Global search (${SEARCH_SHORTCUT})`}
         >
           <Icon name="search" />
-          Search
-          <kbd>{SEARCH_SHORTCUT}</kbd>
+          <span className="workspace-action-label">Search <kbd>{SEARCH_SHORTCUT}</kbd></span>
         </button>
       )}
       {toolbar.transfer && (
         <button type="button" onClick={() => openDataTransfer()} className="btn btn-quiet" title="Import files or copy collections">
           <Icon name="transfer" />
-          Transfer
+          <span className="workspace-action-label">Transfer</span>
         </button>
       )}
     </div>

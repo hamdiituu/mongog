@@ -1,12 +1,11 @@
 import { useEffect } from 'react';
 import { useWorkspaceStore } from '../../stores/workspace.js';
-import { TabBar, WorkspaceActions } from './TabBar.js';
+import { TabBar } from './TabBar.js';
 
 const minimum = 320;
 
 export function EditorGrid({ children }: { children: React.ReactNode }) {
   const groups = useWorkspaceStore(s => s.groups);
-  const focus = useWorkspaceStore(s => s.activeTabId);
   const split = groups.length > 1;
   useEffect(() => {
     function shortcut(e: KeyboardEvent) {
@@ -22,21 +21,19 @@ export function EditorGrid({ children }: { children: React.ReactNode }) {
     window.addEventListener('keydown', shortcut, true);
     return () => window.removeEventListener('keydown', shortcut, true);
   }, []);
-  return <>
-    {split && <div style={{ display: 'flex', background: 'var(--color-panel)' }}><WorkspaceActions /></div>}
+  return (
     <div style={{ flex: 1, minHeight: 0, overflowX: 'auto', display: 'grid',
-      gridTemplateColumns: split ? groups.map(g => 'minmax(' + minimum + 'px,' + g.weight + 'fr)').join(' 5px ') : 'minmax(0,1fr)',
+      gridTemplateColumns: split ? groups.map(g => 'minmax(' + minimum + 'px,' + g.weight + 'fr)').join(' 1px ') : 'minmax(0,1fr)',
       gridTemplateRows: 'auto minmax(0,1fr)' }}>
       {Array.from({ length: groups.length || 1 }, (_, i) => (
-        <div key={i} style={{ gridColumn: 2 * i + 1, gridRow: 1, minWidth: 0,
-          borderBottom: split && groups[i]?.active === focus ? '2px solid var(--color-focus)' : undefined }}>
-          <TabBar group={i} split={split} />
+        <div key={i} style={{ gridColumn: 2 * i + 1, gridRow: 1, minWidth: 0 }}>
+          <TabBar group={i} actions={i >= groups.length - 1} />
         </div>
       ))}
       {groups.slice(1).map((_, i) => <Divider key={i} index={i} />)}
       {children}
     </div>
-  </>;
+  );
 }
 
 function Divider({ index }: { index: number }) {
@@ -57,12 +54,12 @@ function Divider({ index }: { index: number }) {
     return Math.round(100 * left / (left + right || 1));
   });
   return <div aria-valuenow={percent} role="separator" aria-label="Resize editor groups" aria-orientation="vertical" tabIndex={0}
-    style={{ gridColumn: 2 * index + 2, gridRow: '1 / 3', cursor: 'col-resize',
-      background: 'var(--color-border)', touchAction: 'none' }}
+    className="editor-group-divider"
+    style={{ gridColumn: 2 * index + 2, gridRow: '1 / 3' }}
     onPointerDown={e => { e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); }}
     onPointerMove={e => {
       const el = e.currentTarget;
-      if (el.hasPointerCapture(e.pointerId)) resize(el, e.clientX - el.getBoundingClientRect().left - 2);
+      if (el.hasPointerCapture(e.pointerId)) resize(el, e.clientX - el.getBoundingClientRect().left);
     }}
     onKeyDown={e => {
       if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;

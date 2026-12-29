@@ -5,6 +5,8 @@ interface Layout {
   tabs: WorkspaceTab[];
   activeTabId: string | null;
   groups: EditorGroup[];
+  /** Tab ids, the last used first. */
+  recent?: string[];
 }
 
 export type Destination = { group: number; index?: number; edge?: 'left' | 'right' };
@@ -34,11 +36,27 @@ function assemble(tabs: WorkspaceTab[], groups: EditorGroup[], activeTabId: stri
   };
 }
 
-function remaining(group: EditorGroup, ids: string[]): EditorGroup {
+function remaining(group: EditorGroup, ids: string[], recent: string[] = []): EditorGroup {
   const index = group.ids.indexOf(group.active);
   const active = ids.includes(group.active) ? group.active
-    : group.ids.slice(0, index).reverse().find(id => ids.includes(id)) ?? ids[0]!;
+    : recent.find(id => ids.includes(id)) ?? group.ids.slice(0, index).reverse().find(id => ids.includes(id)) ?? ids[0]!;
   return { ...group, ids, active };
+}
+
+// A new tab opens beside the active one, but never among the pinned tabs.
+export function insertTab({ tabs, groups, activeTabId }: Layout, tab: WorkspaceTab): WorkspaceTab[] {
+  const group = groups.find(g => activeTabId && g.ids.includes(activeTabId));
+  const pinned = tabs.filter(t => t.pinned && group?.ids.includes(t.id));
+  const anchor = pinned.some(t => t.id === activeTabId) ? pinned.at(-1)!.id : activeTabId;
+  const index = tabs.findIndex(t => t.id === anchor);
+  const at = index < 0 ? tabs.length : index + 1;
+  return [...tabs.slice(0, at), tab, ...tabs.slice(at)];
+}
+
+export function remember({ recent = [], activeTabId }: Layout, patch: Partial<Layout>): string[] {
+  const active = patch.activeTabId === undefined ? activeTabId : patch.activeTabId;
+  const next = active && recent[0] !== active ? [active, ...recent.filter(id => id !== active)] : recent;
+  return patch.tabs ? next.filter(id => patch.tabs!.some(t => t.id === id)) : next;
 }
 
 // Opening, pinning, singleton activation and bulk closing all pass through here.
@@ -50,7 +68,7 @@ export function reconcile(state: Layout, patch: Partial<Layout>): Layout {
   if (!state.groups.length) return { tabs, activeTabId: active, groups: restoreGroups(tabs, active, null) };
   const groups = state.groups.map((g, i) => {
     const ids = tabs.filter(t => (owner.get(t.id) ?? focus) === i).map(t => t.id);
-    return remaining(g, ids);
+    return remaining(g, ids, state.recent);
   });
   if (state.activeTabId && !tabs.some(t => t.id === state.activeTabId)) {
     active = groups[focus]?.active ?? groups.slice(0, focus).reverse().find(g => g.ids.length)?.active
@@ -68,7 +86,9 @@ export function moveTab(state: Layout, id: string, { group, index, edge }: Desti
   if (!source || !target || (edge && source === target && source.ids.length === 1)) return state;
   const old = source.ids.indexOf(id);
   source.ids.splice(old, 1);
-  if (source.active === id) source.active = source.ids[Math.max(0, old - 1)]!;
+  if (source.active === id) {
+    source.active = state.recent?.find(key => source.ids.includes(key)) ?? source.ids[Math.max(0, old - 1)]!;
+  }
   let tabs = state.tabs;
   if (edge) {
     target.weight /= 2;

@@ -1,5 +1,5 @@
 import type { EditorGroup } from '../../shared/domain/workspace.js';
-import { moveTab, reconcile, restoreGroups, type Destination } from './editor-groups.js';
+import { insertTab, moveTab, reconcile, remember, restoreGroups, type Destination } from './editor-groups.js';
 import { create } from 'zustand';
 import type {
   ConsoleEntry,
@@ -84,6 +84,8 @@ interface WorkspaceState {
   resizeGroups: (groups: EditorGroup[]) => void;
   tabs: WorkspaceTab[];
   activeTabId: string | null;
+  /** Tab ids, the last used first. Closing a tab returns to the one before it. */
+  recent: string[];
   sidebarWidth: number;
   results: Record<string, TabExecutionState>;
 
@@ -225,10 +227,12 @@ export const useWorkspaceStore = create<WorkspaceState>()((commit, get) => {
   const set = (change: Partial<WorkspaceState> | ((state: WorkspaceState) => Partial<WorkspaceState>)) =>
     commit(state => {
       const patch = typeof change === 'function' ? change(state) : change;
-      if (patch.groups || (!patch.tabs && patch.activeTabId === undefined)) return patch;
+      if (!patch.tabs && patch.activeTabId === undefined) return patch;
+      if (patch.groups) return { ...patch, recent: remember(state, patch) };
       if (patch.activeTabId === undefined && patch.tabs?.length === state.tabs.length
         && patch.tabs.every((t, i) => t.id === state.tabs[i]!.id)) return patch;
-      return { ...patch, ...reconcile(state, patch) };
+      const layout = reconcile(state, patch);
+      return { ...patch, ...layout, recent: remember(state, layout) };
     });
   /**
    * Activate the only tab of `kind`, creating it when missing. Duplicates left
@@ -256,7 +260,11 @@ export const useWorkspaceStore = create<WorkspaceState>()((commit, get) => {
   return {
   tabs: [],
   groups: [],
-  moveTab: (id, destination) => commit(state => moveTab(state, id, destination)),
+  recent: [],
+  moveTab: (id, destination) => commit(state => {
+    const layout = moveTab(state, id, destination);
+    return layout === state ? state : { ...layout, recent: remember(state, layout) };
+  }),
   resizeGroups: (groups) => set({ groups }),
   activeTabId: null,
   sidebarWidth: SIDEBAR_DEFAULT_WIDTH,
@@ -279,7 +287,7 @@ export const useWorkspaceStore = create<WorkspaceState>()((commit, get) => {
       } : {}),
     };
     set((state) => ({
-      tabs: [...state.tabs, tab],
+      tabs: insertTab(state, tab),
       activeTabId: id,
       results: { ...state.results, [id]: emptyExecution() },
     }));

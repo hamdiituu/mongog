@@ -155,7 +155,7 @@ export async function dragHorizontalSeparator(page: Page, separator: ReturnType<
 }
 
 export async function dragWorkspaceTabBefore(page: Page, sourceId: string, targetId: string): Promise<void> {
-  const source = page.locator('[data-tab-id="' + sourceId + '"] [data-tab-drag-handle]');
+  const source = page.locator('[data-tab-id="' + sourceId + '"] [data-tab-select]');
   const target = page.locator('[data-tab-id="' + targetId + '"]');
   await source.dragTo(target, { targetPosition: { x: 3, y: 14 } });
 }

@@ -480,40 +480,19 @@ input[type='radio'] { accent-color: var(--color-accent); }
   font-size: 12px;
 }
 
-.workspace-tab-drag-handle {
-  width: 12px;
-  height: 24px;
-  flex: 0 0 12px;
-  display: grid;
-  place-items: center;
-  border-radius: 3px;
-  color: var(--color-text-muted);
-  cursor: grab;
-  opacity: 0;
-  user-select: none;
+.workspace-tab-bar { container-type: inline-size; }
+.workspace-action-label { display: inline-flex; align-items: center; gap: 6px; }
+
+/* A narrow bar leaves its room to the tabs; the names stay for screen readers. */
+@container (max-width: 900px) {
+  .workspace-action-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
 
-[data-tab-id]:hover .workspace-tab-drag-handle { opacity: 0.6; }
-
-.workspace-tab-drag-handle:hover {
-  color: var(--color-accent);
-  background: color-mix(in srgb, var(--color-accent) 10%, transparent);
-  opacity: 1;
-}
-
-.workspace-tab-drag-handle:active {
-  cursor: grabbing;
-}
-
-[data-tab-id] .workspace-tab-drag-handle[draggable="false"] {
-  cursor: default;
-  opacity: 0.2;
-}
-
-.workspace-tab-select:hover {
-  color: var(--color-text);
-  background: color-mix(in srgb, var(--color-text) 6%, transparent);
-}
+.workspace-tab { color: var(--color-text-muted); }
+.workspace-tab:hover { background: color-mix(in srgb, var(--color-text) 5%, transparent); }
+.workspace-tab[data-tab-active="true"] { background: var(--color-app); }
+.workspace-tab[data-tab-focused="true"] { color: var(--color-text); }
+.workspace-tab[data-tab-focused="true"] .workspace-tab-select > svg { color: var(--color-accent-text); }
 
 .workspace-tab-select:focus-visible,
 .workspace-tab-close:focus-visible {
@@ -521,7 +500,9 @@ input[type='radio'] { accent-color: var(--color-accent); }
   outline-offset: -1px;
 }
 
+/* One slot at the end of a tab: pin or unsaved mark, else the close button. */
 .workspace-tab-close {
+  position: relative;
   width: 24px;
   height: 24px;
   min-width: 24px;
@@ -536,14 +517,23 @@ input[type='radio'] { accent-color: var(--color-accent); }
   font-size: 14px;
   line-height: 1;
   cursor: pointer;
-  opacity: 0.65;
 }
 
-.workspace-tab-close:hover {
-  color: var(--color-text);
-  background: color-mix(in srgb, var(--color-danger) 18%, transparent);
-  opacity: 1;
-}
+.workspace-tab-close:hover { background: color-mix(in srgb, var(--color-text) 12%, transparent); }
+.workspace-tab-cross { opacity: 0; }
+.workspace-tab[data-tab-active="true"] .workspace-tab-cross { opacity: 0.8; }
+.workspace-tab-close[data-dirty] > .workspace-tab-cross { opacity: 0; }
+.workspace-tab:hover .workspace-tab-close > .workspace-tab-cross,
+.workspace-tab-close:focus-visible > .workspace-tab-cross { opacity: 1; }
+.workspace-tab-dirty { position: absolute; }
+.workspace-tab-close[data-tab-unpin] > .workspace-tab-dirty { top: 2px; right: 2px; }
+.workspace-tab:hover [data-tab-close] > .workspace-tab-dirty,
+[data-tab-close]:focus-visible > .workspace-tab-dirty { opacity: 0; }
+
+/* A thin line with a wider area to grab. */
+.editor-group-divider { position: relative; z-index: 7; background: var(--color-border-strong); cursor: col-resize; touch-action: none; }
+.editor-group-divider::before { content: ''; position: absolute; inset: 0 -3px; }
+.editor-group-divider:hover, .editor-group-divider:focus-visible { background: var(--color-focus); outline: 1px solid var(--color-focus); }
 
 .change-stream-live-dot {
   width: 8px;
