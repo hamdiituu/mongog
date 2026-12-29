@@ -62,6 +62,8 @@ export interface SkippedStatementState {
 }
 
 export interface TabExecutionState {
+  /** Events queued before a disconnect must not revive this run. */
+  interrupted?: boolean;
   runId: string | null;
   executionId: string | null;
   connectionId: string | null;
@@ -133,7 +135,7 @@ interface WorkspaceState {
   updateDocumentPage: (tabId: string, cursorId: string, page: DocumentsPage) => void;
   markCursorClosed: (tabId: string, cursorId: string) => void;
   failExecutionsForConnection: (connectionId: string, message: string) => void;
-  handleRuntimeRestart: (connectionId: string, executionId: string, message: string) => void;
+  handleRuntimeRestart: (connectionId: string, executionId: string | null, message: string) => void;
   clearResults: (tabId: string) => void;
   restore: (state: { tabs: WorkspaceTab[]; activeTabId: string | null; sidebarWidth?: number; groups?: EditorGroup[] }) => void;
 }
@@ -653,7 +655,9 @@ export const useWorkspaceStore = create<WorkspaceState>()((commit, get) => {
       const within = (tab: WorkspaceTab) => !group || group.ids.includes(tab.id);
       const firstUnpinnedIndex = tabs.findIndex((tab) => within(tab) && !tab.pinned);
       // Pinning appends to the pinned group; unpinning leads the unpinned group.
-      const insertIndex = firstUnpinnedIndex < 0 ? tabs.filter(within).length + Math.max(0, tabs.findIndex(within)) : firstUnpinnedIndex;
+      const insertIndex = firstUnpinnedIndex < 0
+        ? tabs.filter(within).length + Math.max(0, tabs.findIndex(within))
+        : firstUnpinnedIndex;
       tabs.splice(insertIndex, 0, updated);
       return { tabs };
     });
@@ -738,6 +742,7 @@ export const useWorkspaceStore = create<WorkspaceState>()((commit, get) => {
   applyEngineEvent: (tabId, connectionId, executionId, runId, event) => {
     set((state) => {
       const current = state.results[tabId] ?? emptyExecution();
+      if (current.interrupted) return state;
       if (current.runId && runId && current.runId !== runId) return state;
       if (current.executionId && current.executionId !== executionId) return state;
 
@@ -869,29 +874,7 @@ export const useWorkspaceStore = create<WorkspaceState>()((commit, get) => {
     });
   },
 
-  failExecutionsForConnection: (connectionId, message) => {
-    set((state) => {
-      const results = { ...state.results };
-      let changed = false;
-      for (const [tabId, execution] of Object.entries(results)) {
-        if (
-          execution.connectionId === connectionId &&
-          (execution.status === 'starting' ||
-            execution.status === 'running' ||
-            execution.status === 'cancelling')
-        ) {
-          results[tabId] = {
-            ...execution,
-            status: 'error',
-            runningStatementIndex: null,
-            error: message,
-          };
-          changed = true;
-        }
-      }
-      return changed ? { results } : state;
-    });
-  },
+  failExecutionsForConnection: (connectionId, message) => get().handleRuntimeRestart(connectionId, null, message),
 
   handleRuntimeRestart: (connectionId, executionId, message) => {
     set((state) => {
@@ -907,10 +890,11 @@ export const useWorkspaceStore = create<WorkspaceState>()((commit, get) => {
         const active = execution.status === 'starting' ||
           execution.status === 'running' ||
           execution.status === 'cancelling';
-        const target = execution.executionId === executionId;
+        const target = executionId !== null && execution.executionId === executionId;
         results[tabId] = {
           ...execution,
           statementResults,
+          interrupted: true,
           ...(active && target ? {
             status: 'cancelled' as const,
             runningStatementIndex: null,

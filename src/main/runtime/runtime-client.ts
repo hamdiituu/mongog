@@ -145,6 +145,17 @@ export class RuntimeClient extends EventEmitter {
       p.reject(appError('UtilityProcessCrash', 'Query runtime was killed.'));
     }
     this.pending.clear();
+    // A CPU-bound script cannot run the runtime's SIGTERM handler or exit
+    // timer. Keep the fallback in main and cancel it on this child's exit.
+    const pid = child.pid;
+    if (pid && !this.exitInfo) {
+      const fallback = setTimeout(() => {
+        if (child.pid !== pid) return;
+        try { process.kill(pid, 'SIGKILL'); } catch { /* already exited */ }
+      }, 1000);
+      fallback.unref();
+      child.once('exit', () => clearTimeout(fallback));
+    }
     child.kill();
   }
 

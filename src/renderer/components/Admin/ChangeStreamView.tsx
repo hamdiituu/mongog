@@ -54,7 +54,7 @@ export function ChangeStreamView({ tab }: { tab: WorkspaceTab }) {
     setError(useConnectionStore.getState().connected[connectionId]
       ? 'Connection restarted after query cancellation. Start a new change stream.'
       : 'Connection closed. Reconnect to start a new change stream.');
-  }, [runtimeEpoch]);
+  }, [runtimeEpoch, connectionId]);
 
   useEffect(() => {
     if (!streamId || !connectionId) return;

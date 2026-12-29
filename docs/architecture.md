@@ -46,6 +46,26 @@ renderer state and is not derived from hardware.
 
 ## Renderer tab surfaces
 
+Releases use Tauri (see [tauri.md](tauri.md)). Both shells persist optional
+`groups` in the workspace JSON. Each entry contains ordered tab IDs, its
+active ID and a relative width. The flat tab list follows group order.
+`activeTabId` identifies the focused group's active tab. New tabs enter that
+group. Missing or inconsistent layouts restore as one strip. A restored split
+keeps its focus, while single-strip startup still opens Welcome.
+
+Drag a tab by its title or grip. The insertion line follows the pointer, and
+holding near a strip edge scrolls it. Crossing the pin divider changes pin
+membership. Drop in the centre of another pane to move there, or along its
+left or right edge to split. Escape cancels. **Split Right** and
+**Cmd/Ctrl+Backslash** move a tab out of a group containing at least two.
+Use the divider or its arrow keys to resize. Empty groups collapse. Profile
+colours use the Explorer fallback and the tooltip includes the profile name.
+
+`stores/editor-groups.ts` owns membership and validation. `EditorGrid` uses
+columns with a 320px minimum in split mode. Surfaces remain keyed siblings
+across moves. Visibility follows group selection and the editor's `active`
+prop follows focus for keyboard commands and completion context.
+
 `WorkspaceContent` in `src/renderer/App.tsx` gives every tab one surface. A
 surface mounts the first time its tab is shown and is then only hidden
 (`display: none`), so editor text and undo history, filters, results and form

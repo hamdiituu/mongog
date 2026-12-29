@@ -105,7 +105,7 @@ export default function App() {
       void useSavedLibraryStore.getState().load();
       if (useWorkspaceStore.getState().groups.length < 2) useWorkspaceStore.getState().openWelcome();
       const current = useWorkspaceStore.getState();
-      workspaceMetadataRef.current = workspaceMetadataFingerprint(current.tabs, current.activeTabId);
+      workspaceMetadataRef.current = workspaceMetadataFingerprint(current.tabs, current.activeTabId, current.groups);
       workspaceReadyRef.current = true;
       setStartupReady(true);
       persist(0);
@@ -245,7 +245,7 @@ export default function App() {
   // Persist workspace state on tab changes.
   useEffect(() => {
     if (!workspaceReadyRef.current) return;
-    const metadata = workspaceMetadataFingerprint(tabs, activeTabId) + JSON.stringify(groups);
+    const metadata = workspaceMetadataFingerprint(tabs, activeTabId, groups);
     const metadataChanged = metadata !== workspaceMetadataRef.current;
     workspaceMetadataRef.current = metadata;
     persist(metadataChanged ? 0 : 500);
@@ -374,9 +374,13 @@ function setsEqual(left: Set<string>, right: Set<string>): boolean {
   return left.size === right.size && Array.from(left).every((value) => right.has(value));
 }
 
-function workspaceMetadataFingerprint(tabs: WorkspaceTab[], activeTabId: string | null): string {
+function workspaceMetadataFingerprint(
+  tabs: WorkspaceTab[], activeTabId: string | null, groups: { ids: string[]; active: string }[],
+): string {
   return JSON.stringify({
     activeTabId,
+    // Width-only divider motion uses the same debounce as sidebar resizing.
+    groups: groups.map(({ ids, active }) => ({ ids, active })),
     tabs: tabs.map(({
       editorContent: _editorContent,
       sqlEditorContent: _sqlEditorContent,

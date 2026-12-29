@@ -610,6 +610,13 @@ async fn collections_are_exported() {
     // A failed export leaves the previous file and nothing else behind.
     assert_eq!(std::fs::read_to_string(&destination).unwrap(), text);
     assert_eq!(std::fs::read_dir(directory.path()).unwrap().count(), 1);
+    let pending = start("{}").unwrap();
+    fixture.supervisor.disconnect(&fixture.profile_id).await;
+    let interrupted = fixture.finished(export::PROGRESS_EVENT, &pending).await;
+    assert_eq!(interrupted["status"], "error");
+    assert_eq!(std::fs::read_to_string(&destination).unwrap(), text);
+    assert_eq!(std::fs::read_dir(directory.path()).unwrap().count(), 1);
+    fixture.connections.connect(&fixture.profile_id).await.unwrap();
     fixture.finish().await;
 }
 
@@ -653,6 +660,11 @@ async fn files_are_imported() {
     assert_eq!((&event["inserted"], &event["updated"], &event["errors"]), (&json!(0), &json!(1), &json!(1)));
     let event = fixture.finished(transfer::PROGRESS_EVENT, &import("insert-stop", "stop")).await;
     assert_eq!((&event["status"], &event["summary"]["errors"]), (&json!("failed"), &json!(1)));
+    let pending = import("replace-upsert", "skip");
+    fixture.supervisor.disconnect(id).await;
+    let interrupted = fixture.finished(transfer::PROGRESS_EVENT, &pending).await;
+    assert_eq!(interrupted["status"], "failed");
+    fixture.connections.connect(id).await.unwrap();
     fixture.finish().await;
 }
 

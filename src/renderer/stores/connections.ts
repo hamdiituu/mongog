@@ -228,6 +228,7 @@ export const useConnectionStore = create<ConnectionState>()((set, get) => ({
       // Connection may have been disconnected.
     } finally {
       set((state) => {
+        if (generation !== generations.get(connId)) return state;
         const collectionsLoading = { ...state.collectionsLoading };
         delete collectionsLoading[key];
         return { collectionsLoading };
@@ -256,6 +257,7 @@ export const useConnectionStore = create<ConnectionState>()((set, get) => ({
       set((state) => ({ collections: { ...state.collections, [key]: values } }));
     } finally {
       set((state) => {
+        if (generation !== generations.get(connId)) return state;
         const collectionsLoading = { ...state.collectionsLoading };
         delete collectionsLoading[key];
         return { collectionsLoading };
@@ -609,7 +611,7 @@ export const useConnectionStore = create<ConnectionState>()((set, get) => ({
       disconnected: { ...get().disconnected, [profileId]: true },
     });
     const message = 'Connection closed before the operation completed.';
-    useWorkspaceStore.getState().handleRuntimeRestart(profileId, '', message);
+    useWorkspaceStore.getState().failExecutionsForConnection(profileId, message);
     useExportJobsStore.getState().failConnection(profileId, message);
     useDataTransferStore.getState().failConnection(profileId, message);
     let timer: ReturnType<typeof setTimeout> | undefined;

@@ -38,3 +38,29 @@ it('round trips a split and falls back for legacy, overlapping and corrupt group
     expect(restoreGroups(tabs, b, bad)).toEqual([{ ids: [a, b], active: b, weight: 1 }]);
   }
 });
+
+it('keeps pin boundaries local and moves across them without changing other tabs', () => {
+  const a = state().openWelcome();
+  const b = state().openQuery();
+  const c = state().openSql();
+  state().setTabPinned(a, true);
+  state().moveTab(b, { group: 0, index: 0 });
+  expect(state().tabs[0]).toMatchObject({ id: b, pinned: true });
+  state().moveTab(b, { group: 0, index: 3 });
+  expect(state().tabs[2]).toMatchObject({ id: b, pinned: false });
+  state().moveTab(c, { group: 0, edge: 'left' });
+  state().setTabPinned(b, true);
+  expect(state().groups.map(g => g.ids)).toEqual([[c], [a, b]]);
+});
+
+it('rejects queued execution events after a disconnect until a new run starts', () => {
+  const tab = state().openQuery({ connectionId: 'local' });
+  state().prepareExecution(tab, 'local', 'old');
+  state().failExecutionsForConnection('local', 'Offline');
+  const finished = { type: 'execution-finished', status: 'completed', durationMs: 3 } as const;
+  state().applyEngineEvent(tab, 'local', 'exec', 'old', finished);
+  expect(state().results[tab]?.status).toBe('error');
+  state().prepareExecution(tab, 'local', 'new');
+  state().applyEngineEvent(tab, 'local', 'exec2', 'new', finished);
+  expect(state().results[tab]?.status).toBe('completed');
+});

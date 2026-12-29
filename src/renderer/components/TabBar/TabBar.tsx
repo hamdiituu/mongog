@@ -12,7 +12,6 @@ import { useDataTransferStore } from '../../stores/data-transfer.js';
 import { useSettingsStore } from '../../stores/settings.js';
 import { Icon, type IconName } from '../Common/Icon.js';
 import { SEARCH_SHORTCUT } from '../../keyboard-shortcut.js';
-
 import { useConnectionStore } from '../../stores/connections.js';
 import { beginTabDrag } from './tab-drag.js';
 
@@ -466,7 +465,7 @@ function Tab({
           type="button"
           className="workspace-tab-select"
           data-tab-select
-          aria-label={`Activate ${tab.title} tab`}
+          aria-label={`Activate ${tab.title} tab${profile ? ' — ' + profile.name : ''}`}
           aria-current={active ? 'page' : undefined}
           style={s.tabSelect}
           onClick={() => setActiveTab(tab.id)}

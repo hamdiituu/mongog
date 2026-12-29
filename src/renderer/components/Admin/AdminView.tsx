@@ -443,7 +443,7 @@ function ChangesSection({ connectionId, database, collection, tabId }: Collectio
     setError(useConnectionStore.getState().connected[connectionId]
       ? 'Connection restarted after query cancellation. Start a new change stream.'
       : 'Connection closed. Reconnect to start a new change stream.');
-  }, [runtimeEpoch]);
+  }, [runtimeEpoch, connectionId]);
 
   useEffect(() => {
     if (!streamId) return;
