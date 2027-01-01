@@ -16,7 +16,7 @@ const windowsIconset = path.join(windowsDirectory, 'mongog-icon.iconset');
 const output = path.join(windowsDirectory, 'mongog-icon.ico');
 
 // Windows supplies its own taskbar padding, so use the full-canvas composite
-// instead of inheriting the compact 80.5% macOS optical envelope. Build a
+// instead of inheriting the compact 82% macOS optical envelope. Build a
 // descending pyramid so every small representation is resized from a nearby
 // larger tier and remains crisp without repeatedly sampling the 1024px master.
 const pyramid = [

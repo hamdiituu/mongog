@@ -106,7 +106,7 @@ npm run package:mac:legacy # compatibility alias for the default compact macOS p
 ```
 
 The default macOS package uses `assets/mongog-icon.icns` on macOS 12 and later.
-Its 1024 px master keeps the visible icon inside a centered 824 px optical
+Its 1024 px master keeps the visible icon inside a centered 840 px optical
 envelope, matching the compact footprint of standard macOS application icons.
 The Icon Composer `.icon` sources remain in `assets/` as design archives but are
 not shipped or used by Finder and Dock.
