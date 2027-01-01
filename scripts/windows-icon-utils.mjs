@@ -2,7 +2,12 @@ import { deflateSync } from 'node:zlib';
 
 const pngSignature = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
 
-export const WINDOWS_ICON_SIZES = Object.freeze([16, 20, 24, 32, 40, 48, 64, 128, 256]);
+// Tile edge per icon size: 840/1024 of the canvas, as on macOS, rounded so both
+// margins are whole pixels and the tile edges stay sharp.
+export const WINDOWS_ICON_TILES = Object.freeze({
+  16: 14, 20: 16, 24: 20, 32: 26, 40: 32, 48: 40, 64: 52, 128: 106, 256: 210,
+});
+export const WINDOWS_ICON_SIZES = Object.freeze(Object.keys(WINDOWS_ICON_TILES).map(Number));
 
 const crcTable = (() => {
   const table = new Uint32Array(256);
@@ -134,6 +139,16 @@ export function resizeRgbaImage(image, targetSize) {
   }
 
   return { width: targetSize, height: targetSize, pixels };
+}
+
+export function padRgbaImage(image, size) {
+  const margin = (size - image.width) / 2;
+  if (!Number.isInteger(margin) || margin < 0) throw new Error('Icon margins must be whole pixels');
+  const pixels = Buffer.alloc(size * size * 4);
+  for (let row = 0; row < image.height; row += 1) {
+    image.pixels.copy(pixels, ((row + margin) * size + margin) * 4, row * image.width * 4, (row + 1) * image.width * 4);
+  }
+  return { width: size, height: size, pixels };
 }
 
 export function buildIco(entries) {

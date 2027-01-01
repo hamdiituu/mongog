@@ -106,15 +106,14 @@ npm run package:mac:legacy # compatibility alias for the default compact macOS p
 ```
 
 The default macOS package uses `assets/mongog-icon.icns` on macOS 12 and later.
-Its 1024 px master keeps the visible icon inside a centered 824 px optical
+Its 1024 px master keeps the visible icon inside a centered 840 px optical
 envelope, matching the compact footprint of standard macOS application icons.
 The Icon Composer `.icon` sources remain in `assets/` as design archives but are
 not shipped or used by Finder and Dock.
 
 Windows packages use `assets/windows/mongog-icon.ico`, which contains native
-16–256 px DPI representations built from the full-canvas visual. Windows adds
-its own taskbar padding, so these layers intentionally do not inherit the
-compact macOS envelope. The installer, uninstaller, executable, and application
+16–256 px DPI representations with the same tile proportions as macOS. Sizes up
+to 32 px use a bolder glyph so they stay sharp. The installer, uninstaller, executable, and application
 window share the same multi-resolution ICO.
 
 Packaged-app self-check:

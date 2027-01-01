@@ -2,7 +2,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { alphaBounds, decodeRgbaPng } from './macos-icon-utils.mjs';
-import { buildIco, readIcoEntries, WINDOWS_ICON_SIZES } from './windows-icon-utils.mjs';
+import { buildIco, readIcoEntries, WINDOWS_ICON_SIZES, WINDOWS_ICON_TILES } from './windows-icon-utils.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const windowsDirectory = path.join(root, 'assets', 'windows');
@@ -35,22 +35,13 @@ function greenMarkBounds(image) {
 function verifyOpticalBounds(image, label) {
   const bounds = alphaBounds(image, 16);
   invariant(bounds, `${label} has no visible pixels`);
-  const widthRatio = (bounds.right - bounds.left) / image.width;
-  const heightRatio = (bounds.bottom - bounds.top) / image.height;
-  const minimum = image.width === 16 ? 0.875 : image.width === 20 ? 0.9 : 0.94;
-  const maximum = 1;
+  const tile = WINDOWS_ICON_TILES[image.width];
+  const margin = (image.width - tile) / 2;
   invariant(
-    widthRatio >= minimum && widthRatio <= maximum,
-    `${label} optical width ${(widthRatio * 100).toFixed(1)}% is outside ${minimum * 100}-${maximum * 100}%`,
+    bounds.left === margin && bounds.top === margin
+      && bounds.right === margin + tile && bounds.bottom === margin + tile,
+    `${label} must keep a centered ${tile}px tile`,
   );
-  invariant(
-    heightRatio >= minimum && heightRatio <= maximum,
-    `${label} optical height ${(heightRatio * 100).toFixed(1)}% is outside ${minimum * 100}-${maximum * 100}%`,
-  );
-  const rightMargin = image.width - bounds.right;
-  const bottomMargin = image.height - bounds.bottom;
-  invariant(Math.abs(bounds.left - rightMargin) <= 1, `${label} must be horizontally centered`);
-  invariant(Math.abs(bounds.top - bottomMargin) <= 1, `${label} must be vertically centered`);
 
   const greenBounds = greenMarkBounds(image);
   invariant(greenBounds, `${label} has no visible green MongoG mark`);
@@ -94,4 +85,4 @@ icoEntries.forEach((entry, index) => {
 });
 invariant(buildIco(pngEntries).equals(icoData), `${icoPath} must be deterministic`);
 
-console.log('MongoG Windows icon verified: nine centered full-canvas RGBA PNG layers and deterministic ICO.');
+console.log('MongoG Windows icon verified: nine centered RGBA PNG layers and deterministic ICO.');

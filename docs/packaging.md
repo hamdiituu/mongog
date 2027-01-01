@@ -68,10 +68,10 @@ sign/notarize path (requires Apple env — `docs/RELEASE.md`).
   rejects on all three platforms. Pre-1.2.8 installs lacking it need one manual
   reinstall (`docs/RELEASE.md`).
 - `build/package-type` (`rpm`) ships on Linux only.
-- Icons: default macOS `assets/mongog-icon.icns` (compact, 824 px optical
+- Icons: default macOS `assets/mongog-icon.icns` (compact, 840 px optical
   envelope in the 1024 px master; `.icon` sources are design archives, not
-  shipped); Windows `assets/windows/mongog-icon.ico` (near-full-canvas 16–256
-  px tiers used by the executable, application window, and NSIS surfaces).
+  shipped); Windows `assets/windows/mongog-icon.ico` (16–256 px tiers with the
+  macOS tile proportions, used by the executable, application window, and NSIS surfaces).
   `npm run verify:icons` validates bounds/tiers/containers.
 
 ## Verify before calling a package good

@@ -5,31 +5,17 @@ import { decodeRgbaPng } from './macos-icon-utils.mjs';
 import {
   buildIco,
   encodeRgbaPng,
+  padRgbaImage,
   resizeRgbaImage,
   WINDOWS_ICON_SIZES,
+  WINDOWS_ICON_TILES,
 } from './windows-icon-utils.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const masterPath = path.join(root, 'assets', 'icon-composer', 'fallback-source-default.png');
+const sources = path.join(root, 'assets', 'icon-composer');
 const windowsDirectory = path.join(root, 'assets', 'windows');
 const windowsIconset = path.join(windowsDirectory, 'mongog-icon.iconset');
 const output = path.join(windowsDirectory, 'mongog-icon.ico');
-
-// Windows supplies its own taskbar padding, so use the full-canvas composite
-// instead of inheriting the compact 80.5% macOS optical envelope. Build a
-// descending pyramid so every small representation is resized from a nearby
-// larger tier and remains crisp without repeatedly sampling the 1024px master.
-const pyramid = [
-  [256, null],
-  [128, 256],
-  [64, 128],
-  [48, 64],
-  [40, 64],
-  [32, 64],
-  [24, 32],
-  [20, 32],
-  [16, 32],
-];
 
 function writeAtomically(filePath, data) {
   const temporary = `${filePath}.part`;
@@ -38,25 +24,26 @@ function writeAtomically(filePath, data) {
 }
 
 mkdirSync(windowsIconset, { recursive: true });
-const master = decodeRgbaPng(readFileSync(masterPath), masterPath);
-if (master.width !== 1024 || master.height !== 1024) {
-  throw new Error(`${masterPath} must be a 1024x1024 RGBA PNG`);
+function readMaster(filename) {
+  const image = decodeRgbaPng(readFileSync(path.join(sources, filename)), filename);
+  if (image.width !== 1024 || image.height !== 1024) {
+    throw new Error(`${filename} must be a 1024x1024 RGBA PNG`);
+  }
+  return image;
 }
 
-const images = new Map();
-for (const [size, sourceSize] of pyramid) {
-  const source = sourceSize === null ? master : images.get(sourceSize);
-  if (!source) throw new Error(`No Windows icon source configured for ${size}x${size}`);
-  images.set(size, resizeRgbaImage(source, size));
-}
+// The smallest sizes use a bolder glyph, because the default one blurs there.
+const master = readMaster('fallback-source-default.png');
+const smallMaster = readMaster('fallback-source-small.png');
 
+// Resize the full-canvas masters straight to each tile, so no size is resampled twice.
 const entries = WINDOWS_ICON_SIZES.map((size) => {
-  const image = images.get(size);
-  if (!image) throw new Error(`No Windows icon representation generated for ${size}x${size}`);
+  const source = size <= 32 ? smallMaster : master;
+  const image = padRgbaImage(resizeRgbaImage(source, WINDOWS_ICON_TILES[size]), size);
   const data = encodeRgbaPng(image);
   writeAtomically(path.join(windowsIconset, `${size}x${size}.png`), data);
   return { size, data };
 });
 
 writeAtomically(output, buildIco(entries));
-console.log('MongoG full-canvas Windows ICO built from nine DPI-specific PNG representations.');
+console.log('MongoG Windows ICO built from nine DPI-specific PNG representations.');

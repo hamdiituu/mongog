@@ -88,8 +88,8 @@ function verifyMasterAndIconset() {
   const master = verifyPng(fallbackMaster, 1024);
   const bounds = alphaBounds(master, 16);
   invariant(
-    bounds?.left === 100 && bounds.top === 100 && bounds.right === 924 && bounds.bottom === 924,
-    `${fallbackMaster} must use the exact (100, 100)-(924, 924) optical bounds`,
+    bounds?.left === 92 && bounds.top === 92 && bounds.right === 932 && bounds.bottom === 932,
+    `${fallbackMaster} must use the exact (92, 92)-(932, 932) optical bounds`,
   );
   verifyPng(rendererBrand, 1024);
   invariant(
