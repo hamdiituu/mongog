@@ -6,12 +6,12 @@
   "author": {
     "name": "Hamdis Project",
     "email": "hamditugmobil@gmail.com",
-    "url": "https://github.com/hamdisproject"
+    "url": "https://github.com/hamdiituu"
   },
-  "homepage": "https://github.com/hamdisproject/mongog",
+  "homepage": "https://github.com/hamdiituu/mongog",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/hamdisproject/mongog.git"
+    "url": "git+https://github.com/hamdiituu/mongog.git"
   },
   "license": "MIT",
   "private": true,
