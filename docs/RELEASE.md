@@ -108,7 +108,7 @@ ve branch protection içindeki CircleCI required-check kayıtlarını kapat.
 Mevcut bir draft tag'i yeniden derlemek için **Actions → Release → Run workflow**
 ekranında `release_tag=vX.Y.Z` ver. Workflow mevcut draft asset'lerini güvenli
 biçimde yeniler; yayımlanmış bir release'i değiştirmeyi reddeder. Ayrıntılar için
-ana [README](../README.md#github-actions-releases) belgesine bak.
+ana [geliştirme](development.md#github-actions-releases) belgesine bak.
 
 ## Başarısız release job'larını inceleme
 
