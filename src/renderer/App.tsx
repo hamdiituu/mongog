@@ -12,6 +12,7 @@ import { SettingsView } from './components/Settings/SettingsView.js';
 import { ReleaseNotesView } from './components/ReleaseNotes/ReleaseNotesView.js';
 import { UpdatesView } from './components/Updates/UpdatesView.js';
 import { ActivityLogView } from './components/Activity/ActivityLogView.js';
+import { ErrorBoundary } from './components/Common/ErrorBoundary.js';
 import { CommandPalette } from './components/CommandPalette/CommandPalette.js';
 import type { WorkspaceTab } from '../shared/domain/index.js';
 import { useWorkspaceStore } from './stores/workspace.js';
@@ -271,7 +272,7 @@ export default function App() {
       overflow: 'hidden', background: theme.colors.app, color: theme.colors.text,
       fontFamily: 'system-ui',
     }}>
-      <Explorer />
+      <ErrorBoundary area="sidebar"><Explorer /></ErrorBoundary>
       <CommandPalette />
       <ExportProgressOverlay />
       <DataTransferProgressOverlay />
@@ -363,9 +364,11 @@ const TabSurface = memo(function TabSurface({ tab, active, column }: { tab: Work
         overflow: 'hidden',
       }}
     >
-      <Suspense fallback={null}>
-        <TabContent tab={tab} active={active} />
-      </Suspense>
+      <ErrorBoundary area="tab" onClose={() => useWorkspaceStore.getState().closeTab(tab.id)}>
+        <Suspense fallback={null}>
+          <TabContent tab={tab} active={active} />
+        </Suspense>
+      </ErrorBoundary>
     </div>
   );
 });
