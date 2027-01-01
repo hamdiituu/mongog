@@ -17,7 +17,7 @@ if (process.platform === 'darwin' && !process.env.PYTHON && existsSync('/usr/bin
 
 const isProductionRelease = process.env.MONGOG_RELEASE === '1';
 const isSignedRelease = isProductionRelease && process.env.MONGOG_SIGN_RELEASE === '1';
-const homepage = 'https://github.com/hamdisproject/mongog';
+const homepage = 'https://github.com/hamdiituu/mongog';
 const applicationId = 'com.mongog.desktop';
 
 function requiredEnvironment(name: string): string {

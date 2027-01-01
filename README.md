@@ -209,3 +209,7 @@ renderer assets served only from the bounded `mongog://bundle` protocol ·
 no remote content · secrets only via safeStorage async API · redacted URIs
 everywhere · production fuses configured (RunAsNode off — utilityProcess
 unaffected, ASAR integrity on; NodeCliInspect kept ON for test builds only).
+
+## License
+
+[MIT](LICENSE)
