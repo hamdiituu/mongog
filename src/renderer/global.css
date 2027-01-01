@@ -151,6 +151,11 @@ input[type='radio'] { accent-color: var(--color-accent); }
 
 .btn-large { min-height: 32px; padding: 6px 14px; }
 
+.area-error { flex: 1; min-width: 0; padding: 24px; color: var(--color-text); font-family: system-ui; }
+.area-error p { margin: 0 0 12px; }
+.area-error div { display: flex; flex-wrap: wrap; gap: 8px; }
+.area-error[data-area='sidebar'] { flex: 0 0 240px; box-sizing: border-box; border-right: 1px solid var(--color-border); }
+
 .btn kbd { font: inherit; font-size: 12px; opacity: 0.8; }
 
 /* A row that is one button, such as a saved connection. */

@@ -1,6 +1,7 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App.jsx';
+import { ErrorBoundary } from './components/Common/ErrorBoundary.js';
 import { installSelectAll } from './select-all.js';
 import './global.css';
 
@@ -9,6 +10,6 @@ if (!container) throw new Error('Missing #root');
 installSelectAll();
 createRoot(container).render(
   <React.StrictMode>
-    <App />
+    <ErrorBoundary area="window" onReload={() => window.location.reload()}><App /></ErrorBoundary>
   </React.StrictMode>,
 );
