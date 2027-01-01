@@ -28,7 +28,7 @@ describe('open / lifecycle', () => {
     expect(names).toContain('_migrations');
 
     const userVersion = db.prepare('PRAGMA user_version').get() as { user_version: number };
-    expect(userVersion.user_version).toBe(3);
+    expect(userVersion.user_version).toBe(4);
 
     db.close();
   });

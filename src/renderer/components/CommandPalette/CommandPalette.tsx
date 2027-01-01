@@ -7,7 +7,7 @@ import { useCommandPaletteStore } from '../../stores/command-palette.js';
 import { Icon } from '../Common/Icon.js';
 import { theme } from '../../theme.js';
 import { useSavedLibraryStore } from '../../stores/saved.js';
-import { savedFolderPath } from '../../saved-item-utils.js';
+import { savedFolderPath, savedItemLabels } from '../../saved-item-utils.js';
 import { SavedItemIcon } from '../Sidebar/SavedTree.js';
 import { useSettingsStore } from '../../stores/settings.js';
 import { orderCatalogEntries } from '../../catalog-order.js';
@@ -38,7 +38,8 @@ export function CommandPalette() {
     loadDatabases: state.loadDatabases,
     loadCollections: state.loadCollections,
   })));
-  const { openQuery, openSql, openCollection, openAdmin, openConnections, openWelcome } = useWorkspaceStore(useShallow((state) => ({
+  const { openQuery, openNote, openSql, openCollection, openAdmin, openConnections, openWelcome } = useWorkspaceStore(useShallow((state) => ({
+    openNote: state.openNote,
     openQuery: state.openQuery,
     openSql: state.openSql,
     openCollection: state.openCollection,
@@ -90,6 +91,10 @@ export function CommandPalette() {
       {
         id: 'command:new-query', icon: <Icon name="query" />, label: 'New Query', detail: 'Command', keywords: 'new query script',
         action: closeAfter(() => openQuery()),
+      },
+      {
+        id: 'command:new-note', icon: <Icon name="notes" />, label: 'New note', detail: 'Cmd/Ctrl+N', keywords: 'new note plain text',
+        action: closeAfter(openNote),
       },
       {
         id: 'command:new-sql', icon: <Icon name="sql" />, label: 'New SQL Query', detail: 'Command', keywords: 'new sql query mongo translate',
@@ -164,7 +169,7 @@ export function CommandPalette() {
       const profile = item.connectionId
         ? profiles.find((candidate) => candidate.id === item.connectionId)
         : undefined;
-      const typeLabel = item.type === 'documents' ? 'Document View' : item.type === 'tab' ? 'Tab Template' : 'Query';
+      const typeLabel = savedItemLabels[item.type];
       result.push({
         id: `saved:${item.id}`,
         icon: <SavedItemIcon type={item.type} />,
@@ -175,7 +180,7 @@ export function CommandPalette() {
       });
     }
     return result;
-  }, [profiles, connected, databases, collections, databaseOrder, collectionOrder, savedItems, savedFolders, openQuery, openSql, openCollection, openAdmin, openConnections, openWelcome, openSavedItem, close]);
+  }, [profiles, connected, databases, collections, databaseOrder, collectionOrder, savedItems, savedFolders, openQuery, openNote, openSql, openCollection, openAdmin, openConnections, openWelcome, openSavedItem, close]);
 
   const visibleItems = useMemo(() => {
     const terms = query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);

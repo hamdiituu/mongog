@@ -70,7 +70,7 @@ fn creates_schema_with_expected_pragmas() {
     let f = Fixture::new();
     let db = f.lock();
     let pragma = |name: &str| db.pragma_query_value(None, name, |row| row.get::<_, i64>(0)).unwrap();
-    assert_eq!((pragma("user_version"), pragma("synchronous"), pragma("foreign_keys")), (3, 1, 1));
+    assert_eq!((pragma("user_version"), pragma("synchronous"), pragma("foreign_keys")), (4, 1, 1));
     let mode: String = db.pragma_query_value(None, "journal_mode", |row| row.get(0)).unwrap();
     assert_eq!(mode, "wal");
     let legacy: i64 =
@@ -260,4 +260,49 @@ fn migrates_flat_saved_scripts() {
     assert_eq!(library["items"][0]["id"], "legacy-1");
     assert_eq!(library["items"][0]["tags"], json!(["legacy"]));
     assert_eq!(library["items"][0]["payload"]["source"], "db.users.find({})");
+}
+
+#[test]
+fn notes_upgrade_preserves_v3_folders_items_and_indexes() {
+    let mut f = Fixture::new();
+    f.reopen_after(&format!(
+        "DROP TABLE saved_items; {}
+         DELETE FROM _migrations WHERE version = 4;
+         PRAGMA user_version = 3;
+         INSERT INTO saved_folders VALUES ('root','Root',NULL,NULL,1,2), ('nested','Nested',NULL,'root',3,4);
+         INSERT INTO saved_items SELECT kind, kind, kind, 'nested', NULL, 'db', 'col', '[\"tag\"]',
+           json_object('type',kind,'value',kind), 10, 20
+           FROM (SELECT 'query' kind UNION ALL SELECT 'documents' UNION ALL SELECT 'tab');
+         CREATE TABLE expected_items AS SELECT * FROM saved_items;
+         CREATE TABLE expected_folders AS SELECT * FROM saved_folders;",
+        include_str!("v2.sql")
+    ));
+    {
+        let db = f.lock();
+        for table in ["items", "folders"] {
+            let sql = format!("SELECT * FROM saved_{table} EXCEPT SELECT * FROM expected_{table}");
+            let reverse = format!("SELECT * FROM expected_{table} EXCEPT SELECT * FROM saved_{table}");
+            for query in [sql, reverse] {
+                assert!(!db.prepare(&query).unwrap().exists([]).unwrap());
+            }
+        }
+        let indexes: i64 = db.query_row(
+            "SELECT COUNT(*) FROM pragma_index_list('saved_items') WHERE name IN ('idx_saved_items_type','idx_saved_items_connection')",
+            [], |row| row.get(0)
+        ).unwrap();
+        assert_eq!(indexes, 2);
+        assert!(!db.prepare("PRAGMA foreign_key_check").unwrap().exists([]).unwrap());
+    }
+    let mut note = f
+        .save_item(&json!({
+            "name":"Draft", "type":"note", "folderId":"nested", "connectionId":null,
+            "tags":[], "payload":{"type":"note","text":"first"}
+        }))
+        .unwrap();
+    note["payload"]["text"] = json!("second");
+    f.save_item(&note).unwrap();
+    f.reopen_after("");
+    let items = f.saved_library().unwrap()["items"].as_array().unwrap().clone();
+    assert_eq!(items.len(), 4);
+    assert!(items.iter().any(|item| item["id"] == note["id"] && item["payload"] == note["payload"]));
 }

@@ -62,6 +62,7 @@ describe('application settings normalization', () => {
       collectionOrder: 'alphabetical',
     });
     expect(DEFAULT_SETTINGS.toolbar).toEqual({
+      note: true,
       query: true,
       sql: true,
       search: true,
@@ -124,6 +125,7 @@ describe('application settings normalization', () => {
       toolbar: { query: false, sql: 'hidden', search: false },
     }).toolbar).toEqual({
       query: false,
+      note: true,
       sql: true,
       search: false,
       transfer: true,
@@ -135,7 +137,7 @@ describe('application settings normalization', () => {
   });
 
   it('accepts all toolbar shortcuts being hidden', () => {
-    const toolbar = { query: false, sql: false, search: false, transfer: false };
+    const toolbar = { note: false, query: false, sql: false, search: false, transfer: false };
     const settings = normalizeApplicationSettings({ toolbar });
     expect(settings.toolbar).toEqual(toolbar);
     expect(applicationSettingsSchema.safeParse(settings).success).toBe(true);

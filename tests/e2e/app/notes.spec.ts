@@ -1,0 +1,61 @@
+import { expect, test } from '../fixtures/mongog-test.js';
+
+test('notes save offline, reopen, update in place and restore a split draft', async ({ mongog }) => {
+  let { page } = await mongog.launch();
+  const modifier = process.platform === 'darwin' ? 'Meta' : 'Control';
+  const notes = () => page.locator('[data-tab-kind="note"]');
+  const editor = () => page.locator('[data-group-surface] [data-testid="note-editor"] .view-lines');
+  await expect(page.getByTitle('New note (Cmd/Ctrl+N)')).toBeVisible();
+  await page.keyboard.press(modifier + '+n');
+  await expect(notes()).toHaveCount(1);
+  await expect(editor()).toBeVisible();
+  await page.keyboard.insertText('alpha');
+  await expect(editor()).toContainText('alpha');
+  await page.keyboard.press(modifier + '+s');
+  const dialog = page.getByRole('dialog', { name: 'Save item' });
+  await dialog.getByLabel('Saved item name').fill('Offline');
+  await expect(dialog.getByLabel('Saved item connection')).toHaveValue('');
+  await dialog.getByLabel('Saved item tags').fill('local, draft');
+  await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(notes()).toContainText('Offline');
+  await notes().locator('[data-tab-close]').click();
+  const saved = page.getByRole('treeitem', { name: 'Saved Note Offline' });
+  await saved.click();
+  await expect(editor()).toContainText('alpha');
+  await saved.click();
+  await expect(notes()).toHaveCount(1);
+  await editor().click();
+  await page.keyboard.press('End');
+  await page.keyboard.insertText('Beta');
+  await page.getByTestId('save-note').click();
+  await expect(page.locator('.note-toolbar')).toContainText('Saved');
+  await expect(saved).toHaveCount(1);
+  await notes().locator('[data-tab-close]').click();
+  await saved.click();
+  await expect(editor()).toContainText('alphaBeta');
+
+  await page.getByRole('button', { name: 'Save As…' }).click();
+  await expect(dialog.getByLabel('Saved item name')).toHaveValue('Offline copy');
+  await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(notes()).toContainText('Offline copy');
+  await notes().locator('[data-tab-close]').click();
+  await page.keyboard.press(modifier + '+k');
+  const palette = page.getByRole('dialog', { name: 'Global quick open' });
+  await palette.getByRole('textbox').fill('Offline');
+  await palette.getByRole('option').filter({ hasText: 'Offline' }).filter({ hasNotText: 'copy' }).click();
+  await expect(editor()).toContainText('alphaBeta');
+
+  await page.getByTitle('New note (Cmd/Ctrl+N)').click();
+  await expect(notes()).toHaveCount(2);
+  await expect(editor()).toBeVisible();
+  await page.keyboard.insertText('unsaved');
+  await expect(editor()).toContainText('unsaved');
+  await page.keyboard.press('Control+Backslash');
+  await expect.poll(() => page.evaluate(async () => {
+    const state = await window.mongog.workspace.load();
+    return state?.groups?.length === 2 && state.tabs.some(tab => tab.editorContent === 'unsaved');
+  })).toBe(true);
+  page = (await mongog.relaunch()).page;
+  await expect(notes()).toHaveCount(2);
+  await expect(editor()).toHaveText([/alphaBeta/, /unsaved/]);
+});

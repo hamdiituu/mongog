@@ -41,7 +41,12 @@ export interface SavedTabPayload {
   template: SavedTabTemplate;
 }
 
-export type SavedItemPayload = SavedQueryPayload | SavedDocumentsPayload | SavedTabPayload;
+export interface SavedNotePayload {
+  type: 'note';
+  text: string;
+}
+
+export type SavedItemPayload = SavedNotePayload | SavedQueryPayload | SavedDocumentsPayload | SavedTabPayload;
 export type SavedItemType = SavedItemPayload['type'];
 
 export interface SavedFolder {

@@ -15,6 +15,7 @@ import { ActivityLogView } from './components/Activity/ActivityLogView.js';
 import { ErrorBoundary } from './components/Common/ErrorBoundary.js';
 import { CommandPalette } from './components/CommandPalette/CommandPalette.js';
 import type { WorkspaceTab } from '../shared/domain/index.js';
+import { NoteView } from './components/Saved/NoteView.js';
 import { useWorkspaceStore } from './stores/workspace.js';
 import { useConnectionStore } from './stores/connections.js';
 import { useSchemaCache } from './stores/schema-cache.js';
@@ -402,6 +403,8 @@ function TabContent({ tab, active }: { tab: WorkspaceTab; active: boolean }) {
   switch (tab.kind) {
     case 'welcome':
       return <WelcomeView />;
+    case 'note':
+      return <NoteView tab={tab} />;
     case 'query':
       return <QueryWorkspace tabId={tab.id} active={active} />;
     case 'sql':

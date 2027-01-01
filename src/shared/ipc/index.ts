@@ -340,7 +340,7 @@ export const workspaceSaveSchema = z.object({
     sidebarWidth: z.number().int().min(180).max(520),
     tabs: z.array(z.object({
       id: z.string(),
-      kind: z.enum(['welcome', 'query', 'sql', 'collection', 'history', 'connection-settings', 'settings', 'release-notes', 'admin', 'change-stream', 'data-transfer', 'updates']),
+      kind: z.enum(['welcome', 'note', 'query', 'sql', 'collection', 'history', 'connection-settings', 'settings', 'release-notes', 'admin', 'change-stream', 'data-transfer', 'updates']),
       title: z.string(),
       connectionId: z.string().nullable(),
       database: z.string().optional(),
@@ -419,6 +419,7 @@ export const applicationSettingsSchema = z.object({
     collectionOrder: z.enum(['alphabetical', 'database']),
   }),
   toolbar: z.object({
+    note: z.boolean(),
     query: z.boolean(),
     sql: z.boolean(),
     search: z.boolean(),
@@ -483,6 +484,10 @@ const savedDocumentsStateSchema = z.object({
   draft: savedCriteriaTextSchema,
   applied: savedCriteriaTextSchema,
 });
+const savedNotePayloadSchema = z.object({
+  type: z.literal('note'),
+  text: z.string().max(2 * 1024 * 1024),
+});
 const savedQueryPayloadSchema = z.object({
   type: z.literal('query'),
   source: z.string().max(2 * 1024 * 1024),
@@ -517,6 +522,7 @@ const savedTabPayloadSchema = z.object({
   }),
 });
 export const savedItemPayloadSchema = z.discriminatedUnion('type', [
+  savedNotePayloadSchema,
   savedQueryPayloadSchema,
   savedDocumentsPayloadSchema,
   savedTabPayloadSchema,
@@ -545,12 +551,14 @@ const savedItemBaseSchema = {
 
 export const savedCreateItemSchema = z.discriminatedUnion('type', [
   z.object({ ...savedItemBaseSchema, type: z.literal('query'), payload: savedQueryPayloadSchema }),
+  z.object({ ...savedItemBaseSchema, type: z.literal('note'), payload: savedNotePayloadSchema }),
   z.object({ ...savedItemBaseSchema, type: z.literal('documents'), payload: savedDocumentsPayloadSchema }),
   z.object({ ...savedItemBaseSchema, type: z.literal('tab'), payload: savedTabPayloadSchema }),
 ]) satisfies z.ZodType<CreateSavedItemInput>;
 
 export const savedUpdateItemSchema = z.discriminatedUnion('type', [
   z.object({ id: z.string().min(1), ...savedItemBaseSchema, type: z.literal('query'), payload: savedQueryPayloadSchema }),
+  z.object({ id: z.string().min(1), ...savedItemBaseSchema, type: z.literal('note'), payload: savedNotePayloadSchema }),
   z.object({ id: z.string().min(1), ...savedItemBaseSchema, type: z.literal('documents'), payload: savedDocumentsPayloadSchema }),
   z.object({ id: z.string().min(1), ...savedItemBaseSchema, type: z.literal('tab'), payload: savedTabPayloadSchema }),
 ]) satisfies z.ZodType<UpdateSavedItemInput>;

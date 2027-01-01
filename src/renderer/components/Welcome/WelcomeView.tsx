@@ -24,6 +24,7 @@ export function WelcomeView() {
   const connect = useConnectionStore((state) => state.connect);
   const openConnections = useWorkspaceStore((state) => state.openConnections);
   const openReleaseNotes = useWorkspaceStore((state) => state.openReleaseNotes);
+  const openNote = useWorkspaceStore((state) => state.openNote);
   const openQuery = useWorkspaceStore((state) => state.openQuery);
   const createTab = useWorkspaceStore((state) => state.createTab);
   const updateTab = useWorkspaceStore((state) => state.updateTab);
@@ -72,6 +73,7 @@ export function WelcomeView() {
           {recent.length > 0 && (
             <button type="button" className="btn btn-large" onClick={() => openConnections({ mode: 'list' })}>Open Connections</button>
           )}
+          <button type="button" className="btn btn-large" onClick={openNote} title="Cmd/Ctrl+N">New note</button>
           <button type="button" className="btn btn-quiet btn-large" onClick={openReleaseNotes}>
             What’s New in {LATEST_RELEASE.version}
           </button>

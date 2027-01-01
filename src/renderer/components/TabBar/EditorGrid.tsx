@@ -9,6 +9,12 @@ export function EditorGrid({ children }: { children: React.ReactNode }) {
   const split = groups.length > 1;
   useEffect(() => {
     function shortcut(e: KeyboardEvent) {
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'n') {
+        e.preventDefault();
+        e.stopPropagation();
+        if (!e.repeat) useWorkspaceStore.getState().openNote();
+        return;
+      }
       // Some layouts, such as Turkish on a Mac, type \ with Option and Shift. AltGr reports Ctrl and Alt.
       const modifier = e.metaKey || (e.ctrlKey && !e.altKey && !e.shiftKey);
       if (!modifier || e.key !== '\\') return;

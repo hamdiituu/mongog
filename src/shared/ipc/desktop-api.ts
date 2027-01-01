@@ -1,4 +1,19 @@
+import { containsKnownSecretMaterial } from '../redaction/index.js';
+import type { WorkspaceTab } from '../domain/index.js';
 import { IpcChannels, IpcEvents, type MongoGDesktopApi } from './index.js';
+
+// All workspace writes, including resize and shutdown, pass through this bridge.
+// Detach omitted note drafts so reopening a saved note retrieves its last safe version.
+export function tabForPersistence(tab: WorkspaceTab): WorkspaceTab {
+  if (tab.kind !== 'note' || !containsKnownSecretMaterial([tab.title, tab.editorContent])) return tab;
+  const copy = { ...tab };
+  if (containsKnownSecretMaterial(tab.title)) copy.title = '[redacted]';
+  if (containsKnownSecretMaterial(tab.editorContent)) {
+    delete copy.editorContent;
+    delete copy.savedItemId;
+  }
+  return copy;
+}
 
 export type Invoke = <T>(channel: string, payload?: unknown) => Promise<T>;
 export type Subscribe = <T>(channel: string, cb: (payload: T) => void) => () => void;
@@ -110,7 +125,7 @@ export function createDesktopApi(invoke: Invoke, subscribe: Subscribe): MongoGDe
         invoke(IpcChannels.connGridFsDelete, { connectionId, database, bucketName, idEjson }),
     },
     workspace: {
-      save: (state) => invoke(IpcChannels.workspaceSave, { state }),
+      save: (state) => invoke(IpcChannels.workspaceSave, { state: { ...state, tabs: state.tabs.map(tabForPersistence) } }),
       load: () => invoke(IpcChannels.workspaceLoad),
     },
     settings: {

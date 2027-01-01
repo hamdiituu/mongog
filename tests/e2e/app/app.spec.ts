@@ -160,6 +160,7 @@ test('workspace toolbar shortcuts can all be hidden independently and persist', 
 
   await page.getByRole('button', { name: 'Open application settings' }).click();
   const shortcuts = [
+    { setting: 'Show New note', action: () => page.getByTitle('New note (Cmd/Ctrl+N)') },
     { setting: 'Show Query shortcut', action: () => page.getByTitle('New query tab') },
     { setting: 'Show SQL shortcut', action: () => page.locator('[title^="New SQL tab"]') },
     { setting: 'Show Search shortcut', action: () => page.getByRole('button', { name: 'Open global search' }) },
