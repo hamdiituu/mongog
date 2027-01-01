@@ -178,18 +178,20 @@ describe('renderer settings store', () => {
   it('persists toolbar action visibility independently and permits hiding all actions', async () => {
     save.mockResolvedValue(undefined);
 
-    for (const action of ['query', 'sql', 'search', 'transfer'] as const) {
+    for (const action of ['query', 'note', 'sql', 'search', 'transfer'] as const) {
       await useSettingsStore.getState().setToolbarActionVisible(action, false);
     }
 
     expect(useSettingsStore.getState().settings.toolbar).toEqual({
+      note: false,
       query: false,
       sql: false,
       search: false,
       transfer: false,
     });
-    expect(save).toHaveBeenCalledTimes(4);
+    expect(save).toHaveBeenCalledTimes(5);
     expect(save.mock.calls[0]?.[0].toolbar).toEqual({
+      note: true,
       query: false,
       sql: true,
       search: true,

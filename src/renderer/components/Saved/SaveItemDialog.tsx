@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import type { CreateSavedItemInput, SavedItem } from '../../../shared/domain/index.js';
-import { savedFolderPath } from '../../saved-item-utils.js';
+import { savedFolderPath, savedItemLabels } from '../../saved-item-utils.js';
 import { useConnectionStore } from '../../stores/connections.js';
 import { useSavedLibraryStore } from '../../stores/saved.js';
 import { theme } from '../../theme.js';
@@ -113,8 +113,8 @@ export function SaveItemDialog({ input, existingId, title, onClose, onSaved }: S
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', marginBottom: 14 }}>
-          <strong style={{ fontSize: 14 }}>{title ?? (existingId ? 'Edit saved item' : `Save ${itemTypeLabel(input.type)}`)}</strong>
-          <span style={{ marginLeft: 'auto', color: theme.colors.textFaint, fontSize: 12 }}>{itemTypeLabel(input.type)}</span>
+          <strong style={{ fontSize: 14 }}>{title ?? (existingId ? 'Edit saved item' : `Save ${savedItemLabels[input.type]}`)}</strong>
+          <span style={{ marginLeft: 'auto', color: theme.colors.textFaint, fontSize: 12 }}>{savedItemLabels[input.type]}</span>
         </div>
 
         <Field label="Name">
@@ -161,14 +161,14 @@ export function SaveItemDialog({ input, existingId, title, onClose, onSaved }: S
           )}
         </Field>
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+        {input.type !== 'note' && <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
           <Field label="Database">
             <input aria-label="Saved item database" maxLength={255} style={fieldStyle} value={database} onChange={(event) => setDatabase(event.target.value)} />
           </Field>
           <Field label="Collection">
             <input aria-label="Saved item collection" maxLength={255} style={fieldStyle} value={collection} onChange={(event) => setCollection(event.target.value)} />
           </Field>
-        </div>
+        </div>}
         <Field label="Tags">
           <input aria-label="Saved item tags" style={fieldStyle} value={tags} placeholder="report, read-only" onChange={(event) => setTags(event.target.value)} />
         </Field>
@@ -192,12 +192,6 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
       {children}
     </label>
   );
-}
-
-function itemTypeLabel(type: CreateSavedItemInput['type']): string {
-  if (type === 'documents') return 'Document View';
-  if (type === 'tab') return 'Tab Template';
-  return 'Query';
 }
 
 function errorMessage(error: unknown): string {

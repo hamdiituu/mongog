@@ -96,6 +96,7 @@ interface WorkspaceState {
   results: Record<string, TabExecutionState>;
 
   createTab: (kind: WorkspaceTab['kind'], connectionId?: string | null) => string;
+  openNote: () => string;
   openQuery: (options?: { connectionId?: string | null; database?: string; title?: string; editorContent?: string }) => string;
   openSql: (options?: { connectionId?: string | null; database?: string; title?: string; editorContent?: string }) => string;
   openCollection: (options: {
@@ -153,6 +154,7 @@ interface WorkspaceState {
 let tabCounter = 0;
 
 const RENAMEABLE_TAB_KINDS = new Set<WorkspaceTab['kind']>([
+  'note',
   'query',
   'sql',
   'collection',
@@ -162,6 +164,7 @@ const RENAMEABLE_TAB_KINDS = new Set<WorkspaceTab['kind']>([
 
 const DEFAULT_TAB_TITLES: Partial<Record<WorkspaceTab['kind'], string>> = {
   welcome: 'Welcome',
+  note: 'Untitled',
   query: 'Untitled',
   sql: 'SQL',
   admin: 'Administration',
@@ -235,6 +238,7 @@ function textInRange(text: string, range: SourceRange): string {
 }
 
 function cleanupTabResources(tab: WorkspaceTab, execution: TabExecutionState | undefined): void {
+  if (tab.kind === 'note') return;
   const connectionId = execution?.connectionId ?? tab.connectionId;
   if (!connectionId || typeof window === 'undefined' || !window.mongog) return;
   if (
@@ -308,6 +312,7 @@ export const useWorkspaceStore = create<WorkspaceState>()((commit, get) => {
       pinned: false,
       customTitle: false,
       dirty: false,
+      ...(kind === 'note' ? { editorContent: '' } : {}),
       ...(kind === 'collection' ? {
         collectionViewMode: 'documents' as const,
         documentsState: emptyDocumentCriteriaState(),
@@ -321,6 +326,8 @@ export const useWorkspaceStore = create<WorkspaceState>()((commit, get) => {
     }));
     return id;
   },
+
+  openNote: () => get().createTab('note'),
 
   openQuery: (options = {}) => {
     const id = get().createTab('query', options.connectionId ?? null);
@@ -377,6 +384,14 @@ export const useWorkspaceStore = create<WorkspaceState>()((commit, get) => {
     if (existing) {
       set({ activeTabId: existing.id });
       return existing.id;
+    }
+
+    if (item.payload.type === 'note') {
+      const id = get().createTab('note', item.connectionId);
+      get().updateTab(id, {
+        title: item.name, customTitle: true, savedItemId: item.id, editorContent: item.payload.text, dirty: false,
+      });
+      return id;
     }
 
     if (item.payload.type === 'query') {
@@ -685,7 +700,7 @@ export const useWorkspaceStore = create<WorkspaceState>()((commit, get) => {
     set((state) => {
       const current = state.tabs.find((tab) => tab.id === tabId);
       if (!current || !!current.pinned === pinned) return state;
-      const updated = { ...current, pinned, ...(current.savedItemId ? { dirty: true } : {}) };
+      const updated = { ...current, pinned, ...(current.savedItemId && current.kind !== 'note' ? { dirty: true } : {}) };
       const tabs = state.tabs.filter((tab) => tab.id !== tabId);
       const group = state.groups.find(g => g.ids.includes(tabId));
       const within = (tab: WorkspaceTab) => !group || group.ids.includes(tab.id);

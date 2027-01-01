@@ -81,6 +81,7 @@ pub fn normalize_settings(source: &Value) -> Value {
             "collectionOrder": order(&catalog["collectionOrder"]),
         },
         "toolbar": {
+            "note": flag(&toolbar["note"], true),
             "query": flag(&toolbar["query"], true),
             "sql": flag(&toolbar["sql"], true),
             "search": flag(&toolbar["search"], true),
@@ -119,6 +120,8 @@ mod tests {
             "execution": { "defaultTimeoutMS": 0, "pageSize": 501 },
             "collection": { "defaultView": "documents", "autoExecuteDefaultQuery": true },
         }));
+        assert_eq!(out["toolbar"]["note"], true);
+        assert_eq!(normalize_settings(&json!({"toolbar":{"note":false}}))["toolbar"]["note"], false);
         assert_eq!(out["theme"], "light");
         assert_eq!(out["editor"]["fontSize"], 13);
         assert_eq!(out["editor"]["tabSize"], 4);

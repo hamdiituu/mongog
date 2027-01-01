@@ -53,6 +53,19 @@ active ID and a relative width. The flat tab list follows group order.
 group. Missing or inconsistent layouts restore as one strip. A restored split
 keeps its focus, while single-strip startup still opens Welcome.
 
+**Cmd/Ctrl+N** creates a plain-text `note` tab without a connection. New note
+is also available from Welcome, the command palette (**Cmd/Ctrl+K**) and the
+tab bar. Settings → Workspace toolbar controls the tab bar button.
+**Cmd/Ctrl+S** opens the Saved dialog on first save and updates the linked
+note thereafter. **Cmd/Ctrl+Shift+S** saves a copy. Open a note from Saved
+or the palette to focus its existing tab, including any unsaved edits.
+
+Notes share Monaco boot, theme and wheel zoom with query editors. The
+`plaintext` model has no query execution or language completions. Workspace
+autosave preserves drafts, pins and splits. The shared desktop bridge omits
+note text containing detected credentials and detaches those drafts from
+Saved. Explicit saves reject such content.
+
 Drag a tab by its title or grip. The insertion line follows the pointer, and
 holding near a strip edge scrolls it. Crossing the pin divider changes pin
 membership. Drop in the centre of another pane to move there, or along its
@@ -131,7 +144,7 @@ single-use token bound to the exact query context. Contract: `docs/sql.md`.
 | `stores/editor-context.ts` | active editor's connection/database for completions | transient |
 | `stores/schema-cache.ts` | per-conn/db/collection schema, 5 min TTL, invalidate on mutate/disconnect | in-memory cache only |
 | `stores/settings.ts` | `ApplicationSettings` mirror | SQLite settings repo |
-| `stores/saved.ts` | saved-scripts library UI | SQLite saved-library repo |
+| `stores/saved.ts` | saved queries, document views, tab templates and notes | SQLite saved-library repo |
 | `stores/updates.ts` | updater status mirror (`IpcEvents.updateStatus`) | transient |
 | `stores/data-transfer.ts` | import/copy job UI progress | transient (jobs live in main coordinators) |
 | `stores/exports.ts` | export job UI progress | transient |

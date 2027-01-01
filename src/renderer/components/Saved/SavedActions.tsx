@@ -3,13 +3,14 @@ import type { CreateSavedItemInput, SavedItem, SavedItemType, WorkspaceTab } fro
 import { savedInputForTab } from '../../saved-item-utils.js';
 import { useSavedLibraryStore } from '../../stores/saved.js';
 import { useWorkspaceStore } from '../../stores/workspace.js';
+import { useToastStore } from '../../stores/toasts.js';
 import { Chevron } from '../Common/Icon.js';
 import { ContextMenu, type ContextMenuItem } from '../Common/ContextMenu.js';
 import { SaveItemDialog } from './SaveItemDialog.js';
 
 interface SavedActionsProps {
   tab: WorkspaceTab;
-  surface: 'query' | 'sql' | 'documents';
+  surface: 'note' | 'query' | 'sql' | 'documents';
   getSelection?: () => string | null;
 }
 
@@ -28,7 +29,7 @@ export function SavedActions({ tab, surface, getSelection }: SavedActionsProps) 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const existing = items.find((item) => item.id === tab.savedItemId);
-  const defaultType: SavedItemType = surface === 'documents' ? 'documents' : surface === 'sql' ? 'tab' : 'query';
+  const defaultType: SavedItemType = surface === 'sql' ? 'tab' : surface;
 
   // Tabs stay mounted while hidden, so the global save shortcut must only
   // reach the surface the user is looking at.
@@ -51,7 +52,7 @@ export function SavedActions({ tab, surface, getSelection }: SavedActionsProps) 
     const input = options.selection
       ? { ...seed, name: `${seed.name} selection`.slice(0, 120) } as CreateSavedItemInput
       : options.saveAs
-        ? { ...seed, name: `${seed.name} copy`.slice(0, 120) } as CreateSavedItemInput
+        ? { ...seed, name: `${seed.name.slice(0, 115)} copy` } as CreateSavedItemInput
         : seed;
     setError(null);
     setDialog({
@@ -72,6 +73,11 @@ export function SavedActions({ tab, surface, getSelection }: SavedActionsProps) 
     try {
       const input = savedInputForTab(tab, existing.type, existing);
       const saved = await updateItem({ ...input, id: existing.id });
+      if (saved.payload.type === 'note') {
+        useToastStore.getState().show('Note saved');
+        const current = useWorkspaceStore.getState().tabs.find(candidate => candidate.id === tab.id);
+        if (current?.editorContent !== saved.payload.text || current.title !== tab.title) return;
+      }
       updateTab(tab.id, { savedItemId: saved.id, dirty: false });
     } catch (caught) {
       setError(errorMessage(caught));
@@ -84,12 +90,13 @@ export function SavedActions({ tab, surface, getSelection }: SavedActionsProps) 
     const onKeyDown = (event: KeyboardEvent) => {
       if (!activeSurface || !(event.metaKey || event.ctrlKey) || event.key.toLocaleLowerCase() !== 's') return;
       event.preventDefault();
+      if (dialog || busy) return;
       if (event.shiftKey) openCreate(existing?.type ?? defaultType, { saveAs: true });
       else void savePrimary();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [activeSurface, existing, defaultType, openCreate, savePrimary]);
+  }, [activeSurface, busy, dialog, existing, defaultType, openCreate, savePrimary]);
 
   const menuItems = useMemo<ContextMenuItem[]>(() => {
     const result: ContextMenuItem[] = [];
@@ -111,12 +118,19 @@ export function SavedActions({ tab, surface, getSelection }: SavedActionsProps) 
         { label: 'Save Document View…', separatorBefore: result.length > 0, onSelect: () => openCreate('documents') },
         { label: 'Save Tab…', onSelect: () => openCreate('tab') },
       );
-    } else result.push({ label: 'Save SQL Tab…', separatorBefore: result.length > 0, onSelect: () => openCreate('tab') });
+    } else if (surface === 'sql') result.push({ label: 'Save SQL Tab…', separatorBefore: result.length > 0, onSelect: () => openCreate('tab') });
     return result;
   }, [existing, surface, getSelection, openCreate]);
 
   const handleSaved = (item: SavedItem) => {
-    if (dialog?.linkTab) updateTab(tab.id, { savedItemId: item.id, dirty: false });
+    if (!dialog?.linkTab) return;
+    if (item.payload.type === 'note') {
+      useToastStore.getState().show('Note saved');
+      updateTab(tab.id, {
+        title: item.name, customTitle: true, connectionId: item.connectionId,
+        savedItemId: item.id, dirty: tab.editorContent !== item.payload.text,
+      });
+    } else updateTab(tab.id, { savedItemId: item.id, dirty: false });
   };
 
   return (
@@ -126,14 +140,18 @@ export function SavedActions({ tab, surface, getSelection }: SavedActionsProps) 
           type="button"
           data-testid={`save-${surface}`}
           className="btn"
-          style={{ borderRadius: '4px 0 0 4px' }}
+          style={surface === 'note' ? undefined : { borderRadius: '4px 0 0 4px' }}
           disabled={busy}
           title={existing ? `Save changes to ${existing.name} (Cmd/Ctrl+S)` : 'Save locally (Cmd/Ctrl+S)'}
           onClick={() => void savePrimary()}
         >
           {busy ? 'Saving…' : 'Save'}
         </button>
-        <button
+        {surface === 'note' ? existing && (
+          <button type="button" className="btn btn-quiet" disabled={busy} onClick={() => openCreate('note', { saveAs: true })}>
+            Save As…
+          </button>
+        ) : <button
           type="button"
           aria-label="More save options"
           className="btn"
@@ -144,9 +162,9 @@ export function SavedActions({ tab, surface, getSelection }: SavedActionsProps) 
           }}
         >
           <Chevron open />
-        </button>
+        </button>}
       </div>
-      {existing && <span style={{ fontSize: 11, color: 'var(--color-success-text)' }}>Saved · {existing.name}</span>}
+      {existing && (surface !== 'note' || !tab.dirty) && <span style={{ fontSize: 11, color: 'var(--color-success-text)' }}>Saved{surface !== 'note' && ` · ${existing.name}`}</span>}
       {error && <span role="alert" title={error} style={{ maxWidth: 260, overflow: 'hidden', textOverflow: 'ellipsis', color: 'var(--color-danger)', fontSize: 11 }}>{error}</span>}
       {menu && <ContextMenu x={menu.x} y={menu.y} items={menuItems} onClose={() => setMenu(null)} />}
       {dialog && (

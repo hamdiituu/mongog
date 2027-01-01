@@ -100,7 +100,7 @@ export function moveTab(state: Layout, id: string, { group, index, edge }: Desti
       : index - Number(source === target && old < index);
     // Crossing the divider changes pin membership, keeping each partition contiguous.
     if (slot !== boundary && pinned.has(id) !== (slot < boundary)) {
-      tabs = tabs.map(t => t.id === id ? { ...t, pinned: slot < boundary, dirty: t.savedItemId ? true : t.dirty } : t);
+      tabs = tabs.map(t => t.id === id ? { ...t, pinned: slot < boundary, dirty: t.savedItemId && t.kind !== 'note' ? true : t.dirty } : t);
     }
     target.ids.splice(slot, 0, id);
     target.active = id;

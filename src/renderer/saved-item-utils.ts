@@ -21,6 +21,18 @@ export function savedInputForTab(
     tags: existing?.tags ?? [],
   };
 
+  if (type === 'note') {
+    return {
+      ...common,
+      type,
+      name: tab.title.trim().slice(0, 120) || common.name,
+      database: null,
+      collection: null,
+      connectionId: existing ? existing.connectionId : tab.connectionId,
+      payload: { type, text: tab.editorContent ?? '' },
+    };
+  }
+
   if (type === 'query') {
     return {
       ...common,
@@ -71,9 +83,14 @@ export function defaultSavedName(tab: WorkspaceTab, type: SavedItemType): string
   const title = tab.title.trim();
   if (title && title !== 'Untitled') return title.slice(0, 120);
   if (type === 'documents' && tab.collection) return `${tab.collection} view`.slice(0, 120);
+  if (type === 'note') return 'Untitled';
   if (type === 'tab') return 'Saved tab';
   return 'Saved query';
 }
+
+export const savedItemLabels: Record<SavedItemType, string> = {
+  note: 'Note', query: 'Query', documents: 'Document View', tab: 'Tab Template',
+};
 
 export function savedFolderPath(
   folderId: string | null,

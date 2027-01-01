@@ -50,6 +50,7 @@ export type {
 export type {
   DocumentCriteriaText,
   DocumentCriteriaState,
+  SavedNotePayload,
   SavedQueryPayload,
   SavedDocumentsPayload,
   SavedTabTemplate,

@@ -63,6 +63,7 @@ const s: Record<string, React.CSSProperties> = {
 
 const kindIcon: Record<WorkspaceTab['kind'], IconName> = {
   welcome: 'home',
+  note: 'notes',
   query: 'query',
   sql: 'sql',
   collection: 'collection',
@@ -518,6 +519,7 @@ function PinIcon() {
 }
 
 export function WorkspaceActions() {
+  const openNote = useWorkspaceStore(state => state.openNote);
   const openQuery = useWorkspaceStore(state => state.openQuery);
   const openSql = useWorkspaceStore(state => state.openSql);
   const openGlobalSearch = useCommandPaletteStore(state => state.open);
@@ -536,6 +538,11 @@ export function WorkspaceActions() {
         <button type="button" onClick={() => openSql()} className="btn btn-quiet" title="New SQL tab (SQL is translated to MongoDB)">
           <Icon name="sql" />
           <span className="workspace-action-label">New SQL <span style={s.betaBadge}>beta</span></span>
+        </button>
+      )}
+      {toolbar.note && (
+        <button type="button" onClick={openNote} className="btn btn-quiet" title="New note (Cmd/Ctrl+N)">
+          <Icon name="notes" /> <span className="workspace-action-label">New note</span>
         </button>
       )}
       {toolbar.search && (

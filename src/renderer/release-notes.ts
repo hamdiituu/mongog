@@ -19,6 +19,30 @@ export interface ReleaseNote {
  */
 export const RELEASE_NOTES = [
   {
+    version: '1.6.0',
+    releasedAt: '2027-01-01',
+    title: 'Notes next to your queries',
+    summary: 'Write plain-text notes in a tab, keep them in Saved, and pick them up again after a restart.',
+    sections: [
+      {
+        kind: 'added',
+        items: [
+          'Notes: press Cmd/Ctrl+N, or choose New note in the tab bar, on the Welcome page or in global search. A note needs no connection.',
+          'Save a note with Cmd/Ctrl+S under a connection or in a folder, with tags. It appears in Saved next to your queries and can be found in global search.',
+          'Unsaved notes return after a restart. A note that contains a password or a connection string with credentials is not stored until you remove them.',
+          'Duplicate any saved item from its menu in Saved.',
+          'Hide the New note button in Settings, under Workspace toolbar, if you do not need it.',
+        ],
+      },
+      {
+        kind: 'fixed',
+        items: [
+          'When one part of the window fails to display, the rest of MongoG stays usable instead of the whole window going blank.',
+        ],
+      },
+    ],
+  },
+  {
     version: '1.5.2',
     releasedAt: '2027-01-01',
     title: 'A new app icon',

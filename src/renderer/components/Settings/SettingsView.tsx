@@ -120,6 +120,7 @@ const toolbarActionOptions: Array<{
   label: string;
   description: string;
 }> = [
+  { id: 'note', label: 'Show New note', description: 'Show the New note button in the workspace tab bar.' },
   { id: 'query', label: 'Show Query shortcut', description: 'Show the new Query button in the workspace tab bar.' },
   { id: 'sql', label: 'Show SQL shortcut', description: 'Show the new SQL button and beta badge in the workspace tab bar.' },
   { id: 'search', label: 'Show Search shortcut', description: 'Show the global search button. Cmd/Ctrl+K remains available when hidden.' },
@@ -451,14 +452,14 @@ export function SettingsView() {
           <div style={{ padding: '15px 17px', borderBottom: `1px solid ${theme.colors.border}` }}>
             <h2 style={{ margin: 0, fontSize: 14 }}>Query editor</h2>
             <div style={{ marginTop: 5, color: theme.colors.textMuted, fontSize: 12, lineHeight: 1.45 }}>
-              Shared by Query tabs and collection Query views. Changes are saved automatically.
+              Shared by notes, Query tabs and collection Query views. Changes are saved automatically.
             </div>
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto', alignItems: 'center', gap: '16px 24px', padding: 16 }}>
             <div>
               <strong style={{ display: 'block', fontSize: 12 }}>Font size</strong>
               <span style={{ display: 'block', marginTop: 4, color: theme.colors.textMuted, fontSize: 11, lineHeight: 1.45 }}>
-                Query text size in pixels, from 8 to 72. Default: 13.
+                Text size in pixels, from 8 to 72. The default is 13.
               </span>
               {fontSizeError && <span id="query-font-size-error" role="alert" style={{ display: 'block', marginTop: 5, color: theme.colors.danger, fontSize: 11 }}>{fontSizeError}</span>}
             </div>
@@ -488,7 +489,7 @@ export function SettingsView() {
             <div>
               <strong style={{ display: 'block', fontSize: 12 }}>Mouse wheel zoom</strong>
               <span style={{ display: 'block', marginTop: 4, color: theme.colors.textMuted, fontSize: 11, lineHeight: 1.45 }}>
-                Hold Cmd on macOS or Ctrl on Windows/Linux while scrolling over Query text. The new font size is saved for all Query editors.
+                Hold Cmd on macOS or Ctrl on Windows/Linux while scrolling over a query or note. Both use the new font size.
               </span>
             </div>
             <PreferenceSwitch label="Query mouse wheel zoom" checked={settings.editor.mouseWheelZoom} disabled={!loaded || saving} onChange={() => void setEditorMouseWheelZoom(!settings.editor.mouseWheelZoom)} />

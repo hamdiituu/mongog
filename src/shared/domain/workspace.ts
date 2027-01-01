@@ -5,6 +5,7 @@ import type { DocumentCriteriaState } from './saved.js';
 
 export type WorkspaceTabKind =
   | 'welcome'
+  | 'note'
   | 'query'
   | 'sql'
   | 'collection'
@@ -172,7 +173,7 @@ export type CollectionOpenDisposition = 'reuse-existing' | 'new-tab';
 
 export type CatalogOrder = 'alphabetical' | 'database';
 
-export type ToolbarAction = 'query' | 'sql' | 'search' | 'transfer';
+export type ToolbarAction = 'note' | 'query' | 'sql' | 'search' | 'transfer';
 
 export type TableColumnOrder = 'alphabetical' | 'document';
 
@@ -214,7 +215,7 @@ export const DEFAULT_SETTINGS: ApplicationSettings = {
     criteriaOpenByDefault: true,
   },
   catalog: { databaseOrder: 'alphabetical', collectionOrder: 'alphabetical' },
-  toolbar: { query: true, sql: true, search: true, transfer: true },
+  toolbar: { note: true, query: true, sql: true, search: true, transfer: true },
   table: { columnOrder: 'alphabetical' },
   ejson: { defaultMode: 'mongosh' },
 };
@@ -287,6 +288,7 @@ export function normalizeApplicationSettings(value: unknown): ApplicationSetting
       collectionOrder: catalogOrder(catalog.collectionOrder, DEFAULT_SETTINGS.catalog.collectionOrder),
     },
     toolbar: {
+      note: booleanValue(toolbar.note, DEFAULT_SETTINGS.toolbar.note),
       query: booleanValue(toolbar.query, DEFAULT_SETTINGS.toolbar.query),
       sql: booleanValue(toolbar.sql, DEFAULT_SETTINGS.toolbar.sql),
       search: booleanValue(toolbar.search, DEFAULT_SETTINGS.toolbar.search),

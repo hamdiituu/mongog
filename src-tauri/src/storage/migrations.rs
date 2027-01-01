@@ -10,8 +10,12 @@ use crate::util::{new_id, now_ms, truncate_utf8};
 
 type Migration = fn(&Transaction) -> Result<()>;
 
-const MIGRATIONS: [(i64, Migration); 3] =
-    [(1, |tx| tx.execute_batch(include_str!("v1.sql"))), (2, saved_library), (3, operation_audit)];
+const MIGRATIONS: [(i64, Migration); 4] = [
+    (1, |tx| tx.execute_batch(include_str!("v1.sql"))),
+    (2, saved_library),
+    (3, operation_audit),
+    (4, |tx| tx.execute_batch(include_str!("v4.sql"))),
+];
 
 pub fn migrate_up(db: &mut Connection) -> Result<()> {
     db.execute_batch(

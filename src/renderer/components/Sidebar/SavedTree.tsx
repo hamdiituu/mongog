@@ -6,7 +6,7 @@ import type {
   SavedItem,
   UpdateSavedItemInput,
 } from '../../../shared/domain/index.js';
-import { savedFolderPath } from '../../saved-item-utils.js';
+import { savedFolderPath, savedItemLabels } from '../../saved-item-utils.js';
 import { useConnectionStore } from '../../stores/connections.js';
 import { savedRootNodeId, useSavedLibraryStore } from '../../stores/saved.js';
 import { useWorkspaceStore } from '../../stores/workspace.js';
@@ -75,6 +75,7 @@ export function SavedTree({
   const [menu, setMenu] = useState<{ x: number; y: number; items: ContextMenuItem[] } | null>(null);
   const [folderAction, setFolderAction] = useState<FolderAction | null>(null);
   const [itemAction, setItemAction] = useState<ItemAction | null>(null);
+  const [copyingItem, setCopyingItem] = useState<SavedItem | null>(null);
   const [editingItem, setEditingItem] = useState<SavedItem | null>(null);
   const [movingFolder, setMovingFolder] = useState<SavedFolder | null>(null);
   const [busy, setBusy] = useState(false);
@@ -131,6 +132,7 @@ export function SavedTree({
     { label: 'Open', onSelect: () => { openItem(item.id); } },
     { label: 'Edit Details…', separatorBefore: true, onSelect: () => setEditingItem(item) },
     { label: 'Rename…', onSelect: () => setEditingItem(item) },
+    { label: 'Duplicate…', onSelect: () => setCopyingItem(item) },
     { label: 'Move…', onSelect: () => setEditingItem(item) },
     { label: 'Delete…', separatorBefore: true, danger: true, onSelect: () => setItemAction({ kind: 'delete', item }) },
   ]);
@@ -277,7 +279,7 @@ export function SavedTree({
         key={item.id}
         className="explorer-tree-item"
         role="treeitem"
-        aria-label={`Saved ${itemTypeLabel(item.type)} ${item.name}`}
+        aria-label={`Saved ${savedItemLabels[item.type]} ${item.name}`}
         aria-level={itemLevel}
         tabIndex={0}
         draggable
@@ -285,7 +287,7 @@ export function SavedTree({
         data-tree-parent-key={parentKey}
         data-saved-item-type={item.type}
         style={treeItemStyle}
-        title={`${itemTypeLabel(item.type)} · ${item.database ?? 'no database'}${item.collection ? `.${item.collection}` : ''}`}
+        title={item.type === 'note' ? item.name : `${savedItemLabels[item.type]} · ${item.database ?? 'no database'}${item.collection ? `.${item.collection}` : ''}`}
         onClick={() => { openItem(item.id); }}
         onContextMenu={(event) => itemMenu(event, item)}
         onKeyDown={(event) => handleSavedTreeKeyDown(event, {
@@ -381,6 +383,14 @@ export function SavedTree({
           onConfirm={(value) => void performItemDelete(value)}
         />
       )}
+      {copyingItem && (
+        <SaveItemDialog
+          input={{ ...toCreateItem(copyingItem), name: `${copyingItem.name.slice(0, 115)} copy` }}
+          title="Duplicate Saved Item"
+          onClose={() => setCopyingItem(null)}
+          onSaved={() => setCopyingItem(null)}
+        />
+      )}
       {editingItem && (
         <SaveItemDialog
           input={toCreateItem(editingItem)}
@@ -452,6 +462,7 @@ function MoveFolderDialog({ folder, onClose }: { folder: SavedFolder; onClose: (
 }
 
 export function SavedItemIcon({ type }: { type: SavedItem['type'] }) {
+  if (type === 'note') return <Icon name="notes" size={14} />;
   return (
     <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.35" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
       {type === 'query' && <><path d="m3 4 3 4-3 4" /><path d="M8 12h5" /></>}
@@ -495,7 +506,7 @@ function syncOpenTab(item: SavedItem): void {
     database: item.database ?? undefined,
     collection: item.collection ?? undefined,
     title: item.payload.type === 'tab' ? item.payload.template.title : item.name,
-    dirty: false,
+    dirty: tab.kind === 'note' ? tab.dirty : false,
   });
 }
 
@@ -526,10 +537,6 @@ function folderDeleteCounts(id: string, folders: SavedFolder[], items: SavedItem
 function itemMatches(item: SavedItem, search: string): boolean {
   return [item.name, item.database ?? '', item.collection ?? '', ...item.tags]
     .join(' ').toLocaleLowerCase().includes(search);
-}
-
-function itemTypeLabel(type: SavedItem['type']): string {
-  return type === 'documents' ? 'Document View' : type === 'tab' ? 'Tab Template' : 'Query';
 }
 
 function byName<T extends { name: string }>(left: T, right: T): number {

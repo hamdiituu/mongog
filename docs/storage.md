@@ -1,6 +1,6 @@
 # Local storage (SQLite schema, migrations, repos)
 
-Lives in main only: `src/main/storage/database.ts`,
+Tauri uses `src-tauri/src/storage/`. Electron uses `src/main/storage/database.ts`,
 `src/main/storage/migrations.ts`, `src/main/storage/repositories/*`.
 The renderer NEVER touches SQLite — it goes through IPC + repos.
 Rationale: `docs/adr/0010-local-persistence.md`.
@@ -16,24 +16,24 @@ quote-escaped path → `{ path, sizeBytes, pageCount }`), `tryRecover()` (readon
 open + integrity check, boolean). Production path:
 `join(app.getPath('userData'), 'mongog.db')` (`src/main/main.ts`).
 
-## Schema (3 migrations — append-only, never edit an applied one)
+## Schema (4 migrations — append-only, never edit an applied one)
 
 | Version | Content |
 |---|---|
 | v1 | `connection_groups`, `connection_profiles` (`uri_redacted` NOT NULL — never a credentialed URI), `secrets` (opaque `blob` only), `query_history`, `workspace_state`, `settings`, `saved_scripts` + history/folder indexes |
 | v2 | `saved_folders` + `saved_items` (`item_type ∈ query/documents/tab`), with a data backfill that migrates every `saved_scripts` row into folders/items and then `DROP`s the legacy table |
 | v3 | `operation_audit` (CHECK-constrained `origin`/`operation_class`/`status`, 5 indexes) + backfill from `query_history` |
+| v4 | Rebuilds `saved_items` to accept `note` alongside `query`, `documents` and `tab`, retaining all columns, rows, foreign keys and indexes. Notes store `{ type: "note", text }` in `payload_json`. |
 
-Runner: `migrateUp()` in `migrations.ts:280-310`. Version tracked BOTH in
+The runners are `migrateUp()` in `migrations.ts` and `migrate_up()` in `migrations.rs`. Version tracked BOTH in
 `_migrations(version, applied_at)` and `PRAGMA user_version`; each migration
 applies inside one `db.transaction`, records the row if missing (Phase 1 DBs
-predate `user_version`), then bumps `user_version`. `CREATE … IF NOT EXISTS`
-everywhere so a partially-applied migration can safely re-run.
+predate `user_version`), then bumps `user_version`. Table rebuilds run atomically.
 
-## Adding a migration (v4 template)
+## Adding a migration (v5 template)
 
-1. Append `{ version: 4, description: '…', up(db) { db.exec(`…`); } }` to the
-   `migrations` array. Never touch v1–v3.
+1. Append `{ version: 5, description: '…', up(db) { db.exec(`…`); } }` to the
+   `migrations` array and mirror it in the Rust runner. Never touch v1–v4.
 2. New tables need `IF NOT EXISTS`; new indexes `IF NOT EXISTS`; data backfills
    must be idempotent (`INSERT OR IGNORE`, `SELECT FROM sqlite_master` guard —
    copy the v2/v3 pattern).

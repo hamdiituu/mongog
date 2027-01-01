@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import BetterSqlite3 from 'better-sqlite3';
 import { describe, expect, it } from 'vitest';
 import { Database } from '../../../src/main/storage/database.js';
@@ -6,6 +7,40 @@ import { useTempDatabase } from './helpers/temp-database.js';
 const context = useTempDatabase('mongog-storage-test-');
 
 describe('saved library', () => {
+  it('upgrades a v3 library without changing any rows, indexes or foreign keys', () => {
+    const legacy = new BetterSqlite3(context.path);
+    for (const version of [1, 2, 3]) {
+      legacy.exec(readFileSync(`src-tauri/src/storage/v${version}.sql`, 'utf8'));
+    }
+    legacy.exec(`
+      DROP TABLE saved_scripts;
+      CREATE TABLE _migrations (version INTEGER PRIMARY KEY, applied_at INTEGER NOT NULL);
+      INSERT INTO _migrations VALUES (1,1),(2,2),(3,3);
+      PRAGMA user_version = 3;
+      INSERT INTO connection_profiles (id,name,uri_redacted,created_at,updated_at)
+        VALUES ('c','Local','mongodb://localhost',1,2);
+      INSERT INTO saved_folders VALUES ('root','Root','c',NULL,1,2),('sub','Sub','c','root',3,4);
+    `);
+    const insert = legacy.prepare(`INSERT INTO saved_items VALUES (?, ?, ?, 'sub','c','db','col','["tag"]',?,5,6)`);
+    for (const payload of [
+      { type: 'query', source: 'db.items.find()', language: 'typescript', mode: 'query' },
+      { type: 'documents', criteria: { filter: '{}', sort: '', projection: '' } },
+      { type: 'tab', template: { kind: 'query', title: 'Tab', pinned: true, customTitle: true } },
+    ]) insert.run(payload.type, payload.type, payload.type, JSON.stringify(payload));
+    const queries = ['SELECT * FROM saved_items ORDER BY id', 'SELECT * FROM saved_folders ORDER BY id',
+      'PRAGMA index_list(saved_items)', 'PRAGMA foreign_key_list(saved_items)'];
+    const original = queries.map(sql => legacy.prepare(sql).all());
+    legacy.close();
+    const db = Database.openOrCreate(context.path);
+    expect(queries.map(sql => db.prepare(sql).all())).toEqual(original);
+    const note = db.saved.createItem({
+      name: 'Offline', type: 'note', connectionId: null, folderId: null, database: null, collection: null,
+      tags: [], payload: { type: 'note', text: 'plain text' },
+    });
+    expect(db.saved.itemById(note.id)).toEqual(note);
+    db.close();
+  });
+
   it('renames saved/default database references transactionally without rewriting history or audit records', () => {
     const db = Database.openOrCreate(context.path);
     db.profiles.insert({
