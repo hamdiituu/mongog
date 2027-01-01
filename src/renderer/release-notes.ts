@@ -19,6 +19,21 @@ export interface ReleaseNote {
  */
 export const RELEASE_NOTES = [
   {
+    version: '1.5.2',
+    releasedAt: '2027-01-01',
+    title: 'A new app icon',
+    summary: 'MongoG has a redrawn icon that looks the same on macOS, Windows and Linux.',
+    sections: [
+      {
+        kind: 'improved',
+        items: [
+          'The app icon is redrawn with flat shapes. The green and the </> sign stay.',
+          'The icon has the same proportions on macOS, Windows and Linux, so it looks a little smaller in the Windows taskbar than before.',
+        ],
+      },
+    ],
+  },
+  {
     version: '1.5.1',
     releasedAt: '2026-12-30',
     title: 'Updates in the app work again',
