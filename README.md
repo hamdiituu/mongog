@@ -112,9 +112,8 @@ The Icon Composer `.icon` sources remain in `assets/` as design archives but are
 not shipped or used by Finder and Dock.
 
 Windows packages use `assets/windows/mongog-icon.ico`, which contains native
-16–256 px DPI representations built from the full-canvas visual. Windows adds
-its own taskbar padding, so these layers intentionally do not inherit the
-compact macOS envelope. The installer, uninstaller, executable, and application
+16–256 px DPI representations with the same tile proportions as macOS. Sizes up
+to 32 px use a bolder glyph so they stay sharp. The installer, uninstaller, executable, and application
 window share the same multi-resolution ICO.
 
 Packaged-app self-check:

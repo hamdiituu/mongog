@@ -15,8 +15,10 @@ export interface IcoEntry {
   data: Buffer;
 }
 
+export const WINDOWS_ICON_TILES: Readonly<Record<number, number>>;
 export const WINDOWS_ICON_SIZES: readonly number[];
 export function encodeRgbaPng(image: RgbaImage): Buffer;
 export function resizeRgbaImage(image: RgbaImage, targetSize: number): RgbaImage;
+export function padRgbaImage(image: RgbaImage, size: number): RgbaImage;
 export function buildIco(entries: IcoSourceEntry[]): Buffer;
 export function readIcoEntries(data: Buffer, label?: string): IcoEntry[];

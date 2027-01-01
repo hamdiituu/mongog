@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="tile" x1=".18" y1=".08" x2=".82" y2=".92"><stop stop-color="#1a3358"/><stop offset="1" stop-color="#0a172c"/></linearGradient>
+    <linearGradient id="band" gradientUnits="userSpaceOnUse" x1="245" y1="275" x2="798" y2="770"><stop stop-color="#5fdc3e"/><stop offset="1" stop-color="#35b226"/></linearGradient>
+    <linearGradient id="rim" gradientUnits="userSpaceOnUse" x1="517" y1="185" x2="517" y2="765"><stop stop-color="#dcffd0"/><stop offset="1" stop-color="#a2ee8a"/></linearGradient>
+    <linearGradient id="fold" gradientUnits="userSpaceOnUse" x1="690" y1="510" x2="798" y2="455"><stop stop-color="#23851a"/><stop offset="1" stop-color="#b9f5a5"/></linearGradient>
+    <linearGradient id="glyph" gradientUnits="userSpaceOnUse" x1="0" y1="534" x2="0" y2="632"><stop stop-color="#ffffff"/><stop offset="1" stop-color="#dfe6ee"/></linearGradient>
+  </defs>
+  <rect x="92" y="92" width="840" height="840" rx="202" fill="url(#tile)"/>
+  <g transform="translate(512 512) scale(1.12) translate(-521.5 -477.5)">
+    <g fill="url(#band)">
+      <path d="M245 275V405C262 438 330 462 407 470H450L560 340Z"/>
+      <path d="M245 441C262 470 325 490 400 495H425V617H407C330 610 262 582 245 550Z"/>
+      <path d="M245 590C262 620 330 640 410 646H440C480 720 560 752 680 749C635 764 580 770 520 770C370 770 245 735 245 688Z"/>
+      <path d="M790 275V386L500 487C475 496 460 503 446 520L440 440L560 340Z"/>
+      <path d="M798 470V655C798 712 740 738 680 749C590 745 490 710 462 640C520 685 600 688 660 667L710 649Q727 642 727 625V525Q727 512 715 507L672 490L775 449Q798 445 798 470Z"/>
+    </g>
+    <path d="M672 490L775 449Q797 446 798 470C782 490 752 505 722 513Z" fill="url(#fold)"/>
+    <path d="M790 275C790 225 668 185 517 185S245 225 245 275C245 328 365 358 495 353C430 395 395 465 395 550C395 680 500 785 680 749C545 740 446 660 446 550C446 440 500 375 600 357C710 342 790 322 790 275Z" fill="url(#rim)"/>
+    <ellipse cx="516" cy="265" rx="225" ry="53" fill="#4cc92f"/>
+    <g fill="none" stroke="url(#glyph)" stroke-width="25" stroke-linecap="round" stroke-linejoin="round"><path d="M540 545L500 583L540 621M646 545L686 583L646 621M605 534L581 632"/></g>
+  </g>
+</svg>

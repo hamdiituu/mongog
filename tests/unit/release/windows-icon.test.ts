@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { alphaBounds, decodeRgbaPng } from '../../../scripts/macos-icon-utils.mjs';
-import { buildIco, readIcoEntries, WINDOWS_ICON_SIZES } from '../../../scripts/windows-icon-utils.mjs';
+import { buildIco, readIcoEntries, WINDOWS_ICON_SIZES, WINDOWS_ICON_TILES } from '../../../scripts/windows-icon-utils.mjs';
 
 const windowsAssets = path.resolve(process.cwd(), 'assets', 'windows');
 const iconset = path.join(windowsAssets, 'mongog-icon.iconset');
@@ -54,7 +54,7 @@ describe('Windows application icon', () => {
     expect(buildIco(sourceEntries).equals(ico)).toBe(true);
   });
 
-  it('keeps every representation centered with a near-full Windows footprint', () => {
+  it('keeps every representation on the same centered tile as macOS', () => {
     for (const size of WINDOWS_ICON_SIZES) {
       const png = readFileSync(path.join(iconset, `${size}x${size}.png`));
       const image = decodeRgbaPng(png, `${size}x${size}.png`);
@@ -63,15 +63,10 @@ describe('Windows application icon', () => {
       expect(bounds).not.toBeNull();
       if (!bounds) throw new Error(`${size}x${size}.png has no visible pixels`);
 
-      const widthRatio = (bounds.right - bounds.left) / size;
-      const heightRatio = (bounds.bottom - bounds.top) / size;
-      const minimum = size === 16 ? 0.875 : size === 20 ? 0.9 : 0.94;
-      expect(widthRatio).toBeGreaterThanOrEqual(minimum);
-      expect(widthRatio).toBeLessThanOrEqual(1);
-      expect(heightRatio).toBeGreaterThanOrEqual(minimum);
-      expect(heightRatio).toBeLessThanOrEqual(1);
-      expect(Math.abs(bounds.left - (size - bounds.right))).toBeLessThanOrEqual(1);
-      expect(Math.abs(bounds.top - (size - bounds.bottom))).toBeLessThanOrEqual(1);
+      const tile = WINDOWS_ICON_TILES[size]!;
+      const margin = (size - tile) / 2;
+      expect(bounds).toEqual({ left: margin, top: margin, right: margin + tile, bottom: margin + tile });
+      expect(Math.abs(tile - size * (840 / 1024))).toBeLessThanOrEqual(1.1);
     }
   });
 
