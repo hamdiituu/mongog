@@ -9,6 +9,8 @@ import { LATEST_RELEASE } from '../../release-notes.js';
 import { confirmAction } from '../../confirm-action.js';
 import { BsonSyntaxText } from '../Common/BsonSyntaxText.js';
 
+const PRIVACY_POLICY_URL = 'https://github.com/hamdiituu/mongog/blob/main/PRIVACY.md';
+
 const options: Array<{
   id: ThemePreference;
   label: string;
@@ -176,6 +178,7 @@ export function SettingsView() {
     setPageSize,
     setQueryTimeout,
     setAuditSettings,
+    setSendInstallationId,
   } = useSettingsStore(useShallow((state) => ({
     settings: state.settings,
     loaded: state.loaded,
@@ -196,6 +199,7 @@ export function SettingsView() {
     setPageSize: state.setPageSize,
     setQueryTimeout: state.setQueryTimeout,
     setAuditSettings: state.setAuditSettings,
+    setSendInstallationId: state.setSendInstallationId,
   })));
   const openActivityLog = useWorkspaceStore((state) => state.openActivityLog);
   const openReleaseNotes = useWorkspaceStore((state) => state.openReleaseNotes);
@@ -826,6 +830,21 @@ export function SettingsView() {
                 Open Release Notes
               </button>
             </div>
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto', alignItems: 'center', gap: '14px 24px', padding: 17, borderTop: `1px solid ${theme.colors.border}` }}>
+            <div>
+              <strong style={{ display: 'block', fontSize: 12 }}>Send installation ID</strong>
+              <span style={{ display: 'block', marginTop: 4, color: theme.colors.textMuted, fontSize: 11, lineHeight: 1.45 }}>
+                Send a random ID to mongog.com with update checks, so that installations can be counted. Updates work the same without it.{' '}
+                <a href={PRIVACY_POLICY_URL} target="_blank" rel="noreferrer" style={{ color: theme.colors.text }}>Privacy policy</a>
+              </span>
+            </div>
+            <PreferenceSwitch
+              label="Send installation ID"
+              checked={settings.updates.sendInstallationId}
+              disabled={!loaded || saving}
+              onChange={() => void setSendInstallationId(!settings.updates.sendInstallationId)}
+            />
           </div>
         </section>
 

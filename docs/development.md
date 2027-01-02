@@ -132,8 +132,11 @@ new version, then directs the user to `https://mongog.com/releases`; it never
 downloads or installs the package in-app. Each installation keeps a random UUID
 v4 in its local `userData` database and sends it only as `X-MongoG-Device-Id`
 with update-feed requests, allowing the server to count pseudonymous installations
-without using hardware identifiers. The UUID survives normal app updates and is
-recreated only when local app data is removed or invalid. `/api/latest-version`
+without using hardware identifiers. Users can turn it off in Settings, or in the
+Windows installer, which leaves `no-installation-id` in the data folder for the
+next start. The UUID survives normal app updates and is
+recreated only when local app data is removed or invalid, or when the setting is
+turned off and on again. `/api/latest-version`
 remains reserved for the website UI. A
 release is publishable only after the six official artifacts and all three
 generated manifests from `Assemble draft release` are deployed together: two macOS

@@ -429,6 +429,7 @@ export const applicationSettingsSchema = z.object({
     columnOrder: z.enum(['alphabetical', 'document']),
   }),
   ejson: z.object({ defaultMode: z.enum(['mongosh', 'relaxed', 'canonical']) }),
+  updates: z.object({ sendInstallationId: z.boolean() }),
   window: z.object({
     bounds: z.object({
       x: z.number(),

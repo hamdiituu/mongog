@@ -152,6 +152,22 @@ test('packaged updater follows the platform download policy with a real generic 
       .toBeGreaterThan(manifestCount);
     expect(feed.observations.filter((item) => item.path === `/update/${feed.manifest}`).at(-1)?.deviceId)
       .toBe(manifestObservation?.deviceId);
+
+    await relaunched.page.getByRole('button', { name: 'Open application settings' }).click();
+    const installationId = relaunched.page.getByRole('switch', { name: 'Send installation ID' });
+    await expect(installationId).toBeChecked();
+    await installationId.click();
+    await expect(installationId).not.toBeChecked();
+    await expect(relaunched.page.getByText('Preferences are saved automatically.', { exact: true })).toBeVisible();
+    const countWithId = feed.observations.length;
+    const withoutId = await mongog.relaunch({
+      MONGOG_UPDATE_FEED_URL: feed.url,
+      MONGOG_UPDATE_E2E_VERSION: '',
+      MONGOG_UPDATE_E2E_CACHE_PATH: cachePath,
+    });
+    withoutId.page.once('dialog', (dialog) => dialog.dismiss());
+    await expect.poll(() => feed.observations.length).toBeGreaterThan(countWithId);
+    expect(feed.observations.at(-1)?.deviceId).toBeNull();
     // Deliberately do not install the fixture. Real NSIS/Squirrel/RPM installation
     // remains protected by the separate user restart action.
   } finally {

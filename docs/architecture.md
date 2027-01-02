@@ -42,7 +42,8 @@ Invariants (never break):
 Update checks are also main-only. `update-device-identity.ts` owns a random UUID
 v4 stored in SQLite under `updates:device-id`; `update-service.ts` adds it to the
 generic feed as `X-MongoG-Device-Id`. The identifier never crosses preload/IPC or
-renderer state and is not derived from hardware.
+renderer state and is not derived from hardware. The `updates.sendInstallationId`
+setting turns it off, which also deletes the stored UUID.
 
 ## Renderer tab surfaces
 

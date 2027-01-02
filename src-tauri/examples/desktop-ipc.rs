@@ -70,7 +70,8 @@ async fn main() {
     let cache = variable("MONGOG_UPDATE_E2E_CACHE_PATH").map_or_else(|| directory.clone(), PathBuf::from);
     let feed = || {
         let url = variable("MONGOG_UPDATE_FEED_URL")?;
-        Some(Source::Feed(Feed { url, device_id: device_id(&db), cache: cache.clone() }))
+        let db = db.clone();
+        Some(Source::Feed(Feed { url, device_id: Arc::new(move || device_id(&db)), cache: cache.clone() }))
     };
     let update_source = variable("MONGOG_UPDATE_E2E_VERSION").map(Source::Fixed).or_else(feed);
     let package: Value = serde_json::from_str(include_str!("../../package.json")).unwrap();

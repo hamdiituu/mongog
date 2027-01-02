@@ -166,6 +166,7 @@ export interface ApplicationSettings {
   toolbar: Record<ToolbarAction, boolean>;
   table: { columnOrder: TableColumnOrder };
   ejson: { defaultMode: BsonDisplayMode };
+  updates: { sendInstallationId: boolean };
   window?: { bounds?: { x: number; y: number; width: number; height: number } };
 }
 
@@ -218,6 +219,7 @@ export const DEFAULT_SETTINGS: ApplicationSettings = {
   toolbar: { note: true, query: true, sql: true, search: true, transfer: true },
   table: { columnOrder: 'alphabetical' },
   ejson: { defaultMode: 'mongosh' },
+  updates: { sendInstallationId: true },
 };
 
 /** Complete partial/legacy settings without replacing valid saved preferences. */
@@ -233,6 +235,7 @@ export function normalizeApplicationSettings(value: unknown): ApplicationSetting
   const toolbar = isRecord(source.toolbar) ? source.toolbar : {};
   const table = isRecord(source.table) ? source.table : {};
   const ejson = isRecord(source.ejson) ? source.ejson : {};
+  const updates = isRecord(source.updates) ? source.updates : {};
   const mode = ejson.defaultMode;
 
   return {
@@ -303,6 +306,9 @@ export function normalizeApplicationSettings(value: unknown): ApplicationSetting
       defaultMode: mode === 'relaxed' || mode === 'canonical' || mode === 'mongosh'
         ? mode
         : DEFAULT_SETTINGS.ejson.defaultMode,
+    },
+    updates: {
+      sendInstallationId: booleanValue(updates.sendInstallationId, DEFAULT_SETTINGS.updates.sendInstallationId),
     },
     window: normalizeWindowSettings(source.window),
   };
