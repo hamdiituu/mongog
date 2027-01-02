@@ -93,6 +93,7 @@ pub fn normalize_settings(source: &Value) -> Value {
         "ejson": {
             "defaultMode": one_of(&source["ejson"]["defaultMode"], &["relaxed", "canonical", "mongosh"], "mongosh"),
         },
+        "updates": { "sendInstallationId": flag(&source["updates"]["sendInstallationId"], true) },
     });
     let bounds = &source["window"]["bounds"];
     let number = |key: &str| bounds[key].as_f64();
@@ -122,6 +123,7 @@ mod tests {
         }));
         assert_eq!(out["toolbar"]["note"], true);
         assert_eq!(normalize_settings(&json!({"toolbar":{"note":false}}))["toolbar"]["note"], false);
+        assert_eq!(out["updates"]["sendInstallationId"], true);
         assert_eq!(out["theme"], "light");
         assert_eq!(out["editor"]["fontSize"], 13);
         assert_eq!(out["editor"]["tabSize"], 4);

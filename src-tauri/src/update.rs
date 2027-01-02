@@ -11,6 +11,7 @@ use serde_json::{Value, json};
 use sha2::{Digest, Sha512};
 
 use crate::error::{AppError, Category, Result};
+use crate::settings::normalize_settings;
 use crate::storage::Database;
 use crate::supervisor::Emit;
 use crate::util::new_id;
@@ -22,6 +23,8 @@ pub const DEFAULT_FEED: &str = "https://mongog.com/update";
 const RELEASES_URL: &str = "https://mongog.com/releases";
 const DEVICE_ID_HEADER: &str = "X-MongoG-Device-Id";
 const DEVICE_ID_SETTING: &str = "updates:device-id";
+/// The Windows installer leaves this file when the user refuses the id there.
+const REFUSED_IN_INSTALLER: &str = "no-installation-id";
 const TIMEOUT: Duration = Duration::from_secs(30);
 const DOWNLOAD_TIMEOUT: Duration = Duration::from_secs(60 * 60);
 const DELIVERY: &str = if cfg!(windows) { "website" } else { "in-app" };
@@ -56,10 +59,13 @@ pub enum Source {
     Fixed(String),
 }
 
+pub type DeviceId = Arc<dyn Fn() -> Option<String> + Send + Sync>;
+
 #[derive(Clone)]
 pub struct Feed {
     pub url: String,
-    pub device_id: Option<String>,
+    /// Asked before each request, because the user can turn the id off.
+    pub device_id: DeviceId,
     /// The folder for downloads.
     pub cache: PathBuf,
 }
@@ -79,8 +85,12 @@ struct Package {
 }
 
 /// One pseudonymous id per installation. Without a stored one no id is sent, or
-/// every start would look like a new device.
+/// every start would look like a new device. Turning the id off forgets it.
 pub fn device_id(db: &Database) -> Option<String> {
+    if normalize_settings(&db.app_settings())["updates"]["sendInstallationId"] == false {
+        let _ = db.set_setting(DEVICE_ID_SETTING, "");
+        return None;
+    }
     let valid = |id: &String| uuid::Uuid::parse_str(id).is_ok_and(|id| id.get_version_num() == 4);
     if let Some(id) = db.setting(DEVICE_ID_SETTING).ok()?.filter(valid) {
         return Some(id);
@@ -88,6 +98,19 @@ pub fn device_id(db: &Database) -> Option<String> {
     let id = new_id();
     db.set_setting(DEVICE_ID_SETTING, &id).ok()?;
     Some(id)
+}
+
+/// Turns the id off if the user refused it in the installer.
+pub fn apply_installer_choice(db: &Database, directory: &Path) -> Result<()> {
+    let refused = directory.join(REFUSED_IN_INSTALLER);
+    if refused.exists() {
+        let mut settings = normalize_settings(&db.app_settings());
+        settings["updates"]["sendInstallationId"] = false.into();
+        db.set_setting("app", &settings.to_string())?;
+        // The user may turn the id on later, so the answer counts only once.
+        let _ = std::fs::remove_file(refused);
+    }
+    Ok(())
 }
 
 impl Updates {
@@ -221,7 +244,7 @@ impl Feed {
     fn get(&self, name: &str, timeout: Duration) -> Result<ureq::Body> {
         let agent: ureq::Agent = ureq::Agent::config_builder().timeout_global(Some(timeout)).build().into();
         let mut request = agent.get(format!("{}/{name}", self.url.trim_end_matches('/')));
-        if let Some(id) = &self.device_id {
+        if let Some(id) = (self.device_id)() {
             request = request.header(DEVICE_ID_HEADER, id);
         }
         Ok(request.call().map_err(failed)?.into_body())
@@ -359,7 +382,7 @@ mod tests {
     }
 
     fn updates(url: String, cache: &Path) -> (Arc<Updates>, Arc<Mutex<Vec<Value>>>) {
-        let feed = Feed { url, device_id: Some("the-id".into()), cache: cache.into() };
+        let feed = Feed { url, device_id: Arc::new(|| Some("the-id".into())), cache: cache.into() };
         let events = Arc::new(Mutex::new(Vec::new()));
         let seen = events.clone();
         let emit: Emit = Arc::new(move |_, status| seen.lock().unwrap().push(status["phase"].clone()));
@@ -412,6 +435,36 @@ mod tests {
     }
 
     #[test]
+    fn the_installation_id_can_be_turned_off() {
+        let directory = tempfile::tempdir().unwrap();
+        let db = Database::open(&directory.path().join("mongog.db")).unwrap();
+        let first = device_id(&db).unwrap();
+        apply_installer_choice(&db, directory.path()).unwrap();
+        assert_eq!(device_id(&db), Some(first.clone()), "nobody refused");
+
+        let refused = directory.path().join(REFUSED_IN_INSTALLER);
+        std::fs::write(&refused, "").unwrap();
+        db.set_setting("app", r#"{"theme":"light"}"#).unwrap();
+        apply_installer_choice(&db, directory.path()).unwrap();
+        assert!(!refused.exists());
+        assert_eq!(device_id(&db), None);
+        assert_eq!(db.app_settings()["theme"], "light");
+
+        db.set_setting("app", r#"{"updates":{"sendInstallationId":true}}"#).unwrap();
+        apply_installer_choice(&db, directory.path()).unwrap();
+        assert_ne!(device_id(&db).unwrap(), first, "the old id is forgotten");
+    }
+
+    #[tokio::test]
+    async fn checks_without_an_id_send_no_header() {
+        let (url, requests) = serve(vec![ok(&manifest("2.0.0", ""))]);
+        let feed = Feed { url, device_id: Arc::new(|| None), cache: "unused".into() };
+        let updates = Updates::new(Some(Source::Feed(feed)), "1.0.0", Arc::new(|_, _| ()), Box::new(|| ()));
+        assert_eq!(updates.check().await["phase"], "available");
+        assert!(!requests.join().unwrap()[0].contains("device-id"));
+    }
+
+    #[test]
     fn manifests_name_the_package_of_this_computer() {
         let package = |name: &str| format!("  - url: \"{name}\"\n    sha512: \"{name}-hash\"\n    size: 7\n");
         let mac = format!(
@@ -440,7 +493,7 @@ mod tests {
         assert_eq!(parse_manifest(manifest, "x86_64").unwrap(), Release { version: "1.5.0".into(), package: expected });
         let package = parse_manifest(manifest, "aarch64").unwrap().package;
         assert_eq!((package.name(), package.sha512.as_str()), ("MongoG-1.5.0-macOS-arm64.zip", "arm=="));
-        let feed = Feed { url: "u".into(), device_id: None, cache: "cache".into() };
+        let feed = Feed { url: "u".into(), device_id: Arc::new(|| None), cache: "cache".into() };
         let expected = Path::new("cache/mongog-updater/pending/MongoG-1.5.0-macOS-arm64.zip");
         assert_eq!(feed.package_path(&package), expected);
     }

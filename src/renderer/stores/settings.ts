@@ -27,6 +27,7 @@ interface SettingsState {
   setPageSize: (pageSize: number) => Promise<void>;
   setQueryTimeout: (timeoutMS: number) => Promise<void>;
   setAuditSettings: (audit: ApplicationSettings['audit']) => Promise<void>;
+  setSendInstallationId: (enabled: boolean) => Promise<void>;
 }
 
 const initialSettings: ApplicationSettings = structuredClone(DEFAULT_SETTINGS);
@@ -232,6 +233,12 @@ export const useSettingsStore = create<SettingsState>()((set, get) => {
       ) return;
       const settings = { ...previous, audit: normalized };
       await persist(settings);
+    },
+
+    setSendInstallationId: async (sendInstallationId) => {
+      const previous = get().settings;
+      if (previous.updates.sendInstallationId === sendInstallationId) return;
+      await persist({ ...previous, updates: { sendInstallationId } });
     },
   };
 });

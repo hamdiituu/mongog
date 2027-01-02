@@ -117,7 +117,7 @@ void app.whenReady().then(async () => {
       isPackaged: app.isPackaged,
       platform: process.platform,
       resourcesPath: process.resourcesPath,
-      deviceId: getOrCreateUpdateDeviceId(db.settings),
+      deviceId: startupSettings.updates.sendInstallationId ? getOrCreateUpdateDeviceId(db.settings) : null,
     },
   );
 

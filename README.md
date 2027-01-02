@@ -68,7 +68,11 @@ Get the latest version from **[mongog.com/releases](https://mongog.com/releases)
 | Windows x64 | EXE installer, unsigned |
 | Linux x64 | RPM |
 
-Windows may show a SmartScreen warning because the installer is not signed.
+Windows may show a SmartScreen warning because the installer is not signed. See
+the [code signing policy](#code-signing-policy) for plans to sign it.
+
+To uninstall, use **Settings > Apps** on Windows, move MongoG from Applications
+to the Trash on macOS, or run `sudo rpm -e mongo-g` on Linux.
 
 ## Quick start
 
@@ -124,7 +128,22 @@ format Atlas provides.
 
 MongoG connects to the MongoDB servers you add. It also contacts `mongog.com` to
 check for updates, and sends a random installation ID with that request so
-installations can be counted. The ID is not based on your hardware.
+installations can be counted. The ID is not based on your hardware, and you can
+turn it off in the Windows installer or in **Settings > About & updates**. Read
+the [privacy policy](PRIVACY.md).
+
+## Code signing policy
+
+The Windows installer is not signed yet. MongoG plans to apply to the SignPath
+Foundation program for open-source projects. Once it is accepted, this applies:
+
+Free code signing provided by [SignPath.io](https://signpath.io), certificate by
+[SignPath Foundation](https://signpath.org).
+
+- **Authors, reviewers and approvers:** [Hamdi Tuğ](https://github.com/hamdiituu)
+- **Builds:** GitHub Actions builds every release from the source code in this
+  repository. An approver confirms each signing request.
+- **Privacy:** Read the [privacy policy](PRIVACY.md).
 
 ## Documentation
 

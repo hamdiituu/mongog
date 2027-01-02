@@ -9,6 +9,7 @@ on:
       - 'scripts/collect-release-artifacts.mjs'
       - 'scripts/smoke-tauri.mjs'
       - 'src-tauri/tauri.conf.json'
+      - 'src-tauri/tauri.windows.conf.json'
       - 'src-tauri/entitlements.plist'
       - 'src-tauri/installer.nsh'
       - 'src-tauri/Cargo.lock'

@@ -26,6 +26,13 @@ describe('application settings normalization', () => {
     expect(applicationSettingsSchema.safeParse(settings).success).toBe(true);
   });
 
+  it('sends the installation ID unless it was turned off', () => {
+    expect(normalizeApplicationSettings({ theme: 'dark' }).updates.sendInstallationId).toBe(true);
+    const settings = normalizeApplicationSettings({ updates: { sendInstallationId: false } });
+    expect(settings.updates.sendInstallationId).toBe(false);
+    expect(applicationSettingsSchema.parse(settings).updates.sendInstallationId).toBe(false);
+  });
+
   it.each(['false', 0, null])('repairs and rejects invalid boolean preferences: %s', (value) => {
     const settings = {
       ...structuredClone(DEFAULT_SETTINGS),

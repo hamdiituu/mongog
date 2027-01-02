@@ -19,6 +19,21 @@ export interface ReleaseNote {
  */
 export const RELEASE_NOTES = [
   {
+    version: '1.7.0',
+    releasedAt: '2027-01-02',
+    title: 'You decide about the installation ID',
+    summary: 'Turn off the random ID that MongoG sends with update checks, and read what is stored in the new privacy policy.',
+    sections: [
+      {
+        kind: 'added',
+        items: [
+          'Turn off Send installation ID in Settings, under About & updates. MongoG then deletes the ID and still finds updates.',
+          'The Windows installer shows the privacy policy and asks whether MongoG may send the ID.',
+        ],
+      },
+    ],
+  },
+  {
     version: '1.6.0',
     releasedAt: '2027-01-01',
     title: 'Notes next to your queries',

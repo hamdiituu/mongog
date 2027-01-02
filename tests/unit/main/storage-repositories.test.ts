@@ -178,6 +178,7 @@ describe('settings', () => {
       toolbar: { note: true, query: true, sql: true, search: true, transfer: true },
       table: { columnOrder: 'alphabetical' },
       ejson: { defaultMode: 'relaxed' },
+      updates: { sendInstallationId: true },
     });
 
     const loaded = db.settings.get()!;

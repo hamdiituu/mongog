@@ -67,13 +67,18 @@ fn setup(app: &AppHandle) -> SetupResult<()> {
     std::fs::create_dir_all(&directory)?;
     let db = Arc::new(Database::open(&directory.join("mongog.db")).map_err(|error| error.message)?);
 
+    update::apply_installer_choice(&db, &directory).map_err(|error| error.message)?;
+
     // Only an isolated test run may pretend that there is an update.
     let pretended = test_data.and_then(|_| variable("MONGOG_UPDATE_E2E_VERSION")).map(Source::Fixed);
     // On Linux only the RPM package can be updated.
     let updatable = !tauri::is_dev() && (!cfg!(target_os = "linux") || bundle_type() == Some(BundleType::Rpm));
     let feed = Feed {
         url: variable("MONGOG_UPDATE_FEED_URL").unwrap_or_else(|| DEFAULT_FEED.into()),
-        device_id: updatable.then(|| update::device_id(&db)).flatten(),
+        device_id: {
+            let db = db.clone();
+            Arc::new(move || update::device_id(&db))
+        },
         cache: app.path().cache_dir()?,
     };
     let update_source = pretended.or_else(|| updatable.then_some(Source::Feed(feed)));
